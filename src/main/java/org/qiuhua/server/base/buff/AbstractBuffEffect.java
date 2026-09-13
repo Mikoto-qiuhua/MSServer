@@ -47,6 +47,17 @@ public abstract class AbstractBuffEffect implements IMeta {
     protected int interval = 1;
 
     /**
+     * 是否从效果挂载时开始累计 onTick 间隔；为 true 时首次触发需等待完整 interval 个 tick。
+     */
+    @Getter @Setter
+    private boolean intervalFromStart = false;
+
+    /**
+     * intervalFromStart 模式下已经累计的 tick 数。
+     */
+    private long intervalElapsedTicks = 0;
+
+    /**
      * buff的最大层数
      */
     @Getter @Setter
@@ -102,9 +113,26 @@ public abstract class AbstractBuffEffect implements IMeta {
             onEnd();
             return false;
         }
-        if(interval == 1 || remainingTicks % interval == 0){
+        if(shouldTriggerTick()){
             onTick(remainingTicks);
         }
+        return true;
+    }
+
+    /**
+     * 按当前首次间隔配置判断是否触发 onTick。
+     *
+     * @return 当前 tick 应触发回调时为 true
+     */
+    private boolean shouldTriggerTick() {
+        int tickInterval = Math.max(1, interval);
+        if (!intervalFromStart) {
+            return interval == 1 || remainingTicks % tickInterval == 0;
+        }
+        if (++intervalElapsedTicks < tickInterval) {
+            return false;
+        }
+        intervalElapsedTicks = 0;
         return true;
     }
 

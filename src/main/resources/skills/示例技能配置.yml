@@ -58,9 +58,22 @@
   Skills:
     - particlesphere{particle=flame;amount=64;radius=3;offY=1;viewDist=32} @caster
 
+锤地特效_实体:
+  Cooldown: 1
+  Magic: 0
+  Skills:
+    - hammerEffect{radius=3.0;depth=0.3;in=10;keep=40;out=20;mode=0} @target
+
+锤地特效_坐标:
+  Cooldown: 1
+  Magic: 0
+  Skills:
+    - hammerEffect{radius=3.0;depth=0.3;in=10;keep=40;out=20;mode=0} @origin
+
 # ========== 机制参数命名规范 ==========
 # 通用调度：delay（首次延迟 tick）、repeat（额外次数）、repeati（额外间隔 tick）
-# 共享参数：spd（速度）、dur（持续 tick）、fo（从技能原点）、offX/offY/offZ（偏移）、
+# 共享参数：spd（速度）、dur（持续 tick）、interval/intervalFromStart（周期与首次计时）、
+# fo（从技能原点）、offX/offY/offZ（偏移）、
 # hitW/hitH/hitD（命中范围）、hitCd（同目标命中冷却）、onStart/onEnd/onTick/onHitEntity/onHitBlock（回调）
 
 机制基础示例:
@@ -296,7 +309,7 @@
       - Message{msg=开始} @caster
       - projectile{onTick=[
       - Message{msg=飞行中} @caster
-      ];spd=2;dur=40;interval=2} @forward{d=3}
+      ];spd=2;dur=40;interval=2;intervalFromStart=true} @forward{d=3}
       - Message{msg=结束} @caster
       ]} @caster
 
@@ -320,9 +333,20 @@
   Skills:
     - totem{onTick=[
       - Message{msg=图腾tick} @caster
-      ];dur=60;interval=2;hitW=2;hitH=2;hitPlayer=true;hitEntity=true} @caster
+      ];dur=60;interval=2;intervalFromStart=true;hitW=2;hitH=2;hitPlayer=true;hitEntity=true} @caster
 
-# 测试20：外部技能 ID 仍可用（兼容测试）
+# 测试20：aura 行内 tick 回调从挂载时开始计算首次间隔
+# 测试方式：玩家释放
+# 预期：挂载后等待20tick才首次收到"光环tick"
+行内测试_光环:
+  Cooldown: 0
+  Magic: 0
+  Skills:
+    - aura{auraName=示例光环;dur=60;interval=20;intervalFromStart=true;onTick=[
+      - Message{msg=光环tick} @caster
+      ]} @caster
+
+# 测试21：外部技能 ID 仍可用（兼容测试）
 # 测试方式：玩家释放
 # 预期：与未修改前一致，施法者收到"外部技能消息"
 行内测试_ID兼容:

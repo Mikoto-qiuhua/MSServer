@@ -81,6 +81,7 @@ public final class SkillMechanicFactory {
         registerMechanic("skill", SkillMechanic.class);
         registerMechanic("randomskill", RandomSkillMechanic.class);
         registerMechanic("BedrockParticle", BedrockParticleMechanic.class);
+        registerMechanic("hammerEffect", HammerEffectMechanic.class);
         registerMechanic("particles", ParticlesMechanic.class);
         registerMechanic("particle", ParticlesMechanic.class);
         registerMechanic("particleline", ParticleLineMechanic.class);

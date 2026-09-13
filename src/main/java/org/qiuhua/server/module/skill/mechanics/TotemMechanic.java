@@ -172,6 +172,14 @@ public class TotemMechanic extends AbstractSkillMechanic<ISelector> implements I
     @Accessors(chain = true)
     private boolean hitBoxDisplay = true;
 
+    /**
+     * 是否从图腾生成时开始累计 onTick 间隔；为 true 时首次触发需等待完整 interval 个 tick。
+     */
+    @ConfigField(value = "intervalFromStart", defaultValue = "false")
+    @Getter @Setter
+    @Accessors(chain = true)
+    private boolean intervalFromStart = false;
+
     // ==================== 数值参数（支持占位符解析） ====================
 
     /**
@@ -491,6 +499,7 @@ public class TotemMechanic extends AbstractSkillMechanic<ISelector> implements I
 
         // 设置 tick 回调间隔
         totem.setTickInterval(intervalPlaceholder.get(skillMetadata, currentTarget));
+        totem.setIntervalFromStart(this.intervalFromStart);
 
         // 设置持续时间（tick），使用 AbstractNoAiEntity 的 removeDuration
         totem.setRemoveDuration(durationPlaceholder.get(skillMetadata, currentTarget));

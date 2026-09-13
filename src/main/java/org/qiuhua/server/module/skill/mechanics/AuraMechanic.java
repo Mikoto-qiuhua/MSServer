@@ -73,6 +73,14 @@ public class AuraMechanic extends AbstractSkillMechanic<IEntitySelector> impleme
     @Accessors(chain = true)
     private String refreshDuration = "true";
 
+    /**
+     * 是否从光环挂载时开始累计 onTick 间隔；为 true 时首次触发需等待完整 interval 个 tick。
+     */
+    @ConfigField(value = "intervalFromStart", defaultValue = "false")
+    @Getter @Setter
+    @Accessors(chain = true)
+    private boolean intervalFromStart = false;
+
     // ==================== 回调技能 ====================
 
     /**
@@ -236,6 +244,7 @@ public class AuraMechanic extends AbstractSkillMechanic<IEntitySelector> impleme
         };
 
         aura.setInterval(intervalPlaceholder.get(skillMetadata, target));
+        aura.setIntervalFromStart(intervalFromStart);
         aura.setMaxStacks(maxStacksPlaceholder.get(skillMetadata, target));
         aura.setRefreshDuration(refreshDurationPlaceholder.get(skillMetadata, target));
         return aura;

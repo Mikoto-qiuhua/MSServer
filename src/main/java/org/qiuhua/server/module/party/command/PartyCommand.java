@@ -43,17 +43,17 @@ public class PartyCommand extends AbstractCommand {
 
         public Vote() {
             super("vote");
-            ArgumentBoolean v = new ArgumentBoolean("v");
-            v.setDefaultValue(true);
+            ArgumentBoolean b = new ArgumentBoolean("boolean");
+            b.setDefaultValue(true);
 
             addSyntax((sender, context) -> {
                 if(sender instanceof RPGPlayer rpgPlayer){
                     if(rpgPlayer.getPartyData() == null) return;
                     PartyData partyData = rpgPlayer.getPartyData();
-                    boolean a = context.get("v");
+                    boolean a = context.get("boolean");
                     partyData.vote(rpgPlayer, a);
                 }
-            }, v);
+            }, b);
 
         }
 

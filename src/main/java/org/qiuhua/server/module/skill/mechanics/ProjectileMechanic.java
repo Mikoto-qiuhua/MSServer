@@ -189,6 +189,14 @@ public class ProjectileMechanic extends AbstractSkillMechanic<ISelector> impleme
     @Accessors(chain = true)
     private boolean hitBoxDisplay = false;
 
+    /**
+     * 是否从抛射物发射时开始累计 onTick 间隔；为 true 时首次触发需等待完整 interval 个 tick。
+     */
+    @ConfigField(value = "intervalFromStart", defaultValue = "false")
+    @Getter @Setter
+    @Accessors(chain = true)
+    private boolean intervalFromStart = false;
+
     // ==================== 数值参数（支持占位符解析） ====================
 
     /**
@@ -679,6 +687,7 @@ public class ProjectileMechanic extends AbstractSkillMechanic<ISelector> impleme
 
         // 设置数值参数的初始值（所有参数都在构建时解析一次，含占位符的后续每tick会刷新）
         projectile.setTickInterval(intervalPlaceholder.get(skillMetadata, currentTarget));
+        projectile.setIntervalFromStart(this.intervalFromStart);
         projectile.setRemoveDuration(durationPlaceholder.get(skillMetadata, currentTarget));
         projectile.setSpeed(speedPlaceholder.get(skillMetadata, currentTarget).floatValue());
         projectile.setGravity(gravityPlaceholder.get(skillMetadata, currentTarget).floatValue());

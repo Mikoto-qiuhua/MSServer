@@ -110,6 +110,54 @@ public class ArcartXEffectManager {
 
 
     /**
+     * 在坐标位置生成锤地裂缝特效，并发送给同一实例内附近的玩家。
+     *
+     * @param instance 目标实例
+     * @param pos 特效位置
+     * @param radius 特效半径，单位为方块
+     * @param depth 特效深度
+     * @param in 进入时间，单位为毫秒
+     * @param keep 保持时间，单位为毫秒
+     * @param out 退出时间，单位为毫秒
+     * @param mode 动画类型
+     */
+    public static void spawnHammerCrackEffect(Instance instance, Pos pos, float radius, float depth,
+                                              int in, int keep, int out, int mode) {
+        if (instance == null || pos == null) {
+            return;
+        }
+        instance.getNearbyEntities(pos, 128).stream()
+                .filter(entity -> entity instanceof RPGPlayer && !entity.isRemoved())
+                .map(RPGPlayer.class::cast)
+                .forEach(player -> NetworkMessageSender.sendHammerCrack(
+                        player, pos.blockX(), pos.blockY(), pos.blockZ(), radius, depth, in, keep, out, mode));
+    }
+
+    /**
+     * 在实体位置生成锤地裂缝特效，并发送给可以看到该实体的玩家。
+     *
+     * @param entity 目标实体
+     * @param radius 特效半径，单位为方块
+     * @param depth 特效深度
+     * @param in 进入时间，单位为毫秒
+     * @param keep 保持时间，单位为毫秒
+     * @param out 退出时间，单位为毫秒
+     * @param mode 动画类型
+     */
+    public static void spawnHammerCrackEffect(Entity entity, float radius, float depth,
+                                              int in, int keep, int out, int mode) {
+        if (entity == null || entity.isRemoved()) {
+            return;
+        }
+        entity.getViewers().stream()
+                .filter(RPGPlayer.class::isInstance)
+                .map(RPGPlayer.class::cast)
+                .forEach(player -> NetworkMessageSender.sendHammerCrack(
+                        player, entity.getPosition().blockX(), entity.getPosition().blockY(),
+                        entity.getPosition().blockZ(), radius, depth, in, keep, out, mode));
+    }
+
+    /**
      * 在世界中移除模型特效
      *
      * @param instance 目标世界

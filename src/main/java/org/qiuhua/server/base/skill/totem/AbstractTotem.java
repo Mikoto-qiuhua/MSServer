@@ -203,6 +203,19 @@ public abstract class AbstractTotem extends ArmorStandModelEntity {
     protected int tickInterval = 1;
 
     /**
+     * 是否从图腾生成时开始累计 onTick 间隔；为 true 时首次触发需等待完整 interval 个 tick。
+     */
+    @Getter
+    @Setter
+    @Accessors(chain = true)
+    private boolean intervalFromStart = false;
+
+    /**
+     * intervalFromStart 模式下已经累计的 tick 数。
+     */
+    private long intervalElapsedTicks = 0;
+
+    /**
      * 生成位置的Y轴偏移
      */
     @Setter
@@ -286,6 +299,7 @@ public abstract class AbstractTotem extends ArmorStandModelEntity {
      */
     public void spawn(Entity owner, Point startPoint) {
         this.owner = owner;
+        this.intervalElapsedTicks = 0;
         setBoundingBox(hitBox);
 
         // 设置模型
@@ -340,7 +354,7 @@ public abstract class AbstractTotem extends ArmorStandModelEntity {
 
         // 按配置间隔执行 onTick 回调
         long aliveTicks = getAliveTicks();
-        if (aliveTicks % Math.max(1, tickInterval) == 0) {
+        if (shouldTriggerTick(aliveTicks)) {
             onTick(aliveTicks);
         }
         if(!canContinueUpdate()) return;
@@ -355,6 +369,24 @@ public abstract class AbstractTotem extends ArmorStandModelEntity {
      */
     private boolean canContinueUpdate() {
         return !isRemoved() && getInstance() != null;
+    }
+
+    /**
+     * 按当前首次间隔配置判断是否触发 onTick。
+     *
+     * @param aliveTicks 图腾当前存活 tick 数
+     * @return 当前 tick 应触发回调时为 true
+     */
+    private boolean shouldTriggerTick(long aliveTicks) {
+        int interval = Math.max(1, tickInterval);
+        if (!intervalFromStart) {
+            return aliveTicks % interval == 0;
+        }
+        if (++intervalElapsedTicks < interval) {
+            return false;
+        }
+        intervalElapsedTicks = 0;
+        return true;
     }
 
     // ==================== 抽象方法（子类可重写） ====================
