@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+
+    <statusListener class="ch.qos.logback.core.status.NopStatusListener" />
+
+    <!-- 注册自定义颜色转换器 -->
+    <conversionRule conversionWord="fullColor"
+                    converterClass="org.qiuhua.server.utils.logger.FullLineColorConverter"/>
+
+    <!--
+        ==========================================
+        1. 全局变量定义
+        ==========================================
+    -->
+    <!-- 日志存储路径 -->
+    <property name="LOG_PATH" value="logs"/>
+    <!-- 日志保留天数 -->
+    <property name="MAX_HISTORY" value="30"/>
+    <!-- 单个日志文件最大大小 -->
+    <property name="MAX_FILE_SIZE" value="100MB"/>
+    <!-- 总日志大小上限 -->
+    <property name="TOTAL_SIZE_CAP" value="10GB"/>
+
+    <!-- 控制台彩色日志格式（带 MDC 上下文） -->
+    <property name="CONSOLE_LOG_PATTERN"
+              value="%fullColor([%d{HH:mm:ss}] [%level] [%X{type:-SYSTEM}] %X{player:-}[%thread] [%class{0}] - %msg%n){INFO=37, DEBUG=32, WARN=33, ERROR=31}"/>
+
+    <!-- 文件日志格式（不含颜色代码） -->
+    <property name="FILE_LOG_PATTERN"
+              value="[%d{yyyy-MM-dd HH:mm:ss}] [%level] [%X{type:-SYSTEM}] [%thread] [%class{0}] - %msg%n"/>
+
+    <!--
+        ==========================================
+        2. 控制台输出器
+        ==========================================
+    -->
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>${CONSOLE_LOG_PATTERN}</pattern>
+            <charset>GBK</charset>
+        </encoder>
+    </appender>
+
+    <!--
+        ==========================================
+        3. 文件输出器（带滚动策略）
+        ==========================================
+    -->
+    <!-- 3.1 通用文件输出器（所有日志） -->
+    <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOG_PATH}/server.log</file>
+
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>${LOG_PATH}/server-%d{yyyy-MM-dd}.%i.log</fileNamePattern>
+            <maxFileSize>${MAX_FILE_SIZE}</maxFileSize>
+            <maxHistory>${MAX_HISTORY}</maxHistory>
+            <totalSizeCap>${TOTAL_SIZE_CAP}</totalSizeCap>
+        </rollingPolicy>
+
+        <encoder>
+            <pattern>${FILE_LOG_PATTERN}</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+
+    <!-- 3.2 错误日志单独输出（仅记录 ERROR 级别） -->
+    <appender name="ERROR_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${LOG_PATH}/error.log</file>
+
+        <filter class="ch.qos.logback.classic.filter.LevelFilter">
+            <level>ERROR</level>
+            <onMatch>ACCEPT</onMatch>
+            <onMismatch>DENY</onMismatch>
+        </filter>
+
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>${LOG_PATH}/error-%d{yyyy-MM-dd}.%i.log</fileNamePattern>
+            <maxFileSize>${MAX_FILE_SIZE}</maxFileSize>
+            <maxHistory>${MAX_HISTORY}</maxHistory>
+            <totalSizeCap>${TOTAL_SIZE_CAP}</totalSizeCap>
+        </rollingPolicy>
+
+        <encoder>
+            <pattern>${FILE_LOG_PATTERN}</pattern>
+            <charset>UTF-8</charset>
+        </encoder>
+    </appender>
+
+    <!--
+        ==========================================
+        4. 异步输出器（提升性能）
+        ==========================================
+    -->
+    <appender name="ASYNC_FILE" class="ch.qos.logback.classic.AsyncAppender">
+        <neverBlock>false</neverBlock>
+        <queueSize>512</queueSize>
+        <discardingThreshold>0</discardingThreshold>
+        <appender-ref ref="FILE"/>
+    </appender>
+
+    <appender name="ASYNC_ERROR" class="ch.qos.logback.classic.AsyncAppender">
+        <queueSize>256</queueSize>
+        <discardingThreshold>0</discardingThreshold>
+        <appender-ref ref="ERROR_FILE"/>
+    </appender>
+
+    <!--
+        ==========================================
+        5. 日志级别配置（支持动态控制）
+        ==========================================
+    -->
+    <!-- 根日志级别：通过 JVM 参数 -DLOG_LEVEL=DEBUG 动态调整 -->
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="ASYNC_FILE"/>
+        <appender-ref ref="ASYNC_ERROR"/>
+    </root>
+
+    <!-- 第三方框架日志降噪 -->
+    <logger name="io.netty" level="WARN"/>
+    <logger name="com.zaxxer.hikari" level="WARN"/>
+    <logger name="io.lettuce" level="WARN"/>
+    <logger name="org.qiuhua.server.module.world.region.quickhull3d.QuickHull3D" level="WARN"/>
+
+</configuration>

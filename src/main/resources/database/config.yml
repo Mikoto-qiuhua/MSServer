@@ -1,0 +1,42 @@
+# 持久化数据库配置（MySQL 与 SQLite 二选一）
+persistence:
+  # 数据库类型：mysql 或 sqlite
+  type: sqlite
+  # MySQL 配置（仅 type 为 mysql 时生效）
+  mysql:
+    host: 127.0.0.1
+    port: 3306
+    # 数据库名称
+    database: ServerData
+    username: root
+    # 数据库密码，默认为空
+    password: ""
+    pool:
+      # 连接池最小空闲连接数
+      minimumIdle: 5
+      # 连接池最大连接数
+      maximumPoolSize: 20
+      # 获取连接超时时间（毫秒）
+      connectionTimeout: 30000
+      # 空闲连接超时时间（毫秒）
+      idleTimeout: 600000
+      # 连接最大生命周期（毫秒）
+      maxLifetime: 1800000
+
+# Redis 跨服缓存配置（可选，用于跨服同步玩家数据）
+redis:
+  # 是否启用 Redis
+  enabled: false
+  host: 127.0.0.1
+  port: 6379
+  # Redis 数据库编号
+  database: 0
+  # Redis 密码，默认为空
+  password: ""
+  # 玩家数据缓存过期时间（秒）
+  playerDataTtl: 300
+
+# 自动保存所有在线玩家数据的时间间隔（分钟），设为 0 禁用
+autoSave: 15
+# 玩家登入成功后延迟加载数据的 tick 数（20 tick = 1 秒）
+loadDelay: 40

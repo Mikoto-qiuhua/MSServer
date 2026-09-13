@@ -1,0 +1,588 @@
+ui:
+  #该配置是否是hud
+  isHud: "false"
+  #该UI打开的时候隐藏那些HUD​
+  hide: []
+  #点击或者键盘输入事件是否需要传递给HUD​
+  transfer: "false"
+  #物品悬浮时的尺寸​
+  itemSize: "80/self['自适应背景'].height*Screen.getHeight()"
+  #是否点击穿透​
+  through: "false"
+  #按下esc是否关闭UI​
+  escClose: "false"
+  #死亡关闭UI 如非重生页面请勿打开​
+  closeDied: "true"
+  #是否显示​
+  show: "true"
+  #是否在这个UI中启用JEI​
+  jei: "false"
+  #覆盖原版UI 这个原版UI的名字可以在客户端日志输出中看到​
+  match: 
+  #是否渲染背景
+  background: "false"
+  #设置为false后将响应原版界面尺寸设置
+  screenScale: true
+  #动作触发器​
+  action:
+    keyPress: |-
+      if(self.currentKeyPress == "ESCAPE"){
+        var.关闭界面
+        async{
+          Thread.sleep(500)
+          Screen.close()
+        }
+      }
+
+    wheel: |-
+      if(var.是否允许滚动空间列表){
+        if(self.wheelValue == -1.0) {
+          val.空间列表纵向滑块.setDragYRatio(val.空间列表纵向滑块.getDragYRatio() + 0.1)
+        }else{
+          val.空间列表纵向滑块.setDragYRatio(val.空间列表纵向滑块.getDragYRatio() - 0.1)
+        }
+      }
+
+    open: |-
+      var.关闭界面 = -> {
+        var.背包整体透明度 = Lerp(var.背包整体透明度, 0, 500)
+        var.背包画布X位置 = Q2(var.背包画布X位置, 360, 2, 500)
+        var.装备栏画布X位置 = Q2(var.装备栏画布X位置, -360, 2, 500)
+        var.背包槽位底色透明度 = Lerp(var.背包槽位底色透明度, 0, 500)
+
+        var.整体透明度 = Lerp(var.整体透明度, 0, 500)
+        var.底色透明度 = Lerp(var.底色透明度, 0, 500)
+        var.空间列表容器X位置 = Q2(var.空间列表容器X位置, -360, 2, 500)
+
+        if(var.当前查看空间UUID != ""){
+          val.空间物品容器.x = Q2(val.空间物品容器.x, 0, 2, 500)
+          val.空间物品容器.alpha = Lerp(val.空间物品容器.alpha, 0, 500)
+          val.空间物品容器['列表背景'].alpha = Lerp(val.空间物品容器['列表背景'].alpha, 0, 500)
+          for(槽位组件 in val.物品槽位网格.getVisibleChildren()){
+            槽位组件.alpha = Lerp(槽位组件.alpha, 0, 500)
+          }
+        }
+
+        if(var.扩展操作容器是否显示){
+          val.扩展操作容器.x = Q2(val.扩展操作容器.x, 922, 2, 300)
+          val.扩展操作容器.alpha = Lerp(val.扩展操作容器.alpha, 0, 300)
+          val.扩展操作容器['列表背景'].alpha = Lerp(val.扩展操作容器['列表背景'].alpha, 0, 300)
+          val.空间物品容器['列表背景']['扩展操作箭头'].rotate = Q2(val.空间物品容器['列表背景']['扩展操作箭头'].rotate, 180, 2, 300)
+        }
+      }
+
+      var.扩展操作容器是否显示 = false
+      var.当前查看空间UUID = ""
+      var.打开背包 = -> {
+        var.背包整体透明度 = Lerp(var.背包整体透明度, 1, 500)
+        var.背包画布X位置 = Q2(360, 0, 2, 500)
+        var.背包槽位底色透明度 = Lerp(var.背包槽位底色透明度, 0.2, 500)
+      }
+      var.打开背包
+      var.整体透明度 = Lerp(var.整体透明度, 1, 500)
+      var.底色透明度 = Lerp(var.底色透明度, 0.2, 500)
+      var.空间列表容器X位置 = Q2(-360, 5, 2, 500)
+  packetHandler:
+    #更新单个条件状态
+    UpdateItemConditionPacket: |-
+      //Message.chat(packet)
+      for(条件名称, 条件使用结果 in packet['message']){
+        条件组件 = val.条件列表布局[条件名称]
+        if(条件组件 != null){
+          if(条件使用结果){
+            条件组件.normal = "ui/itemspace/check_normal.png"
+            条件组件.hover = "ui/itemspace/check_hover.png"
+          }else{
+            条件组件.normal = "ui/itemspace/minus_normal.png"
+            条件组件.hover = "ui/itemspace/minus_hover.png"
+          }
+        }
+      }
+
+    #更新自动拾取状态
+    UpdateAutoPickupPacket: |-
+      //Message.chat(packet)
+      if(packet['message']['isAutoPickup']){
+        val.扩展操作容器['列表背景']['自动拾取'].normal = "ui/itemspace/check_normal.png"
+        val.扩展操作容器['列表背景']['自动拾取'].hover = "ui/itemspace/check_hover.png"
+      }else{
+        val.扩展操作容器['列表背景']['自动拾取'].normal = "ui/itemspace/minus_normal.png"
+        val.扩展操作容器['列表背景']['自动拾取'].hover = "ui/itemspace/minus_hover.png"
+      }
+
+    #处理空间列表展示
+    ItemSpaceListPacket: |-
+      //Message.chat(packet)
+      val.空间列表布局.clear
+      for(空间数据 in packet['message']){
+        空间列表按钮 = val.空间列表布局.create('空间列表按钮模版', 空间数据['uuid'])
+        空间列表按钮.alpha = Lerp(0, 1, 500)
+        空间列表按钮.spaceuuid = 空间数据['uuid']
+        空间列表按钮.texts = 空间数据['name']
+        tip = []
+        if(空间数据['sizeMax'] == -1){
+          tip.add("容量: ∞")
+        }else{
+          tip.add("容量: " + 空间数据['sizeMax'].round())
+        }
+        tip.add("UUID: " + 空间数据['uuid'])
+        空间列表按钮.tip = tip
+        if(空间数据['uuid'] == var.当前查看空间UUID){
+          空间列表按钮.normal = "ui/itemspace/button1_hover.png"
+        }else{
+          空间列表按钮.normal = "ui/itemspace/button1_normal.png"
+        }
+      }
+      if(val.空间列表布局.childrenCount() > 12){
+        高度 = (val.空间列表布局.childrenCount() - 12) * 73
+        高度 = 高度 + 830
+        val.空间列表布局.parent().height = 高度
+      }
+
+    #处理整个空间的数据展示
+    ItemSpaceDataPacket: |-
+      //Message.chat(packet)
+
+      //这里开始是将空间列表的按钮修改常驻贴图
+      旧空间列表按钮 = val.空间列表布局[var.当前查看空间UUID]
+      if(旧空间列表按钮 != null){
+        旧空间列表按钮.normal = "ui/itemspace/button1_normal.png"
+      }
+      var.当前查看空间UUID = packet['message']['uuid']
+      新空间列表按钮 = val.空间列表布局[var.当前查看空间UUID]
+      if(新空间列表按钮 != null){
+        新空间列表按钮.normal = "ui/itemspace/button1_hover.png"
+      }
+
+      //这里处理物品显示
+      val.物品槽位网格.clear()
+      for(物品数据 in packet['message']['items']){
+        槽位ID = 物品数据['slotId'].round()
+        物品槽位 = val.物品槽位网格.create('物品槽位模版', 槽位ID)
+        物品槽位.slotId = 槽位ID
+        物品槽位.setItemIcon(物品数据['item'])
+        物品槽位.alpha = Lerp(0, 1, 500)
+      }
+
+      //处理自动拾取
+      if(packet['message']['isAutoPickup']){
+        val.扩展操作容器['列表背景']['自动拾取'].normal = "ui/itemspace/check_normal.png"
+        val.扩展操作容器['列表背景']['自动拾取'].hover = "ui/itemspace/check_hover.png"
+      }else{
+        val.扩展操作容器['列表背景']['自动拾取'].normal = "ui/itemspace/minus_normal.png"
+        val.扩展操作容器['列表背景']['自动拾取'].hover = "ui/itemspace/minus_hover.png"
+      }
+      //处理其他条件
+      val.条件列表布局.clear()
+      for(条件名称, 条件使用结果 in packet['message']['conditions']){
+        条件组件 = val.条件列表布局.create('条件模版', 条件名称)
+        条件组件.conditionId = 条件名称
+        if(条件使用结果){
+          条件组件.normal = "ui/itemspace/check_normal.png"
+          条件组件.hover = "ui/itemspace/check_hover.png"
+        }else{
+          条件组件.normal = "ui/itemspace/minus_normal.png"
+          条件组件.hover = "ui/itemspace/minus_hover.png"
+        }
+        条件组件['文字'].texts = 条件名称
+      }
+      val.空间物品容器.x = Q2(0, 300, 2, 500)
+      val.空间物品容器.alpha = Lerp(0, 1, 500)
+      val.空间物品容器['列表背景'].alpha = Lerp(0, 0.2, 500)
+      val.空间物品容器.texts = packet['message']['name']
+
+      var.扩展操作容器是否显示 = false
+      val.扩展操作容器.x = Q2(val.扩展操作容器.x, 922, 2, 500)
+      val.扩展操作容器.alpha = Lerp(val.扩展操作容器.alpha, 0, 500)
+      val.扩展操作容器['列表背景'].alpha = Lerp(val.扩展操作容器['列表背景'].alpha, 0, 500)
+      val.空间物品容器['列表背景']['扩展操作箭头'].rotate = 180
+
+    #处理单个槽位的更新
+    UpdateSlotDataPacket: |-
+      //Message.chat(packet)
+      if(packet['message']['refresh']){
+        val.物品槽位网格.clear()
+        for(物品数据 in packet['message']['items']){
+          槽位ID = 物品数据['slotId'].round()
+          物品槽位 = val.物品槽位网格.create('物品槽位模版', 槽位ID)
+          物品槽位.slotId = 槽位ID
+          物品槽位.setItemIcon(物品数据['item'])
+          物品槽位.alpha = Lerp(0, 1, 500)
+        }
+      }else{
+        for(物品数据 in packet['message']['items']){
+          槽位ID = 物品数据['slotId'].round()
+          物品槽位 = val.物品槽位网格[槽位ID]
+          if(物品槽位 == null){
+            物品槽位 = val.物品槽位网格.create('物品槽位模版', 槽位ID)
+            物品槽位.slotId = 槽位ID
+            物品槽位.alpha = Lerp(0, 1, 500)
+            //Message.chat(槽位ID)
+          }
+          物品槽位.setItemIcon(物品数据['item'])
+        }
+      }
+
+
+
+template:
+  条件模版:
+    type: "Texture"
+    attribute:
+      width: "48"
+      height: "48"
+      alpha: "self.parent().parent().parent().alpha"
+    action:
+      click: |-    
+        Packet.send("switchItemCondition", self.conditionId)
+    children:
+      文字:
+        type: "Text"
+        attribute:
+          x: "50"
+          y: "11"
+          fontSize: "45"
+          alpha: "self.parent().alpha"
+  物品槽位模版:
+    type: "slot"
+    attribute:
+      width: "96"
+      height: "96"
+      normal: "~ui/backpack/slot_normal.png"
+      hover: "~ui/backpack/slot_hover.png"
+      slotType: "~Icon"
+      itemScale: "0.8"
+      alpha: "1"
+    action:
+      click: |-  
+        Packet.send("handleSlot", self.slotId)
+  空间列表按钮模版:
+    type: "Texture"
+    attribute:
+      width: "236"
+      height: "57"
+      normal: "~ui/itemspace/button1_normal.png"
+      hover: "~ui/itemspace/button1_hover.png"
+      alpha: "0"
+      fontSize: "45"
+    action:
+      click: |-  
+        Packet.send("switchItemSpace", self.spaceuuid)
+
+controls:
+  自适应背景:
+    type: "adaptive"
+    attribute:
+      point: "~middle_left"
+      width: "1920"
+      height: "1080"
+    children:
+      空间列表容器:
+        type: "Texture"
+        attribute:
+          point: "~middle_left"
+          x: "var.空间列表容器X位置"
+          y: "-450"
+          width: "270"
+          height: "40"
+          normal: "~255,167,37"
+          alpha: "var.整体透明度"
+          fontSize: "45"
+          texts: "~可用空间列表"
+        children:  
+          列表背景:
+            type: "Texture"
+            attribute:
+              width: "270"
+              height: "890"
+              x: "0"
+              y: "40"
+              alpha: "var.底色透明度"
+              normal: "~0,0,0"
+            children: 
+              空间列表纵向滑块:
+                val: 空间列表纵向滑块
+                type: Texture
+                attribute:
+                  x: "2"
+                  y: "4"
+                  width: "3"
+                  height: "100"
+                  normal: "~255,255,255"
+                  maxDragY: "782"
+                  scale: "1"
+                  alpha: "var.整体透明度"
+              滚动栏:
+                type: Scroll
+                attribute:
+                  x: "17"
+                  y: "17"
+                  width: "270"
+                  height: "830"
+                  moveY: val.空间列表纵向滑块.getDragYRatio()
+                action:
+                  enter: |-
+                    var.是否允许滚动空间列表 = true
+                  leave: |-
+                    var.是否允许滚动空间列表 = false
+                children:
+                  滚动栏区域:
+                    type: Canvas
+                    attribute:
+                      width: "270"
+                      height: "830" #这里滚动的区域内容 每超出显示范围一行则多加73 即可让他有足够的高度滚动
+                    children:
+                      空间列表布局:
+                        val: 空间列表布局
+                        type: "Vstack"
+                        attribute:
+                          spaceBetween: "13"
+
+      扩展操作容器:
+        val: 扩展操作容器
+        type: "Texture"
+        attribute:
+          point: "~middle_left"
+          x: "922"
+          y: "-450"
+          width: "270"
+          height: "40"
+          normal: "~255,167,37"
+          alpha: "0"
+          fontSize: "45"
+          texts: "~快  捷  操  作"
+        children:
+          列表背景:
+            type: "Texture"
+            attribute:
+              width: "270"
+              height: "890"
+              x: "0"
+              y: "40"
+              alpha: "0"
+              normal: "~0,0,0"
+            children: 
+              上移按钮:
+                type: "Texture"
+                attribute:
+                  x: "25"
+                  y: "770"
+                  width: "208"
+                  height: "60"
+                  normal: "~ui/login/button_normal.png"
+                  hover: "~ui/login/button_hover.png"
+                  alpha: "self.parent().parent().alpha"
+                  fontSize: "45"
+                  texts: "~上     移"
+                action:
+                  click: |-  
+                    Packet.send("itemSpaceMove", "up")
+              下移按钮:
+                type: "Texture"
+                attribute:
+                  x: "25"
+                  y: "830"
+                  width: "208"
+                  height: "60"
+                  normal: "~ui/login/button_normal.png"
+                  hover: "~ui/login/button_hover.png"
+                  alpha: "self.parent().parent().alpha"
+                  fontSize: "45"
+                  texts: "~下     移"
+                action:
+                  click: |-  
+                    Packet.send("itemSpaceMove", "down")
+              名称修改:
+                type: "Text"
+                attribute:
+                  x: "10"
+                  y: "650"
+                  fontSize: "45"
+                  alpha: "self.parent().parent().alpha"
+                  texts: "~名称："
+                children:
+                  下划线:
+                    type: "Texture"
+                    attribute:
+                      x: "55"
+                      y: "25"
+                      width: "190"
+                      height: "2"
+                      normal: "~255,255,255"
+                      alpha: "self.parent().alpha"
+                  输入框:
+                    type: "TextBox"
+                    attribute:
+                      x: "55"
+                      y: "1"
+                      width: "200"
+                      length: "6"
+                      fontSize: "40"
+                      alpha: "self.parent().alpha"
+                      emptyText: "~修改名字后点击确定"
+                  确认按钮:
+                    type: "Texture"
+                    attribute:
+                      x: "15"
+                      y: "32"
+                      width: "208"
+                      height: "60"
+                      normal: "~ui/login/button_normal.png"
+                      hover: "~ui/login/button_hover.png"
+                      alpha: "self.parent().alpha"
+                      fontSize: "45"
+                      texts: "~确     定"
+                      middleScale: "1"
+                    action:
+                      click: |-  
+                        Packet.send("itemSpaceName", self.parent()['输入框'].getContent())
+                        self.parent()['输入框'].setContent("")
+
+
+              快捷放入区域:
+                type: "Texture"
+                attribute:
+                  x: "6"
+                  width: "256"
+                  height: "256"
+                  normal: "~ui/itemspace/slot_normal.png"
+                  hover: "~ui/itemspace/slot_hover.png"
+                  alpha: "self.parent().parent().alpha"
+                  texts: "~物品放入此处快捷放入"
+                  fontSize: "45"
+                action:
+                  #快捷放入 填到第一个有效槽位
+                  click: |-  
+                    Packet.send("handleSlot", "-1")
+              自动拾取:
+                type: "Texture"
+                attribute:
+                  x: "6"
+                  y: "260"
+                  width: "48"
+                  height: "48"
+                  alpha: "self.parent().parent().alpha"
+                action:
+                  click: |-    
+                    Packet.send("switchAutoPickup", "")
+                children:
+                  文字:
+                    type: "Text"
+                    attribute:
+                      x: "50"
+                      y: "11"
+                      fontSize: "45"
+                      texts: "~自动拾取"
+                      alpha: "self.parent().alpha"
+              条件列表布局:
+                val: 条件列表布局
+                type: "Vstack"
+                attribute:
+                  x: "6"
+                  y: "310"
+                  spaceBetween: "3"
+
+      空间物品容器:
+        val: 空间物品容器
+        type: "Texture"
+        attribute:
+          point: "~middle_left"
+          x: "0"
+          y: "-450"
+          width: "700"
+          height: "40"
+          normal: "~255,167,37"
+          alpha: "0"
+          fontSize: "45"
+        children:
+          列表背景:
+            type: "Texture"
+            attribute:
+              width: "700"
+              height: "890"
+              x: "0"
+              y: "40"
+              alpha: "0"
+              normal: "~0,0,0"
+            children: 
+              扩展操作箭头:
+                type: "Texture"
+                attribute:
+                  x: "650"
+                  y: "400"
+                  width: "57"
+                  height: "57"
+                  normal: "~ui/itemspace/arrow_normal.png"
+                  hover: "~ui/itemspace/arrow_hover.png"
+                  alpha: "val.空间物品容器.alpha"
+                  tip: "~扩展操作"
+                  rotate: "180"
+                action:
+                  click: |-  
+                    if(var.扩展操作容器是否显示){
+                      var.扩展操作容器是否显示 = false
+                      val.扩展操作容器.x = Q2(val.扩展操作容器.x, 922, 2, 500)
+                      val.扩展操作容器.alpha = Lerp(val.扩展操作容器.alpha, 0, 500)
+                      val.扩展操作容器['列表背景'].alpha = Lerp(val.扩展操作容器['列表背景'].alpha, 0, 500)
+                      self.rotate = Q2(self.rotate, 180, 2, 500)
+                    }else{
+                      var.扩展操作容器是否显示 = true
+                      val.扩展操作容器.x = Q2(val.扩展操作容器.x, 1022, 2, 500)
+                      val.扩展操作容器.alpha = Lerp(val.扩展操作容器.alpha, 1, 500)
+                      val.扩展操作容器['列表背景'].alpha = Lerp(val.扩展操作容器['列表背景'].alpha, 0.2, 500)
+                      self.rotate = Q2(self.rotate, 0, 2, 500)
+                    }
+                    
+              上一页:
+                type: "Texture"
+                attribute:
+                  x: "10"
+                  y: "832"
+                  width: "57"
+                  height: "57"
+                  normal: "~ui/itemspace/left_arrow_normal.png"
+                  hover: "~ui/itemspace/left_arrow_hover.png"
+                  alpha: "val.空间物品容器.alpha"
+                  tip: "~上一页"
+                action:
+                  click: |-  
+                    Packet.send("prevPage", "")
+              下一页:
+                type: "Texture"
+                attribute:
+                  x: "633"
+                  y: "832"
+                  width: "57"
+                  height: "57"
+                  normal: "~ui/itemspace/right_arrow_normal.png"
+                  hover: "~ui/itemspace/right_arrow_hover.png"
+                  alpha: "val.空间物品容器.alpha"
+                  tip: "~下一页"
+                action:
+                  click: |-  
+                    Packet.send("nextPage", "")
+
+              物品槽位网格:
+                val: 物品槽位网格
+                type: "Grid"
+                attribute:
+                  x: 40
+                  y: 10
+                  spaceBetweenX: 8
+                  spaceBetweenY: 8
+                  column: 6
+
+  背包自适应背景:
+    type: "adaptive"
+    attribute:
+      point: "~middle_right"
+      width: "1920"
+      height: "1080"
+      through: "true"
+    children:
+      导入背包:
+        type: import
+        attribute:
+          x: -283
+          point: "~middle_right"
+          node: ~menu.Player:Backpack.背包自适应背景.背包画布

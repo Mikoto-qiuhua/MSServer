@@ -1,0 +1,55 @@
+#怪物的展示名称
+#可解析字符
+# <level> 返回当前等级
+DisplayName: "训练假人 Lv.<level>"
+Model:
+  id: "monster/TrainingDummies"
+  scale: 1
+  displayBox: "1,2"
+#使用的实体类型
+Type: "训练假人"
+
+#怪物的基础等级
+Level: 1
+#实体的受击间隔
+HitInterval: 10
+#服务端命中碰撞箱大小
+#所有的攻击判定命中都是基于这个碰撞箱
+#model里面的displayBox仅为客户端展示碰撞箱，交互则按照该碰撞箱判定。
+#宽 高 深
+BoundingBox: "1,2,1"
+#是否播放受伤动画
+PlayDamageAnimation: true
+#是否播放受伤音效
+PlayDamageSound: true
+
+
+#不同的实体类型有不同的参数设置
+Settings:
+  #持续时间 单位是秒
+  duration: 30
+  #开始的倒计时秒数 单位是秒
+  startCountdown: 3
+  #倒计时提示
+  #这个提示使用的原版title 用|分割 前面是大标题 后面是小标题
+  #可以解析 <time> 为当前倒计时
+  countdownTitle: "§f<time>|§6准备时间"
+  #正式开始的标题
+  startTitle: "§6开始"
+  #结束后的统计标题
+  #这个提示使用的原版title 用|分割 前面是大标题 后面是小标题
+  #可以解析 <damage> 累计伤害  <damageMax> 最大伤害值
+  statsTitle: "§f累计伤害 <damage>|§6最高伤害 <damageMax>"
+
+#支持计算用{}包裹
+Attributes:
+  - "最大生命值:99999999"
+
+
+#战利品
+Drops:
+
+#拥有的技能
+Skills:
+
+

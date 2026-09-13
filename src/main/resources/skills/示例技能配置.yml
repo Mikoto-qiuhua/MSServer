@@ -1,0 +1,332 @@
+示例技能:
+  Cooldown: "10 * (1 - <caster.attribute.冷却缩减>)"
+  Magic: "<caster.level> * 2"
+  Conditions:
+  TargetConditions:
+  TriggerConditions:
+  Skills:
+    # 单行技能格式：技能名{参数} @目标选择器{选择器参数} ?条件1{条件参数} ?条件2{条件参数}
+    - totem{
+      offY=0.5;
+      dur=10;
+      hitW=3;
+      hitH=1.5;
+      hitD=3;
+      hitEntity=true;
+      hitPlayer=false;
+      hitCd=10000;
+      showHitBox=true;
+      onHitEntity=[
+      - damage{combat=示例战斗组;自定义参数1=10}
+      ]} @forward{d=2;h=true}
+    - Stun{state=false;delay=45} @Caster
+    - auraremove{name=蓄力} @self
+  Fail:
+    - message{msg=魔力不足，还需要 <skill.magic_missing> 点魔力} @caster ?failType{type=insufficient_magic}
+    - message{msg=技能冷却中，还剩 <skill.var.cooldown> 秒} @caster ?failType{type=cooldown}
+    - message{msg=全局冷却中，还剩 <skill.var.cooldown> 秒} @caster ?failType{type=global_cooldown}
+    - message{msg=技能条件不满足} @caster ?failType{type=condition}
+    - message{msg=触发者条件不满足} @caster ?failType{type=trigger_condition}
+    - message{msg=没有有效目标} @caster ?failType{type=no_target}
+  Cancel:
+
+
+测试技能:
+  Cooldown: 0
+  Magic: 0
+  Conditions:
+  TargetConditions:
+  TriggerConditions:
+  Skills:
+    - sound{sound=entity.zombie.attack_iron_door;volume=16;pitch=1} @caster
+
+粒子技能示例:
+  Cooldown: 1
+  Magic: 0
+  Skills:
+    - Particles{particle=flame;amount=20;spreadH=0.3;spreadV=0.5;spd=0.02;offY=1;viewDist=32} @Caster
+
+粒子技能_完整参数示例:
+  Cooldown: 1
+  Magic: 0
+  Skills:
+    - Particles{particle=reddust;material=redstone_block;amount=20;spreadH=0.3;spreadV=0.5;spd=0.02;offY=1;viewDist=32;color=#FF5500;fo=false;directional=false;reverseDir=false;direction=0,1,0;eye=false;offF=0.5;offS=0.25;yaw=0;pitch=0;size=1.5} @Caster
+
+粒子球技能示例:
+  Cooldown: 1
+  Magic: 0
+  Skills:
+    - particlesphere{particle=flame;amount=64;radius=3;offY=1;viewDist=32} @caster
+
+# ========== 机制参数命名规范 ==========
+# 通用调度：delay（首次延迟 tick）、repeat（额外次数）、repeati（额外间隔 tick）
+# 共享参数：spd（速度）、dur（持续 tick）、fo（从技能原点）、offX/offY/offZ（偏移）、
+# hitW/hitH/hitD（命中范围）、hitCd（同目标命中冷却）、onStart/onEnd/onTick/onHitEntity/onHitBlock（回调）
+
+机制基础示例:
+  Cooldown: 1
+  Magic: 0
+  Skills:
+    - delay{delay=10}
+    - message{msg=延迟后执行} @caster
+    - topmessage{second=5;msg=顶部标题消息} @caster
+    - actionbarmessage{second=5;msg=动作栏消息} @caster
+    - lunge{velocity=1.5;velocityY=0.4} @forward{d=5}
+    - knockback{velocity=1;velocityY=0.3;fo=false} @eir{t=player;r=5}
+    - look @caster
+    - setVar{var=skill.example;val=已写入} @caster
+    - setVar{var=skill.exampleNumber;type=INTEGER;val=2 + 3 * 4} @caster
+    - damagesnapshot{snapshot=exampleSnapshot} @caster
+    - damage{combat=默认伤害组;snapshot=exampleSnapshot} @caster
+    - BedrockParticle{effect=example_effect} @caster
+    - gcd{cd=40} @caster
+    - particleline{particle=flame;amount=1;gap=0.25;startOffY=1;targetOffY=1;maxDist=16;delay=5;repeat=2;repeati=2} @caster
+
+# 控制器状态示例：将目标设置为指定控制器下的动画状态
+# controller 控制器名称；state 状态名称；spd 播放速度倍率；moveBreak 打断移动毫秒（-1 不中断）；keepTime 持续 tick（大于 0 时回切 empty，支持变量）
+控制器状态示例:
+  Cooldown: 1
+  Magic: 0
+  Skills:
+    - State{controller=示例控制器;state=待机;spd=1;moveBreak=-1;keepTime=40} @Caster
+
+# ========== 条件测试技能 ==========
+
+# 测试1：施法者条件 - 生命值低于50%时才能释放
+# 测试方式：满血释放会触发 Fail 消息，受伤到50%以下再释放则成功
+条件测试_生命值:
+  Cooldown: 1
+  Magic: 0
+  Conditions: "health{h=<50}"
+  Skills:
+    - Message{msg=你的生命值低于50%!} @Caster
+  Fail:
+    - Message{msg=生命值不足50%，无法释放此技能} @Caster
+
+# 测试2：单行条件 - 仅在生存模式下发送消息
+# 测试方式：/gamemode survival 后释放技能收到消息，/gamemode creative 后释放无消息
+条件测试_生存模式:
+  Cooldown: 1
+  Magic: 0
+  Skills:
+    - Message{msg=你是生存模式!} @Caster ?gameMode{gm=survival}
+
+# 测试3：单行条件取反 - 仅不在创造模式下发送消息
+# 测试方式：/gamemode creative 后释放无消息，切换其他模式后释放有消息
+条件测试_非创造模式:
+  Cooldown: 1
+  Magic: 0
+  Skills:
+    - Message{msg=你不是创造模式!} @Caster ?!gameMode{gm=creative}
+
+# 测试4：单行条件 - 仅站在地面时发送消息
+# 测试方式：站在地面释放收到消息，跳到空中释放无消息
+条件测试_在地面:
+  Cooldown: 1
+  Magic: 0
+  Skills:
+    - Message{msg=你站在地面上!} @Caster ?onGround
+
+# 测试5：单行条件 - 高度大于64时发送消息
+# 测试方式：站在Y>64的位置释放收到消息，/tp 到 Y<64 的位置释放无消息
+条件测试_高度:
+  Cooldown: 1
+  Magic: 0
+  Skills:
+    - Message{msg=你的高度大于64!} @Caster ?altitude{y=>64}
+
+# 测试6：组合条件 - 生存模式且高度大于64时才发送消息
+# 测试方式：/gamemode survival + 站在Y>64处释放收到消息，缺一则无消息
+条件测试_组合AND:
+  Cooldown: 1
+  Magic: 0
+  Skills:
+    - Message{msg=你是生存模式且高度大于64!} @Caster ?gameMode{gm=survival} && altitude{y=>64}
+
+# 测试7：组合条件 - 创造模式或高度小于64时发送消息
+# 测试方式：/gamemode creative 释放有消息，或站在Y<64处释放也有消息
+条件测试_组合OR:
+  Cooldown: 1
+  Magic: 0
+  Skills:
+    - Message{msg=你是创造模式或高度小于64!} @Caster ?gameMode{gm=creative} || altitude{y=<64}
+
+# 测试8：isPlayer条件 - 仅玩家才能触发
+# 测试方式：玩家释放收到成功消息，怪物释放收到 Fail 消息
+条件测试_玩家判断:
+  Cooldown: 1
+  Magic: 0
+  Conditions: "isPlayer"
+  Skills:
+    - Message{msg=你是玩家!} @Caster
+  Fail:
+    - Message{msg=你不是玩家，无法释放此技能} @Caster
+
+# ========== 目标继承测试技能 ==========
+# 以下测试验证技能框架的目标继承逻辑是否与 MythicMobs 一致
+# 核心规则：
+#   1. 不写选择器 → 继承父级技能组的目标
+#   2. 写了选择器 → 只使用选择器选出的目标（不继承父级）
+#   3. skill 机制 → 只创建1次内层技能组执行，批量传入目标
+#   4. targetCondition → 逐目标过滤，不满足的从列表移除
+
+# 测试9：基础目标继承 - 不写选择器时继承父级目标
+# 测试方式：怪物攻击玩家时释放，玩家应收到"你被选中了"消息
+# 预期：父级技能组目标为[玩家]，Message 无选择器 → 继承 → 玩家收到消息
+目标继承_基础:
+  Cooldown: 1
+  Magic: 0
+  Skills:
+    - Message{msg=你被选中了!}
+
+# 测试10：选择器覆盖 - 写了选择器时不继承父级目标
+# 测试方式：怪物攻击玩家A时释放，但 Message 指定了 @caster
+# 预期：消息发给怪物自己（施法者），而非玩家A
+目标继承_选择器覆盖:
+  Cooldown: 1
+  Magic: 0
+  Skills:
+    - Message{msg=我是施法者!} @caster
+
+# 测试11：skill 机制 - 只创建1次内层技能组执行
+# 测试方式：范围内有3个玩家时释放
+# 预期：技能2只执行1次（不是3次），3个玩家各收到1条"你好"
+# 如果每个玩家收到3条消息，说明 skill 机制创建了3次执行（错误）
+目标继承_skill机制:
+  Cooldown: 2
+  Magic: 0
+  Skills:
+    - skill{skill=目标继承_子技能} @eir{t=player;r=10}
+
+目标继承_子技能:
+  Cooldown: 0
+  Magic: 0
+  Skills:
+    - Message{msg=你好!}
+
+# 测试12：多层 skill 嵌套 - 目标逐层独立
+# 测试方式：范围内有3个玩家时释放
+# 预期：
+#   技能1 → @eir 选出3个玩家 → 技能2 执行1次，targets=[3个玩家]
+#   技能2 → Message 无选择器 → 继承3个玩家 → 每人收到"第一层"
+#   技能2 → skill{skill=技能3} @caster → 技能3 执行1次，targets=[怪物自己]
+#   技能3 → Message 无选择器 → 继承[怪物自己] → 怪物收到"第二层"
+目标继承_多层嵌套:
+  Cooldown: 2
+  Magic: 0
+  Skills:
+    - skill{skill=目标继承_第二层} @eir{t=player;r=10}
+
+目标继承_第二层:
+  Cooldown: 0
+  Magic: 0
+  Skills:
+    - Message{msg=第一层:你是玩家!}
+    - skill{skill=目标继承_第三层} @caster
+
+目标继承_第三层:
+  Cooldown: 0
+  Magic: 0
+  Skills:
+    - Message{msg=第二层:我是施法者!}
+
+# 测试13：多个 skill 机制各自独立
+# 测试方式：范围内有玩家和怪物时释放
+# 预期：
+#   skill{skill=玩家消息} @eir → 玩家收到"给玩家的消息"
+#   skill{skill=怪物消息} @eir → 怪物收到"给怪物的消息"（按 targetType 配置筛选）
+#   两个子技能组各自有独立的 SkillMetadata，互不干扰
+目标继承_多选择器:
+  Cooldown: 2
+  Magic: 0
+  Skills:
+    - skill{skill=目标继承_玩家消息} @eir{t=player;r=10}
+    - Message{msg=施法者收到!} @caster
+
+目标继承_玩家消息:
+  Cooldown: 0
+  Magic: 0
+  Skills:
+    - Message{msg=给玩家的消息!}
+
+# 测试14：eir 选择器参数 - limit 和 sort
+# 测试方式：范围内有5个玩家时释放
+# 预期：只有最近的2个玩家收到消息
+目标继承_PIR限制:
+  Cooldown: 2
+  Magic: 0
+  Skills:
+    - skill{skill=目标继承_子技能} @eir{t=player;r=30;n=2;s=NEAREST}
+
+# 测试15：位置选择器与实体选择器共存
+# 测试方式：释放技能
+# 预期：
+#   Totem @forward → 在前方5格位置生成图腾（不会错误继承实体目标）
+#   Message @eir → 范围内玩家收到消息
+目标继承_位置与实体:
+  Cooldown: 3
+  Magic: 0
+  Skills:
+    - Message{msg=你附近有图腾!} @eir{t=player;r=10}
+
+# ========== 行内技能测试 ==========
+
+# 测试16：skill 机制使用行内技能列表
+# 测试方式：玩家释放
+# 预期：施法者依次收到"行内消息1""行内消息2"
+行内测试_简单:
+  Cooldown: 0
+  Skills:
+    - skill{skill=[
+      - message{msg=行内消息1} @caster
+      - message{msg=行内消息2} @caster ?gameMode{gm=creative}
+      - skill{skill=[
+      - message{msg=行内消息3}
+      ]}
+      ]} @caster
+
+# 测试17：行内 skill 嵌套 projectile 行内回调
+# 测试方式：玩家释放
+# 预期：施法者收到"开始"，抛射物飞行期间收到"飞行中"，结束后收到"结束"
+行内测试_嵌套:
+  Cooldown: 0
+  Magic: 0
+  Skills:
+    - skill{skill=[
+      - Message{msg=开始} @caster
+      - projectile{onTick=[
+      - Message{msg=飞行中} @caster
+      ];spd=2;dur=40;interval=2} @forward{d=3}
+      - Message{msg=结束} @caster
+      ]} @caster
+
+# 测试18：projectile 行内命中实体回调
+# 测试方式：玩家朝目标实体释放
+# 预期：命中后目标实体收到"命中实体"并受到伤害
+行内测试_抛射命中:
+  Cooldown: 0
+  Magic: 0
+  Skills:
+    - projectile{onHitEntity=[
+      - Message{msg=命中实体} @trigger
+      ];spd=2;dur=60;stopEntity=true;showHitBox=true} @forward{d=5}
+
+# 测试19：totem 行内 tick 回调
+# 测试方式：玩家释放
+# 预期：图腾存在期间施法者周期性收到"图腾tick"
+行内测试_图腾:
+  Cooldown: 0
+  Magic: 0
+  Skills:
+    - totem{onTick=[
+      - Message{msg=图腾tick} @caster
+      ];dur=60;interval=2;hitW=2;hitH=2;hitPlayer=true;hitEntity=true} @caster
+
+# 测试20：外部技能 ID 仍可用（兼容测试）
+# 测试方式：玩家释放
+# 预期：与未修改前一致，施法者收到"外部技能消息"
+行内测试_ID兼容:
+  Cooldown: 0
+  Magic: 0
+  Skills:
+    - skill{skill=目标继承_玩家消息} @caster

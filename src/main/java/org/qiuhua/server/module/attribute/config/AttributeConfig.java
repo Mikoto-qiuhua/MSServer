@@ -1,0 +1,77 @@
+package org.qiuhua.server.module.attribute.config;
+
+import lombok.Getter;
+import org.qiuhua.server.base.config.IConfig;
+import org.qiuhua.server.utils.FileUtils;
+import org.qiuhua.server.utils.script.evalex.EvalExContext;
+import org.qiuhua.server.utils.script.evalex.EvalExUtil;
+import org.qiuhua.server.utils.yaml.ConfigurationSection;
+import org.qiuhua.server.utils.yaml.file.YamlConfiguration;
+
+import java.io.File;
+import java.util.HashMap;
+import java.util.Map;
+
+public class AttributeConfig implements IConfig {
+
+    public static Map<String, VanillaAttributeConfig> vanillaAttributeConfigMap = new HashMap<>();
+
+
+    @Override
+    public void reload() {
+        load();
+    }
+
+    @Override
+    public void load() {
+        if (!(new File(FileUtils.getDataFolder() , "attribute/config.yml").exists())){
+            FileUtils.saveResource("attribute/config.yml", false);
+        }
+        YamlConfiguration config = FileUtils.loadFile("attribute/config.yml");
+        ConfigurationSection vanillaSection = config.getConfigurationSection("vanilla");
+        for (String key : vanillaSection.getKeys(false)){
+            vanillaAttributeConfigMap.put(key, new VanillaAttributeConfig(vanillaSection.getConfigurationSection(key), key));
+        }
+
+    }
+
+
+
+    public static class VanillaAttributeConfig{
+
+        /**
+         * 属性值公式
+         */
+        private final String expression;
+
+        /**
+         * 是否关闭原版属性
+         * true=开启 false=关闭
+         */
+        @Getter
+        private final Boolean vanilla;
+
+        /**
+         * 原版的属性id
+         */
+        @Getter
+        private final String attributeId;
+
+
+        public VanillaAttributeConfig(ConfigurationSection config, String attributeId){
+            this.expression = config.getString("value");
+            this.vanilla = config.getBoolean("vanilla",false);
+            this.attributeId = attributeId;
+        }
+
+        /**
+         * 计算结果
+         * @param evalExContext
+         * @return
+         */
+        public Double total(EvalExContext evalExContext){
+            return EvalExUtil.evalEvalEx(expression, evalExContext);
+        }
+    }
+
+}

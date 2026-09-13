@@ -1,0 +1,347 @@
+# code: language=arcartx-ui-yaml
+ui:
+  #该配置是否是hud
+  isHud: "true"
+  #该UI打开的时候隐藏那些HUD​
+  hide: []
+  #点击或者键盘输入事件是否需要传递给HUD​
+  transfer: "false"
+  #物品悬浮时的尺寸​
+  itemSize: "0"
+  #是否点击穿透​
+  through: "false"
+  #按下esc是否关闭UI​
+  escClose: "true"
+  #死亡关闭UI 如非重生页面请勿打开​
+  closeDied: "true"
+  #是否显示​
+  show: "true"
+  #是否在这个UI中启用JEI​
+  jei: "false"
+  #覆盖原版UI 这个原版UI的名字可以在客户端日志输出中看到​
+  match:
+  #是否渲染背景
+  background: "false"
+  #设置为false后将响应原版界面尺寸设置
+  screenScale: true
+  #HUD加载后是否立马打开
+  defaultOpen: "true"
+  #动作触发器​
+  action:
+    open: |-
+      var.派对投票组件 = null
+
+      var.开始投票 = -> {
+        if(var.派对投票组件 == null){
+          var.派对投票组件 = val.通知垂直布局.create('派对投票模版', "投票组件")
+          for(成员信息 in args[0]['players']){
+            成员信息组件 = var.派对投票组件['内容背景']['成员水平布局'].create('成员信息模版', 成员信息['name'])
+            成员信息组件['头像'].normal = "PlayerSkin:{成员信息['uuid']}"
+            成员信息组件['名称'].texts = 成员信息['name']
+            if(成员信息['vote']){
+              成员信息组件.normal = "0,255,0"
+              if(成员信息['name'] == Player.getName()){
+                var.派对投票组件['内容背景']['同意按钮'].visible = false
+                var.派对投票组件['内容背景']['拒绝按钮'].visible = false
+              }
+            }
+            成员信息组件.alpha = Lerp(0, 1, 500)
+          }
+          var.派对投票组件['内容背景']['描述文本'].texts = args[0]['message']
+          var.派对投票组件.alpha = Lerp(0, 1, 500)
+          var.派对投票组件.x = Q2(0, -500, 2, 500)
+          var.派对投票组件['过渡边框'].width = Lerp(0, 500, args[0]['time'] * 1000)
+        }
+      }
+
+
+      var.更新投票状态 = -> {
+        if(var.派对投票组件 != null){
+          成员信息组件 = var.派对投票组件['内容背景']['成员水平布局'][args[0]['name']]
+          if(成员信息组件 != null){
+            if(args[0]['vote']){
+              Message.chat(args[0]['vote'])
+              成员信息组件.normal = "0,255,0"
+            }else{
+              成员信息组件.normal = "255,0,0"
+            }
+          }
+        }
+      }
+
+
+      var.结束投票 = -> {
+        if(var.派对投票组件 != null){
+          var.派对投票组件['内容背景']['结果描述'].alpha = Lerp(0, 1, 500)
+          var.派对投票组件['内容背景']['同意按钮'].visible = false
+          var.派对投票组件['内容背景']['拒绝按钮'].visible = false
+          if(args[0]['result'] == 'AGREED'){
+            var.派对投票组件['内容背景']['描述文本'].texts = "§#04AB26全部通过"
+            var.派对投票组件['过渡边框'].width = 0
+          }else{
+            var.派对投票组件['内容背景']['描述文本'].texts = "§#FA1105未通过"
+            var.派对投票组件['过渡边框'].width = 500
+          }
+          async{
+            Thread.sleep(2000)
+            var.派对投票组件.x = Q2(-500, 0, 2, 500)
+            var.派对投票组件.alpha = Lerp(1, 0, 500)
+            var.派对投票组件['内容背景']['描述文本'].alpha = Lerp(1, 0, 500)
+          }
+          async{
+            Thread.sleep(2500)
+            var.派对投票组件.remove()
+            var.派对投票组件 = null
+          }
+        }
+      }
+      
+      var.派对邀请信息 = ->{
+        uuid = args[0]['owner']['uuid']
+        time = args[0]['time'] * 1000
+        邀请信息组件 = val.通知垂直布局.create('邀请信息模版', uuid)
+        邀请信息组件.alpha = Lerp(0, 1, 500)
+        邀请信息组件.x = Q2(0, -600, 2, 500)
+        邀请信息组件['过渡边框'].width = Lerp(0, 600, time)
+        邀请信息组件['内容背景']['头像'].normal = "PlayerSkin:{uuid}"
+        邀请信息组件['内容背景']['描述文本'].texts = args[0]['message']
+        邀请信息组件.time = time
+        邀请信息组件.uuid = uuid
+      }
+  
+  
+
+  packetHandler:
+
+    StartVotePacket: |-
+      //Message.chat(packet)
+      var.开始投票(packet['message'])
+    EndVotePacket: |-
+      //Message.chat(packet)
+      var.结束投票(packet['message'])
+    UpdateVotePacket: |-
+      //Message.chat(packet)
+      var.更新投票状态(packet['message'])
+    InviteJoinPacket: |-
+      //Message.chat(packet)
+      var.派对邀请信息(packet['message'])  
+
+
+template:
+  邀请信息模版:
+    type: "Texture"
+    attribute:
+      y: "0"
+      x: "0"
+      width: "600"
+      height: "130"
+      normal: "~64,142,80,255"
+      alpha: "0"
+    action:
+      create: |-
+        async {
+          Thread.sleep(self.time)
+          self.actions['end']
+        }
+      end: |-
+        self.x = Q2(-600, 0, 2, 500)
+        self.alpha = Lerp(1, 0, 500)
+        async {
+          Thread.sleep(500)
+          邀请信息组件 = val.通知垂直布局[self.uuid]
+          if(邀请信息组件 != null){
+            邀请信息组件.remove()
+          }
+        }    
+
+
+
+    children:
+      #底层过渡覆盖的层级
+      过渡边框:
+        type: "Texture"
+        attribute:
+          width: "0"
+          height: "130"
+          normal: "~255,186,0,255"
+          alpha: "self.parent().alpha"
+      #显示内容的层级
+      内容背景:
+        type: "Texture"
+        attribute:
+          y: "10"
+          x: "10"
+          width: "590"
+          height: "110"
+          normal: "~72,74,71,255"
+          alpha: "self.parent().alpha"
+        children:
+          描述文本:
+            type: "Text"
+            attribute:
+              fontSize: "49"
+              x: "120"
+              y: "20"
+          头像:
+            type: "Texture"
+            attribute:
+              x: "10"
+              y: "10"
+              width: "90"
+              height: "90"
+              alpha: "self.parent().alpha"
+          同意按钮:
+            type: "Texture"
+            attribute:
+              y: "55"
+              x: "120"
+              width: "16"
+              height: "16"
+              scale: "3"
+              normal: "~ui/party/agree_normal.png"
+              hover: "~ui/party/agree_hover.png"
+              alpha: "self.parent().alpha"
+              tip: "~同意"
+            action:
+              click: |-
+                Packet.send("join", self.parent().parent().uuid)
+                self.parent().parent().actions['end']
+          拒绝按钮:
+            type: "Texture"
+            attribute:
+              y: "55"
+              x: "180"
+              width: "16"
+              height: "16"
+              scale: "3"
+              normal: "~ui/party/refuse_normal.png"
+              hover: "~ui/party/refuse_hover.png"
+              alpha: "self.parent().alpha"
+              tip: "~拒绝"
+            action:
+              click: |-
+                Packet.send("refuse", self.parent().parent().uuid)
+                self.parent().parent().actions['end']
+
+
+  成员信息模版:
+    type: "Texture"
+    attribute:
+      x: "15"
+      y: "80"
+      width: "70"
+      height: "70"
+      alpha: "1"
+      normal: "~255,255,255"
+    children:
+      头像:
+        type: "Texture"
+        attribute:
+          x: "5"
+          y: "5"
+          width: "60"
+          height: "60"
+          alpha: "self.parent().alpha"
+      名称:
+        type: "Text"
+        attribute:
+          x: "36"
+          y: "75"
+          fontSize: "30"
+          alpha: "self.parent().alpha"
+          center: "true"
+  派对投票模版:
+    type: "Texture"
+    attribute:
+      y: "0"
+      x: "0"
+      width: "500"
+      height: "200"
+      normal: "~64,142,80,255"
+      alpha: "0"
+    children:
+      #底层过渡覆盖的层级
+      过渡边框:
+        type: "Texture"
+        attribute:
+          width: "0"
+          height: "200"
+          normal: "~255,186,0,255"
+          alpha: "self.parent().alpha"
+      #显示内容的层级
+      内容背景:
+        type: "Texture"
+        attribute:
+          y: "10"
+          x: "10"
+          width: "490"
+          height: "180"
+          normal: "~72,74,71,255"
+          alpha: "self.parent().alpha"
+        children:
+          成员水平布局:
+            type: HStack
+            attribute:
+              spaceBetween: "30"
+              x: "0"
+              y: "0"
+          描述文本:
+            type: "Text"
+            attribute:
+              fontSize: "49"
+              x: "10"
+              y: "10"
+          同意按钮:
+            type: "Texture"
+            attribute:
+              y: "50"
+              x: "430"
+              width: "16"
+              height: "16"
+              scale: "3"
+              normal: "~ui/party/agree_normal.png"
+              hover: "~ui/party/agree_hover.png"
+              alpha: "self.parent().alpha"
+              tip: "~同意"
+            action:
+              click: |-
+                Packet.send("vote", "true")
+                self.parent()['拒绝按钮'].visible = false
+                self.visible = false
+          拒绝按钮:
+            type: "Texture"
+            attribute:
+              y: "110"
+              x: "430"
+              width: "16"
+              height: "16"
+              scale: "3"
+              normal: "~ui/party/refuse_normal.png"
+              hover: "~ui/party/refuse_hover.png"
+              alpha: "self.parent().alpha"
+              tip: "~拒绝"
+            action:
+              click: |-
+                Packet.send("vote", "false")
+                self.parent()['同意按钮'].visible = false
+                self.visible = false
+
+
+controls:
+  派对通知布局:
+    type: "adaptive"
+    attribute:
+      point: "~top_right"
+      width: "1920"
+      height: "1080"
+      alpha: "1"
+    children:
+      通知垂直布局:
+        val: "通知垂直布局"
+        type: "VStack"
+        attribute:
+          spaceBetween: "10"
+          point: "~top_right"
+          x: "32"
+          y: "30"
+        children:

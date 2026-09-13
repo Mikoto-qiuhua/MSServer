@@ -1,0 +1,163 @@
+package org.qiuhua.server.module.login;
+
+
+import net.minestom.server.MinecraftServer;
+import net.minestom.server.event.EventFilter;
+import net.minestom.server.event.EventNode;
+import net.minestom.server.event.trait.PlayerEvent;
+import org.qiuhua.server.base.config.ConfigManager;
+import org.qiuhua.server.base.database.AbstractDataModule;
+import org.qiuhua.server.base.listener.EventListenerRegistry;
+import org.qiuhua.server.module.database.DatabaseManager;
+import org.qiuhua.server.module.login.config.LoginConfig;
+import org.qiuhua.server.module.login.data.LoginData;
+import org.qiuhua.server.module.login.database.LoginDataModule;
+import org.qiuhua.server.module.login.event.RegisterSuccessfulEvent;
+import org.qiuhua.server.module.login.ui.LoginMainUi;
+import org.qiuhua.server.module.player.RPGPlayer;
+import org.qiuhua.server.module.login.event.LoginSuccessfulEvent;
+import org.qiuhua.server.module.login.listener.LoginListener;
+import org.qiuhua.server.utils.logger.MSLogger;
+
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+public class LoginManager {
+
+    /**
+     * 玩家被踢出的时间记录
+     */
+    public final static ConcurrentHashMap<UUID, Long> kickTime = new ConcurrentHashMap<>();
+
+
+    /**
+     * 登入节点
+     * 这里的内容只有玩家处于非登入状态才执行
+     */
+    public static final EventNode<PlayerEvent> loginNode = EventNode.type("Login_Node", EventFilter.PLAYER, (((playerEvent, player) -> {
+        RPGPlayer rpgPlayer = (RPGPlayer) player;
+        return !rpgPlayer.getLoginData().isLoginSuccessful();
+    })));
+
+    public static void init(){
+        EventListenerRegistry.LOWEST.addChild(loginNode);
+        ConfigManager.loadConfig("login", "config", new LoginConfig());
+        ConfigManager.loadConfig("login", "ui", new LoginMainUi());
+        new LoginListener();
+        DatabaseManager.register(new LoginDataModule());
+    }
+
+
+    /**
+     * 检查用户名长度
+     * @param rpgPlayer
+     * @return
+     */
+    public static boolean checkUserNameLength(RPGPlayer rpgPlayer){
+        String name = rpgPlayer.getUsername();
+        if(name.length() < LoginConfig.security_min_username_length || name.length() > LoginConfig.security_max_username_length){
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * 检查用户名是否有非法字符
+     * @param rpgPlayer
+     * @return
+     */
+    public static boolean checkUserNameChars(RPGPlayer rpgPlayer){
+        String name = rpgPlayer.getUsername();
+        String pattern = LoginConfig.security_allowed_username_chars;
+        return name.matches(pattern);
+    }
+
+
+    /**
+     * 检查密码长度
+     * @param password
+     * @return
+     */
+    public static boolean checkPasswordLength(String password){
+        if(password.length() < LoginConfig.security_min_password_length || password.length() > LoginConfig.security_max_password_length){
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * 检查密码是否有非法字符
+     * @param password
+     * @return
+     */
+    public static boolean checkPasswordChars(String password){
+        String pattern = LoginConfig.security_allowed_password_chars;
+        return password.matches(pattern);
+    }
+
+
+
+    /**
+     * 注册账号
+     * @param rpgPlayer
+     * @param password
+     * @return
+     */
+    public static boolean register(RPGPlayer rpgPlayer, String password){
+        if(!LoginConfig.enable) return false;
+
+        LoginData loginData = rpgPlayer.getLoginData();
+        if(loginData.getPassword() != null || loginData.isLoginSuccessful()) return false;
+        if(checkPasswordChars(password) && checkPasswordLength(password)){
+            loginData.setPassword(password);
+            loginData.setFirstLogin(System.currentTimeMillis());
+            MSLogger.debug(rpgPlayer,"首次注册账号");
+            MinecraftServer.getGlobalEventHandler().call(new RegisterSuccessfulEvent(rpgPlayer));
+            //顺带触发登入
+            login(rpgPlayer, password);
+            return true;
+        }
+        return false;
+    }
+
+
+    /**
+     * 登入
+     * @param rpgPlayer
+     * @param password
+     * @return
+     */
+    public static boolean login(RPGPlayer rpgPlayer, String password){
+        if(!LoginConfig.enable) return false;
+        LoginData loginData = rpgPlayer.getLoginData();
+        if(loginData.getPassword() == null || loginData.isLoginSuccessful()) return false;
+        //如果密码符合
+        if(loginData.getPassword().equals(password)){
+            Long time = System.currentTimeMillis();
+            loginData.setLastTimeLogin(time);
+            loginData.setNowLogin(time);
+            loginData.setLoginSuccessful(true);
+            kickTime.remove(rpgPlayer.getUuid());
+
+            // 异步保存登录数据，避免卡线程
+            ((AbstractDataModule<LoginData>) (Object) DatabaseManager.getModule("LOGIN")).saveData(rpgPlayer, loginData);
+
+            LoginMainUi.close(rpgPlayer);
+            if(rpgPlayer.isAdmin()){
+                rpgPlayer.refreshCommands(); //注意这里因为命令补全的问题所以需要在登入成功后刷新一次 只有玩家是管理员的情况下才刷新
+            }
+            MinecraftServer.getGlobalEventHandler().call(new LoginSuccessfulEvent(rpgPlayer));
+            MSLogger.debug(rpgPlayer,"成功登入");
+            return true;
+        }else {
+            loginData.setAttempts(loginData.getAttempts()+ 1);
+            MSLogger.debug(rpgPlayer,"输入了错误的密码 {},累计次数{}/{}", password, loginData.getAttempts(), LoginConfig.timeout_max_attempts);
+            if(loginData.getAttempts() >= LoginConfig.timeout_max_attempts){
+                rpgPlayer.kick("登入失败次数过多");
+                kickTime.put(rpgPlayer.getUuid(), System.currentTimeMillis());
+            }
+        }
+        return false;
+    }
+
+}

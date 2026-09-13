@@ -1,0 +1,12 @@
+示例战斗组:
+  #使用的伤害显示id
+  damageDisplay: "物理伤害"
+  #执行的脚本 最后一定是返回数值结果
+  #attacker 攻击者
+  #defender 防御者
+  #self 本次战斗数据本体
+  #skill 触发伤害的技能执行对象
+  script: |-
+    var damage = self.getAttackerAttribute("物理伤害")
+    print(damage);
+    damage

@@ -1,0 +1,196 @@
+# code: language=arcartx-ui-yaml
+ui:
+  #该配置是否是hud
+  isHud: "true"
+  #该UI打开的时候隐藏那些HUD​
+  hide:
+    - player_state
+  #点击或者键盘输入事件是否需要传递给HUD​
+  transfer: "false"
+  #物品悬浮时的尺寸​
+  itemSize: "0"
+  #是否点击穿透​
+  through: "true"
+  #按下esc是否关闭UI​
+  escClose: "true"
+  #死亡关闭UI 如非重生页面请勿打开​
+  closeDied: "true"
+  #是否显示​
+  show: "true"
+  #是否在这个UI中启用JEI​
+  jei: "false"
+  #覆盖原版UI 这个原版UI的名字可以在客户端日志输出中看到​
+  match:
+  #是否渲染背景
+  background: "false"
+  #设置为false后将响应原版界面尺寸设置
+  screenScale: true
+  #HUD加载后是否立马打开
+  defaultOpen: "true"
+  #动作触发器​
+  action:
+    open: |-
+      var.magic = 0
+      var.maxMagic = 0
+
+  packetHandler:
+    MagicPacket: |-
+      var.magic = packet['message']['magic']
+      var.maxMagic = packet['message']['maxMagic']
+
+    TopMessagePacket: |-
+      time = packet['message']['second'] * 1000
+      message = packet['message']['message']
+      uuid = UUID()
+      顶部消息组件 = val.顶部消息布局.create('顶部消息模版', uuid)
+      顶部消息组件.alpha = Lerp(0, 1, 500)
+      顶部消息组件.x = Q2(-1000, -500, 2, 500)
+      顶部消息组件['消息'].texts = message
+      顶部消息组件['进度条'].width = Lerp(0, 1000, time)
+      顶部消息组件.time = time
+      顶部消息组件.uuid = uuid
+
+    GameModeChangePacket: |-
+      if(packet['message']['mode'] != 'CREATIVE'){
+        val.状态栏自适应布局.visible = true
+      }else{
+        val.状态栏自适应布局.visible = false
+      }
+
+
+template:
+  顶部消息模版:
+    type: "Texture"
+    attribute:
+      x: "-1000"
+      y: "0"
+      width: "1000"
+      height: "50"
+      normal: "~ui/player/title_banner.png"
+      alpha: "1"
+      scale: "1"
+    action:
+      create: |-
+        async {
+          Thread.sleep(self.time)
+          self.x = Q2(-500, 0, 2, 500)
+          self.alpha = Lerp(1, 0, 500)
+          async {
+          Thread.sleep(500)
+            顶部消息组件 = val.顶部消息布局[self.uuid]
+            if(顶部消息组件 != null){
+              顶部消息组件.remove()
+            }
+          }  
+        }
+    children:
+      进度条:
+        type: "Texture"
+        attribute:
+          width: "0"
+          height: "3"
+          y: "47"
+          normal: "~255,186,0,255"
+          alpha: "self.parent().alpha"
+      消息:
+        type: "Text"
+        attribute:
+          x: "500"
+          y: "13"
+          fontSize: "50"
+          center: true
+          alpha: "self.parent().alpha"
+
+
+
+
+
+controls:
+  顶部消息通道自适应布局:
+    type: "adaptive"
+    attribute:
+      point: "~top_center"
+      width: "1920"
+      height: "1080"
+    children:
+      顶部消息布局:
+        type: "VStack"
+        val: 顶部消息布局
+        attribute:
+          point: "~top_center"
+          x: "0"
+          y: "100"
+          spaceBetween: 10
+
+
+  状态栏自适应布局:
+    val: "状态栏自适应布局"
+    type: "adaptive"
+    attribute:
+      point: "~bottom_center"
+      width: "1920"
+      height: "1080"
+    children:
+      生命值背景:
+        type: "Texture"
+        attribute:
+          point: "~bottom_center"
+          y: "-68"
+          x: "0"
+          scale: "4"
+          width: "140"
+          height: "8"
+          normal: "~ui/player/player_hp_0.png"
+        children:
+          生命值填充条:
+            type: "Progress"
+            attribute:
+              y: "0"
+              x: "0"
+              scale: "4"
+              progress: "Player.getHealth() / Player.getMaxHealth()"
+              mode: "0"
+              width: "140"
+              height: "8"
+              texture: "~ui/player/player_hp_1.png"
+          数值:
+            type: "Text"
+            attribute:
+              x: "280"
+              y: "2"
+              fontSize: "50"
+              alpha: "1"
+              center: "true"
+              texts: "Player.getHealth().round(0)"
+      魔力值背景:
+        type: "Texture"
+        attribute:
+          point: "~bottom_center"
+          y: "-40"
+          x: "0"
+          scale: "4"
+          width: "140"
+          height: "6"
+          normal: "~ui/player/player_mp_0.png"
+        children:
+          魔力值填充条:
+            type: "Progress"
+            attribute:
+              y: "0"
+              x: "0"
+              scale: "4"
+              progress: "var.magic / var.maxMagic"
+              mode: "0"
+              width: "140"
+              height: "6"
+              texture: "~ui/player/player_mp_1.png"
+          数值:
+            type: "Text"
+            attribute:
+              x: "280"
+              y: "2"
+              fontSize: "40"
+              alpha: "1"
+              center: "true"
+              texts: "var.magic.round(0)"
+

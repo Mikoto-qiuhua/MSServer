@@ -1,0 +1,114 @@
+Server:
+  #是否启用正版验证
+  onlineMode: false
+  #数据包压缩阈值
+  compressionThreshold: 256
+  #ip
+  ip: "0.0.0.0"
+  #端口号
+  port: 25565
+  #DEBUG, INFO, WARN, ERROR
+  logLevel: "DEBUG"
+  adminList:
+    - "Mikoto_qiuhua"
+    - "qiuhua"
+
+JSImport:
+  ConversationManager: "org.qiuhua.server.module.conversation.ConversationManager"
+  ItemUtils: "org.qiuhua.server.utils.ItemUtils"
+
+
+#Minestom服务器配置文件
+#参考自Minestom源代码中的ServerFlag类
+Flag:
+  #是否在收到信号时关闭服务器 (SIGTERM等)
+  #shutdown-on-signal: true
+  #服务器每秒尝试的 tick 次数
+  #tps: 20
+  #服务器最大 tick 追赶次数（当服务器落后时，一次最多追赶的 tick 数）
+  #max-tick-catch-up: 5
+  #区块视野距离（实例和客户端设置的基础值）
+  chunk-view-distance: 8
+  #实体视野距离
+  entity-view-distance: 5
+  #实体同步的 tick 间隔
+  #entity-synchronization-ticks: 20
+  #调度器线程数
+  dispatcher-threads: 6
+  #放置方块后发送光照更新的延迟（单位：tick）
+  #send-light-after-block-placement-delay: 100
+  #登录插件消息超时时间（毫秒）
+  #login-plugin-message-timeout: 5000
+  #已知数据包响应超时时间（毫秒）
+  #known-packs-response-timeout: 300000
+  #是否接受玩家转移（Transfer Packet）
+  #accept-transfers: false
+
+  #网络限流设置
+  #每 tick 每个玩家最多处理的数据包数量
+  #packet-per-tick: 50
+  #玩家数据包队列大小
+  #packet-queue-size: 1000
+  #保持连接心跳包发送延迟（毫秒）
+  #keep-alive-delay: 10000
+  #保持连接超时踢出时间（毫秒）
+  #keep-alive-kick: 15000
+  #玩家区块更新限制器的历史记录大小
+  #player-chunk-update-limiter-history-size: 5
+
+  #网络缓冲区设置
+  #最大数据包大小（登录后）
+  #max-packet-size: 2097151
+  #预登录阶段的最大数据包大小
+  #max-packet-size-pre-auth: 8192
+  #Socket 发送缓冲区大小
+  #send-buffer-size: 262143
+  #Socket 接收缓冲区大小
+  #receive-buffer-size: 32767
+  #是否启用 TCP No Delay（禁用 Nagle 算法）
+  #tcp-no-delay: true
+  #Socket 超时时间（毫秒）
+  #socket-timeout: 15000
+  #池化缓冲区大小
+  #pooled-buffer-size: 16383
+
+  #区块更新队列设置
+  #每 tick 最少处理的区块数量
+  #chunk-min-per-tick: 0.01
+  #每 tick 最多处理的区块数量
+  #chunk-max-per-tick: 64.0
+  #区块处理速度倍率
+  #chunk-multiplier: 1.0
+
+  #数据包发送优化
+  # 是否启用数据包分组发送
+  #grouped-packet: true
+  #是否启用数据包缓存
+  #cached-packet: true
+  #是否启用可视数据包优化
+  #viewable-packet: true
+
+  #Tag（NBT标签）相关设置
+  #是否启用 Tag 处理器缓存
+  #tag-handler-cache-enabled: true
+  #序列化时是否序列化空的 NBT Compound
+  #serialize-empty-nbt-compound: false
+
+  #在线模式（正版验证）设置
+  #Mojang 会话服务器验证 URL
+  #auth-url: "https://sessionserver.mojang.com/session/minecraft/hasJoined"
+  #是否阻止代理连接（防止某些 VPN/代理）
+  #prevent-proxy-connections: false
+
+  #世界边界大小
+  #world-border-size: 29999984
+
+  #地图渲染设置
+  #RGB 映射模式 (lazy/approximate)
+  #map-rgb-mapping: "lazy"
+  #RGB 颜色缩减值（仅当映射模式为 approximate 时使用）
+  #map-rgb-reduction: -1
+
+  #实体交互限制
+  #是否强制执行实体交互范围限制
+  #enforce-entity-interaction-range: true

@@ -1,0 +1,540 @@
+ui:
+  #该配置是否是hud
+  isHud: "false"
+  #该UI打开的时候隐藏那些HUD​
+  hide: []
+  #点击或者键盘输入事件是否需要传递给HUD​
+  transfer: "false"
+  #物品悬浮时的尺寸​
+  itemSize: "66/self['自适应背景'].height*Screen.getHeight()"
+  #是否点击穿透​
+  through: "false"
+  #按下esc是否关闭UI​
+  escClose: "true"
+  #死亡关闭UI 如非重生页面请勿打开​
+  closeDied: "true"
+  #是否显示​
+  show: "true"
+  #是否在这个UI中启用JEI​
+  jei: "false"
+  #覆盖原版UI 这个原版UI的名字可以在客户端日志输出中看到​
+  match:
+  #是否渲染背景
+  background: true
+  #设置为false后将响应原版界面尺寸设置
+  screenScale: true
+  #动作触发器​
+  action:
+    wheel: |-
+      if(var.是否允许滚动){
+        if(self.wheelValue == -1.0) {
+          //Message.chat("滚动-")
+          val.纵向滑块.setDragYRatio(val.纵向滑块.getDragYRatio() + 0.1)
+        }else{
+          //Message.chat("滚动+")
+          val.纵向滑块.setDragYRatio(val.纵向滑块.getDragYRatio() - 0.1)
+        }
+      }
+
+    open: |-
+      var.背包透明度 = Lerp(var.背包透明度, 1, 500)
+      val.背包画布.x = Q2(val.背包画布.x, -400, 2, 500)
+      val.背包画布.visible = true
+      var.背包底色透明度 = Lerp(val.背包底色.alpha, 0.5, 500)
+
+      var.全局透明度 = Lerp(0, 1, 500)
+
+      val.空间列表容器背景.x = Q2(val.空间列表容器背景.x, -690, 2, 500)
+  packetHandler:
+    UpdateALLSlotDataPacket: |-
+      //Message.chat(packet)
+      val.物品槽位网格.clear()
+      for(物品数据 in packet){
+        slot = val.物品槽位网格.create('物品槽位模版', 物品数据['slotId'].round())
+        slot.slotid = 物品数据['slotId']
+        slot.setItemIcon(物品数据['item'])
+        slot.alpha = Lerp(0, 1, 500)
+      }
+
+    UpdateSlotDataPacket: |-
+      //Message.chat(packet)
+      for(槽位ID, 物品数据 in packet){
+        slot = val.物品槽位网格[槽位ID]
+        if(slot == null){
+          slot = val.物品槽位网格.create('物品槽位模版', 槽位ID.round())
+          slot.slotid = 槽位ID
+          slot.alpha = Lerp(0, 1, 500)
+        }
+        slot.setItemIcon(物品数据)
+        Message.chat(物品数据)
+      }
+
+    UpdateAutoPickupPacket: |-
+      //Message.chat(packet)
+      if(packet['isAutoPickup']){
+        val.空间配置背景['自动拾取'].normal = "ui/itemspace/button2_hover.png"
+      }else{
+        val.空间配置背景['自动拾取'].normal = "ui/itemspace/button2_normal.png"
+      }
+
+    UpdateItemConditionPacket: |-
+      //Message.chat(packet)
+      for(条件名称, 条件使用结果 in packet){
+        button = val.条件列表布局[条件名称]
+        if(button != null){
+          if(条件使用结果){
+            button.normal = "ui/itemspace/button2_hover.png"
+          }else{
+            button.normal = "ui/itemspace/button2_normal.png"
+          }
+        }
+      }
+
+    ItemSpaceListPacket: |-
+      //Message.chat(packet)
+      val.空间列表布局.clear()
+      for(空间数据 in packet){
+        button = val.空间列表布局.create('空间按钮模版', 空间数据['uuid'])
+        button.alpha = Lerp(0, 1, 500)
+        button.spaceuuid = 空间数据['uuid']
+        button['文字'].texts = "§#000000{空间数据['name']}"
+        if(空间数据['unlockSize'] == -1){
+          button.tip = '∞'
+          button['文字'].tip = '∞'
+        }else{
+          button.tip = 空间数据['unlockSize'].round()
+          button['文字'].tip = 空间数据['unlockSize'].round()
+        }
+        if(空间数据['uuid'] == var.当前空间UUID){
+          button.x = Q2(空间按钮2.x, 10, 2, 200)
+        }
+      }
+      if(val.空间列表布局.childrenCount() > 12){
+        高度 = (val.空间列表布局.childrenCount() - 12) * 60
+        高度 = 高度 + 695
+        val.空间列表布局.parent().height = 高度
+      }
+
+    ItemSpaceDataPacket: |-
+      //Message.chat(packet)
+      空间按钮1 = val.空间列表布局[var.当前空间UUID]
+      if(空间按钮1 != null){
+        空间按钮1.x = Q2(空间按钮1.x, 0, 2, 200)
+      }
+      var.当前空间UUID = packet['uuid']
+      空间按钮2 = val.空间列表布局[packet['uuid']]
+      if(空间按钮2 != null){
+        空间按钮2.x = Q2(空间按钮2.x, 10, 2, 200)
+      }
+      val.物品槽位网格.clear()
+      for(物品数据 in packet['items']){
+        slot = val.物品槽位网格.create('物品槽位模版', 物品数据['slotId'].round())
+        slot.slotid = 物品数据['slotId']
+        slot.setItemIcon(物品数据['item'])
+        slot.alpha = Lerp(0, 1, 500)
+      }
+
+      val.条件列表布局.clear()
+      for(条件名称, 条件使用结果 in packet['conditions']){
+        button = val.条件列表布局.create('条件模版', 条件名称)
+        button.conditionid = 条件名称
+        if(条件使用结果){
+          button.normal = "ui/itemspace/button2_hover.png"
+        }else{
+          button.normal = "ui/itemspace/button2_normal.png"
+        }
+        button['文字'].texts = 条件名称
+        button.alpha = Lerp(0, 1, 500)
+      }
+      if(packet['isAutoPickup']){
+        val.空间配置背景['自动拾取'].normal = "ui/itemspace/button2_hover.png"
+      }else{
+        val.空间配置背景['自动拾取'].normal = "ui/itemspace/button2_normal.png"
+      }
+      
+      
+      val.主要物品容器背景.y = Q2(val.主要物品容器背景.y, -100, 2, 500)
+      val.空间配置背景.y = Q2(val.空间配置背景.y, 380, 2, 500)
+      val.空间配置背景.alpha = Lerp(val.空间配置背景.alpha, 1, 500)
+
+
+
+
+
+template:
+  条件模版:
+    type: "Texture"
+    attribute:
+      width: "24"
+      height: "24"
+      normal: "~ui/itemspace/button2_normal.png"
+      alpha: "0"
+      scale: "1"
+    action:
+      enter: |-
+        self.x = Q2(self.x, 10, 2, 200)
+      leave: |-
+        self.x = Q2(self.x, 0, 2, 200)
+      click: |-
+        Packet.send("switchItemCondition", self.conditionid)
+    children:
+      文字:
+        type: "Text"
+        attribute:
+          x: "30"
+          y: "3"
+          fontSize: "40"
+          shadow: "true"
+          alpha: "self.parent().alpha"
+
+  空间按钮模版:
+    type: "Texture"
+    attribute:
+      width: "226"
+      height: "46"
+      normal: "~ui/itemspace/button1.png"
+      alpha: "0"
+    action:
+      enter: |-
+        if(self.spaceuuid != var.当前空间UUID){
+          self.x = Q2(self.x, 10, 2, 200)
+        }
+      leave: |-
+        if(self.spaceuuid != var.当前空间UUID){
+          self.x = Q2(self.x, 0, 2, 200) 
+        }
+      click: |-
+        Packet.send("switchItemSpace", self.spaceuuid)
+    children:
+      文字:
+        type: "Text"
+        attribute:
+          x: "10"
+          y: "10"
+          fontSize: "60"
+          shadow: "false"
+          alpha: "self.parent().alpha"
+        action:
+          click: |-
+            Packet.send("switchItemSpace", self.parent().spaceuuid)
+
+  物品槽位模版:
+    type: "slot"
+    attribute:
+      width: "80"
+      height: "80"
+      normal: "~ui/backpack/slot_normal.png"
+      slotType: "~Icon"
+      itemScale: "0.6"
+      alpha: "0"
+    action:
+      click: |-
+        Packet.send("handleSlot", self.slotid.round())
+      enter: |-
+        self.itemScale = Q2(self.itemScale, 0.8, 2, 200)
+      leave: |-
+        self.itemScale = Q2(self.itemScale, 0.6, 2, 200)  
+
+
+
+
+controls:
+  自适应背景:
+    type: "adaptive"
+    attribute:
+      point: "~middle_center"
+      width: "1920"
+      height: "1080"
+    children:
+      背包画布:
+        val: 背包画布
+        type: "Canvas"
+        attribute:
+          point: "~middle_right"
+          x: "0"
+          y: "0"
+          visible: "false"
+        children:
+          导入背包:
+            type: import
+            attribute:
+              node: ~menu.背包.自适应背景.背包画布
+
+      空间配置背景:
+        val: 空间配置背景
+        type: "Texture"
+        attribute:
+          point: "~middle_center"
+          x: "0"
+          y: "480"
+          width: "1107"
+          height: "216"
+          normal: "~ui/itemspace/background3.png"
+          alpha: "0"
+        children:
+          配置:
+            type: "Text"
+            attribute:
+              x: "520"
+              y: "16"
+              fontSize: "40"
+              shadow: "true"
+              alpha: "self.parent().alpha"
+              texts: "~配置"
+          自动拾取:
+            type: "Texture"
+            attribute:
+              x: "500"
+              y: "150"
+              width: "24"
+              height: "24"
+              normal: "~ui/itemspace/button2_normal.png"
+              alpha: "self.parent().alpha"
+              scale: "1"
+            action:
+              enter: |-
+                self.x = Q2(self.x, 510, 2, 200)
+              leave: |-
+                self.x = Q2(self.x, 500, 2, 200)
+              click: |-
+                Packet.send("switchAutoPickup", "")
+            children:
+              文字:
+                type: "Text"
+                attribute:
+                  x: "30"
+                  y: "3"
+                  fontSize: "40"
+                  shadow: "true"
+                  texts: "~自动拾取"
+                  alpha: "self.parent().alpha"
+
+
+          条件列表布局:
+            val: 条件列表布局
+            type: "HGrid"
+            attribute:
+              x: "50"
+              y: "50"
+              spaceBetweenX: "200"
+              spaceBetweenY: "10"
+              column: "2"
+          列表调整:
+            type: "Text"
+            attribute:
+              x: "936"
+              y: "50"
+              fontSize: "40"
+              shadow: "true"
+              alpha: "self.parent().alpha"
+              texts: "~列表调整"
+          名称:
+            type: "Text"
+            attribute:
+              x: "500"
+              y: "50"
+              fontSize: "40"
+              shadow: "true"
+              alpha: "self.parent().alpha"
+              texts: "~名称："
+            children:
+              下划线:
+                type: "Texture"
+                attribute:
+                  x: "50"
+                  y: "22"
+                  width: "200"
+                  height: "2"
+                  normal: "~255,255,255"
+                  alpha: "self.parent().alpha"
+              输入框:
+                type: "TextBox"
+                attribute:
+                  x: "50"
+                  y: "1"
+                  width: "200"
+                  length: "6"
+                  fontSize: "40"
+                  shadow: "false"
+                  alpha: "self.parent().alpha"
+                  emptyText: "~修改名字后点击确定"
+              确认按钮:
+                type: "Texture"
+                attribute:
+                  x: "20"
+                  y: "20"
+                  width: "212"
+                  height: "64"
+                  normal: "~ui/itemspace/button3.png"
+                  alpha: "self.parent().alpha"
+                  fontSize: "50"
+                  shadow: true
+                  texts: "~确     定"
+                  middleScale: "1"
+                action:
+                  enter: |-
+                    self.middleScale = Q2(self.middleScale, 1.1, 2, 200)
+                  leave: |-
+                    self.middleScale = Q2(self.middleScale, 1, 2, 200)
+                  click: |-
+                    Packet.send("itemSpaceName", self.parent()['输入框'].getContent())
+                    self.parent()['输入框'].setContent("")
+
+
+
+
+          上移按钮:
+            type: "Texture"
+            attribute:
+              x: "870"
+              y: "70"
+              width: "212"
+              height: "64"
+              normal: "~ui/itemspace/button3.png"
+              alpha: "self.parent().alpha"
+              fontSize: "50"
+              shadow: true
+              texts: "~上     移"
+              middleScale: "1"
+            action:
+              enter: |-
+                self.middleScale = Q2(self.middleScale, 1.1, 2, 200)
+              leave: |-
+                self.middleScale = Q2(self.middleScale, 1, 2, 200)
+              click: |-
+                Packet.send("itemSpaceMove", "up")
+          下移按钮:
+            type: "Texture"
+            attribute:
+              x: "870"
+              y: "120"
+              width: "212"
+              height: "64"
+              normal: "~ui/itemspace/button3.png"
+              alpha: "self.parent().alpha"
+              fontSize: "50"
+              shadow: true
+              texts: "~下     移"
+              middleScale: "1"
+            action:
+              enter: |-
+                self.middleScale = Q2(self.middleScale, 1.1, 2, 200)
+              leave: |-
+                self.middleScale = Q2(self.middleScale, 1, 2, 200)
+              click: |-
+                Packet.send("itemSpaceMove", "down")
+
+      空间列表容器背景:
+        val: 空间列表容器背景
+        type: "Texture"
+        attribute:
+          point: "~middle_center"
+          x: "-900"
+          y: "0"
+          width: "273"
+          height: "728"
+          normal: "~ui/itemspace/background2.png"
+          alpha: "var.全局透明度"
+        children:
+          纵向滑块:
+            val: 纵向滑块
+            type: Texture
+            attribute:
+              x: "2"
+              y: "4"
+              width: "3"
+              height: "100"
+              normal: "~255,255,255"
+              maxDragY: "620"
+              scale: "1"
+              alpha: "var.全局透明度"
+          滚动栏:
+            type: Scroll
+            attribute:
+              x: "17"
+              y: "17"
+              width: "250"
+              height: "695"
+              moveY: val.纵向滑块.getDragYRatio()
+            action:
+              enter: |-
+                var.是否允许滚动 = true
+              leave: |-
+                var.是否允许滚动 = false
+            children:
+              滚动栏区域:
+                type: Canvas
+                attribute:
+                  width: "250"
+                  height: "695" #这里滚动的区域内容 每超出显示范围一行则多加60 即可让他有足够的高度滚动
+                children:
+                  列表布局:
+                    val: 空间列表布局
+                    type: "Vstack"
+                    attribute:
+                      spaceBetween: "13"
+
+
+      主要物品容器背景:
+        val: 主要物品容器背景
+        type: "Texture"
+        attribute:
+          point: "~middle_center"
+          x: "0"
+          y: "0"
+          width: "1089"
+          height: "729"
+          normal: "~ui/itemspace/background1.png"
+          alpha: "var.全局透明度"
+        action:
+          #交互背景的情况下放到-1槽位
+          click: |-
+            Packet.send("handleSlot", "-1")
+        children:
+          上一页:
+            type: "Texture"
+            attribute:
+              x: "40"
+              y: "650"
+              width: "48"
+              height: "48"
+              normal: "~ui/itemspace/left_arrow.png"
+              alpha: "var.全局透明度"
+              middleScale: "1"
+            action:
+              enter: |-
+                self.middleScale = Q2(self.middleScale, 1.2, 2, 200)
+              leave: |-
+                self.middleScale = Q2(self.middleScale, 1, 2, 200)
+              click: |-
+                Packet.send("prevPage", "")
+
+          下一页:
+            type: "Texture"
+            attribute:
+              x: "1000"
+              y: "650"
+              width: "48"
+              height: "48"
+              normal: "~ui/itemspace/right_arrow.png"
+              alpha: "var.全局透明度"
+              middleScale: "1"
+            action:
+              enter: |-
+                self.middleScale = Q2(self.middleScale, 1.2, 2, 200)
+              leave: |-
+                self.middleScale = Q2(self.middleScale, 1, 2, 200)
+              click: |-
+                Packet.send("nextPage", "")
+
+          物品槽位网格:
+            val: 物品槽位网格
+            type: "Grid"
+            attribute:
+              x: 45
+              y: 50
+              spaceBetweenX: 12
+              spaceBetweenY: 12
+              column: 11
+
+

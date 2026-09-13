@@ -1,0 +1,91 @@
+ui:
+  #该配置是否是hud
+  isHud: "false"
+  #该UI打开的时候隐藏那些HUD​
+  hide: []
+  #点击或者键盘输入事件是否需要传递给HUD​
+  transfer: "false"
+  #物品悬浮时的尺寸​
+  itemSize: "70/self['自适应背景'].height*Screen.getHeight()"
+  #是否点击穿透​
+  through: "false"
+  #按下esc是否关闭UI​
+  escClose: "false"
+  #死亡关闭UI 如非重生页面请勿打开​
+  closeDied: "true"
+  #是否显示​
+  show: "true"
+  #是否在这个UI中启用JEI​
+  jei: "false"
+  #覆盖原版UI 这个原版UI的名字可以在客户端日志输出中看到​
+  match:
+  #是否渲染背景
+  background: "false"
+  #响应原版界面尺寸设置
+  screenScale: true
+  #动作触发器​
+  action:
+    open: |-
+      var.全局透明过渡 = Lerp(0, 1, 500)
+      val.自适应背景['背景'].alpha = Lerp(0, 0.5, 500)
+      val.自适应背景['背景'].rotate = Q2(-0, 360, 2, 500)
+      val.自适应背景['背景'].middleScale = Q2(0, 1, 2, 500)
+  packetHandler:
+
+tasks:
+  循环旋转:
+    type: loop
+    time: 1000
+    cycle: 1000
+    run: |-
+      val.自适应背景['背景'].rotate = Q2(-0, 360, 2, 500)
+
+controls:
+  背景:
+    type: "Texture"
+    attribute:
+      point: "~middle_center"
+      x: "0"
+      y: "0"
+      width: "3000"
+      height: "3000"
+      normal: "~0,0,0"
+      alpha: "0.5"
+
+  自适应背景:
+    type: "adaptive"
+    val: 自适应背景
+    attribute:
+      point: "~middle_center"
+      width: "1920"
+      height: "1080"
+    children:
+      大标题:
+        type: "Text"
+        attribute:
+          point: "~middle_center"
+          x: "0"
+          y: "-350"
+          texts: "~万枝天域: 理序者の诗"
+          fontSize: "200"
+          alpha: "var.全局透明过渡"
+      背景:
+        type: "Texture"
+        attribute:
+          point: "~middle_center"
+          x: "0"
+          y: "0"
+          width: "400"
+          height: "400"
+          normal: "~ui/login/main.png"
+          alpha: "0"
+      小标题:
+        type: "Text"
+        attribute:
+          point: "~middle_center"
+          x: "0"
+          y: "0"
+          texts: "~数据加载中...."
+          fontSize: "100"
+          alpha: "var.全局透明过渡"
+

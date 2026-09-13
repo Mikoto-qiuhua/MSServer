@@ -1,0 +1,24 @@
+#单个玩家单个主题的最大历史记录
+#仅不记录在玩家数据中,数据库依然保留全部历史记录
+DungeonRecordSize: 20
+
+#UI中的一些设置
+UI:
+  #一次发送的地牢深度数量
+  displayDepth: 6
+
+
+#投票的设置
+Vote:
+  #投票的持续时间(秒)
+  time: 30
+  #投票失败后的冷却时间(秒)
+  cd: 10
+
+
+#消息提示
+Message:
+  #<depth> 深度
+  #<themId>进入的主题id
+  createDungeon: "准备进入第 <depth> 层 <themId> 地牢"
+  leaveDungeon: "<caster.display> 想立即结束地牢"

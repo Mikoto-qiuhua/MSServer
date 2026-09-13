@@ -1,0 +1,42 @@
+#是否启用登入功能
+Enable: true
+
+Security:
+  #密码最小长度
+  min_password_length: 4
+  #密码最大长度
+  max_password_length: 16
+  #密码允许的字符（正则表达式）
+  #^[a-zA-Z0-9_]+$ 表示只允许字母、数字和下划线
+  allowed_password_chars: "^[a-zA-Z0-9_]+$"
+  #用户名最小长度
+  min_username_length: 3
+  #用户名最大长度
+  max_username_length: 16
+  #用户名允许的字符（正则表达式）
+  #^[a-zA-Z0-9_]+$ 表示只允许字母、数字和下划线
+  allowed_username_chars: "^[a-zA-Z0-9_]+$"
+
+Timeout:
+  #登录超时时间（秒）
+  login_timeout: 60
+  #最大尝试次数 超出次数就踢出服务器
+  max_attempts: 3
+  #尝试失败后等待时间（秒）
+  attempt_wait: 5
+#允许自动登入的ip(跳过登入)
+#用于本地测试使用
+AutoLoginIP:
+# - "192.168.1.*"
+# - "127.0.0.1"
+
+
+
+
+#消息提示
+Message:
+  registerFail: "注册失败,请检查密码是否符合注册条件,长度4-16,只能使用字母、数字、下划线"
+  registerSuccessful: "注册成功"
+  #额外变量 <attempts> 密码剩余尝试次数
+  loginFail: "登入失败,请检查密码是否正确,剩余尝试次数 <attempts>"
+  loginSuccessful: "登入成功"

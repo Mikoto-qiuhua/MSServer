@@ -1,0 +1,150 @@
+#主要等级 会参与一些计算 并且会同步到原版的经验值上
+MainLevel: 示例等级
+#魔力值的属性Key
+MagicAttributeKey: "魔力值"
+#魔力恢复的属性Key
+MagicRestoreAttributeKey: "魔力恢复"
+#使用的默认模型
+#这里有一点说明
+#默认模型中建议只包含基础的动作 不要添加一些技能动作啥的
+#技能动作建议使用动作包增加 配合武器类自动切换动作包实现专属动作
+DefaultModel: "player/default_model"
+#默认使用的控制器 只有设置了默认模型才会使用这个
+DefaultController: "玩家基础控制器"
+
+Message:
+  slotLocked: "该槽位已被锁定,无法操作"
+  slotCondition: "该物品不满足槽位条件"
+  lockTargetOccupied: "被锁定槽位已有物品,无法装备"
+  slotItemRepeat: "同类型槽位已有一个相同物品"
+  requiredSlotEmpty: "前置槽位还没有物品,无法装备"
+  magicLack: "你的魔力值不足以释放技能"
+
+
+Slots:
+  #槽位id
+  主武器槽位:
+    #槽位类型
+    #EQUIP 装备 支持的options
+    # mappingSlots 槽位映射
+    # lockRules 槽位锁定规则
+    # requiredSlots 前置需求槽位(需已有物品才能放入)
+    #     例如 ["主武器槽位"] 表示本槽位必须有主武器才能放入
+    # controllerPath 动作控制器切换
+    # animationPacketPath 动作包加载
+    # 
+    #SKILL 技能槽位 支持的options
+    # lockRules
+    # skillKey
+    # requiredSlots
+    type: "EQUIP"
+    #槽位的放入条件
+    condition: |-
+      ItemUtils.hasTag(item, "weapon.type", null)
+    #第一次加载槽位时的默认物品
+    defaultItemId: 测试单手剑
+    #如果填了 那就会检查这个类型的槽位上面的物品id是否重复
+    duplicateScope: "EQUIP"
+    options:
+      #映射到原版背包的槽位在非创造模式下由系统填充且无法交互
+      mappingSlots: [0, 1, 2, 3, 4, 5, 6, 7, 8]
+      #命中时锁定指定的自定义槽位 锁定目标必须为空才能放入当前物品。
+      lockRules:
+        path: "weapon.type"
+        value: ["双手剑"]
+        slots: ["副武器槽位"]
+      #动作控制器映射
+      #读取指定nbt中的值作为控制器的id
+      controllerPath: "controllerId"
+      #加载指定动作包
+      #读取指定nbt中的值作并使用该动作包
+      animationPacketPath: "animationPacket"
+      #加载指定的基础攻击技能
+      #读取指定nbt中的值作并使用该技能
+      normalAttackPath: "normalAttackSkillId"
+
+
+  副武器槽位:
+    type: "EQUIP"
+    condition: |-
+      !ItemUtils.hasTag(item, "weapon.type", "双手剑")
+    defaultItemId: ""
+    duplicateScope: "EQUIP"
+    options:
+      mappingSlots: [45]
+      requiredSlots: ["主武器槽位"]
+
+
+  遗物槽位1:
+    type: "EQUIP"
+    condition: |-
+      !ItemUtils.hasTag(item, "equip.type", "遗物")
+    defaultItemId: ""
+    duplicateScope: "EQUIP"
+    options:
+  遗物槽位2:
+    type: "EQUIP"
+    condition: |-
+      !ItemUtils.hasTag(item, "equip.type", "遗物")
+    defaultItemId: ""
+    duplicateScope: "EQUIP"
+    options:
+  遗物槽位3:
+    type: "EQUIP"
+    condition: |-
+      !ItemUtils.hasTag(item, "equip.type", "遗物")
+    defaultItemId: ""
+    duplicateScope: "EQUIP"
+    options:
+  遗物槽位4:
+    type: "EQUIP"
+    condition: |-
+      !ItemUtils.hasTag(item, "equip.type", "遗物")
+    defaultItemId: ""
+    duplicateScope: "EQUIP"
+    options:
+    
+  技能槽位1:
+    type: "SKILL"
+    condition: |-
+      ItemUtils.hasTag(item, "skill_data.skill_id", null)
+    defaultItemId: 普通物品示例
+    duplicateScope: "SKILL"
+    options:
+      #技能释放时的按键
+      skillKey: "1"
+
+
+
+#角色升级的属性系统 必须添加 生命值 和 移动速度
+Attributes:
+  #属性key
+  最大生命值:
+    #自定义获取该属性的字符描述  如果不填或者没有这个参数 默认使用 属性key:属性值 的结果
+    #这里的用途就是给你百分比加成用的 例如"生命上限:value%"
+    #或者是包含自定义公式 例如"生命上限:{value * level}%"
+    string:
+    #属性的基础值
+    base: 50.0
+    #每级增加的值
+    per_level: 0.0
+    #最大值
+    max: 50.0
+    #最小值
+    min: 10.0
+  移动速度:
+    base: 1.0
+    per_level: 0
+  物理伤害:
+    base: 11.5
+    per_level: 0
+  魔力值:
+    base: 100
+    per_level: 0
+  魔力恢复:
+    base: 0.5
+    per_level: 0
+  冷却缩减:
+    string: "冷却缩减:value%"
+    base: 50
+    per_level: 0

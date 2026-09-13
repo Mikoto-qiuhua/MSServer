@@ -1,0 +1,90 @@
+#主题类型
+ThemeType: 常规
+#默认深度
+DefaultDepth: 1
+#最大深度
+MaxDepth: 9999
+#限制进入的派对大小
+PartySize: 4
+#地下城进入限制
+DungeonEntryLimit:
+  type: "NONE"
+  total: 10
+
+
+#默认描述
+Description:
+  - "示例地牢主题"
+#默认的奖励展示物品
+DisplayRewards:
+  - "示例奖励"
+
+
+#默认通关奖励
+CompletionReward:
+  #是否重复
+  repeat: false
+  #生成的次数 并不是总数量 而是每次随机抽取的次数
+  amount: "5"
+  loots:
+    - type: ITEM
+      itemId: gold_coin
+      amount: "10"
+      display: gold_coin
+      weight: "60"
+      condition:
+
+    - type: ITEM
+      itemId: diamond
+      amount: "1"
+      display: diamond
+      weight: "25 + player_luck"
+      condition:
+
+    - type: ITEM
+      itemId: legendary_sword
+      amount: "1"
+      display: legendary_sword
+      weight: "5 + player_luck * 0.5 + world_luck"
+      condition:
+
+
+
+
+#默认失败奖励
+FailedReward:
+  #是否重复
+  repeat: false
+  #生成的次数 并不是总数量 而是每次随机抽取的次数
+  amount: "5"
+  loots:
+    - type: ITEM
+      itemId: gold_coin
+      amount: "10"
+      display: gold_coin
+      weight: "60"
+      condition:
+
+#通关深度的奖励
+CompletionDepthReward:
+  1:
+    - item: "example_item"
+      amount: "5"
+#可以出现的地牢模版列表
+Templates:
+  - "example_dungeon::1"
+
+
+DepthInfoTemplates:
+  1:
+    description:
+      - "第一层覆盖描述"
+    displayRewards:
+      - "第一层展示奖励"
+    templates:
+      - "example_dungeon::1"
+    completionReward:
+
+
+
+

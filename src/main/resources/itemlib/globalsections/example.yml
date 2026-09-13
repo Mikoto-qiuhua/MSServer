@@ -1,0 +1,9 @@
+example_global: "example"
+
+global_title:
+  type: strings
+  values:
+    - "§6全局节点已编译"
+    - "§b来自 GlobalSections"
+
+global_suffix: "§7全局文本节点"

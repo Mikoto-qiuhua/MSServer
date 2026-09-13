@@ -1,0 +1,849 @@
+# code: language=arcartx-ui-yaml
+ui:
+  #该配置是否是hud
+  isHud: "false"
+  #该UI打开的时候隐藏那些HUD​
+  hide: []
+  #点击或者键盘输入事件是否需要传递给HUD​
+  transfer: "false"
+  #物品悬浮时的尺寸​
+  itemSize: "50/self['自适应背景'].height*Screen.getHeight()"
+  #是否点击穿透​
+  through: "false"
+  #按下esc是否关闭UI​
+  escClose: "true"
+  #死亡关闭UI 如非重生页面请勿打开​
+  closeDied: "true"
+  #是否显示​
+  show: "true"
+  #是否在这个UI中启用JEI​
+  jei: "false"
+  #覆盖原版UI 这个原版UI的名字可以在客户端日志输出中看到​
+  match:
+  #是否渲染背景
+  background: "false"
+  #设置为false后将响应原版界面尺寸设置
+  screenScale: true
+  #动作触发器​
+  action:
+    wheel: |-
+      if(var.是否允许滚动){
+        if(self.wheelValue == -1.0) {
+          //Message.chat("滚动-")
+          val.纵向滑块.setDragYRatio(val.纵向滑块.getDragYRatio() + 0.1)
+        }else{
+          //Message.chat("滚动+")
+          val.纵向滑块.setDragYRatio(val.纵向滑块.getDragYRatio() - 0.1)
+        }
+      }
+      if(var.世界列表是否允许滚动){
+        if(self.wheelValue == -1.0) {
+          val.世界列表纵向滑块.setDragYRatio(val.世界列表纵向滑块.getDragYRatio() + 0.1)
+        }else{
+          val.世界列表纵向滑块.setDragYRatio(val.世界列表纵向滑块.getDragYRatio() - 0.1)
+        }
+      }
+      if(var.玩家列表是否允许滚动){
+        if(self.wheelValue == -1.0) {
+          val.玩家列表纵向滑块.setDragYRatio(val.玩家列表纵向滑块.getDragYRatio() + 0.1)
+        }else{
+          val.玩家列表纵向滑块.setDragYRatio(val.玩家列表纵向滑块.getDragYRatio() - 0.1)
+        }
+      }
+      if(var.已记录实体列表是否允许滚动){
+        if(self.wheelValue == -1.0) {
+          val.已记录实体纵向滑块.setDragYRatio(val.已记录实体纵向滑块.getDragYRatio() + 0.1)
+        }else{
+          val.已记录实体纵向滑块.setDragYRatio(val.已记录实体纵向滑块.getDragYRatio() - 0.1)
+        }
+      }
+      if(var.附近实体列表是否允许滚动){
+        if(self.wheelValue == -1.0) {
+          val.附近实体列表纵向滑块.setDragYRatio(val.附近实体列表纵向滑块.getDragYRatio() + 0.1)
+        }else{
+          val.附近实体列表纵向滑块.setDragYRatio(val.附近实体列表纵向滑块.getDragYRatio() - 0.1)
+        }
+      }
+
+    open: |-
+      var.dimensionName = ""
+      var.worldUUID = ""
+
+  packetHandler:
+    YmlIdListPacket: |-
+      //Message.chat(packet)
+      for(配置名称 in packet){
+        配置名称组件 = val.配置名称列表布局.create('配置名称模版', 配置名称)
+        配置名称组件.ymlId = 配置名称
+        配置名称组件['名称'].texts = 配置名称 + ".yml"
+      }
+      if(val.配置名称列表布局.childrenCount() > 11){
+        高度 = (val.配置名称列表布局.childrenCount() - 11) * 71
+        高度 = 高度 + 770
+        val.配置名称列表布局.parent().height = 高度
+      }
+
+    WorldListPacket: |-
+      //Message.chat(packet)
+      val.世界名称列表布局.clear()
+      for(世界基础信息 in packet){
+        世界名称组件 = val.世界名称列表布局.create('世界名称模版', 世界基础信息['uuid'])
+        世界名称组件.worldUUID = 世界基础信息['uuid']
+        split = 世界基础信息['dimensionName'].split(':')
+        世界名称组件['名称'].texts = split
+      }
+      if(val.世界名称列表布局.childrenCount() > 11){
+        高度 = (val.世界名称列表布局.childrenCount() - 11) * 71
+        高度 = 高度 + 770
+        val.世界名称列表布局.parent().height = 高度
+      }
+
+    WorldInfoPacket: |-
+      //Message.chat(packet)
+      var.dimensionName = packet['dimensionName']
+      var.worldUUID = packet['uuid']
+      val.主要内容背景['世界维度名称'].texts = "世界维度名称: {packet['dimensionName']}"
+      val.主要内容背景['创建时间'].texts = "创建时间: {packet['createTime']}"
+      val.主要内容背景['最大存在时间'].texts = "最大存在时间: {packet['validTime']}"
+      val.主要内容背景['世界展示名称'].texts = "世界展示名称: {packet['worldName']}"
+      val.主要内容背景['世界类型'].texts = "世界类型: {packet['worldType']}"
+      val.主要内容背景['当前状态'].texts = "当前状态: {packet['isState']}"
+      val.主要内容背景['玩家数量'].texts = "玩家数量: {packet['playerAmount'].round()}/{packet['playerAmountMax'].round()}"
+
+      val.主要内容背景['传送']['X']['输入框'].setContent(packet['respawnPoint']['x'])
+      val.主要内容背景['传送']['Y']['输入框'].setContent(packet['respawnPoint']['y'])
+      val.主要内容背景['传送']['Z']['输入框'].setContent(packet['respawnPoint']['z'])
+
+      //处理玩家名称
+      val.玩家名称列表布局.clear()
+      for(玩家数据 in packet['players']){
+        玩家名称组件 = val.玩家名称列表布局.create('玩家名称模版', 玩家数据['uuid'])
+        玩家名称组件.playerUUID = 玩家数据['uuid']
+        玩家名称组件['名称'].texts = 玩家数据['name']
+        玩家名称组件.tip = "UUID: {玩家数据['uuid']}"
+        tip = []
+        tip.add("UUID: {玩家数据['uuid']}")
+        tip.add(" ")
+        tip.add("左键点击传送 - 右键点击删除")
+        玩家名称组件.tip = tip
+      }
+      if(packet['players'].size() > 11){
+        高度 = (packet['players'].size() - 11) * 50
+        高度 = 高度 + 540
+        val.玩家名称列表布局.parent().height = 高度
+      }
+
+      //处理已记录实体
+      val.已记录实体列表布局.clear()
+      for(已记录实体 in packet['entityCache']){
+        已记录实体组件 = val.已记录实体列表布局.create('已记录实体模版', 已记录实体['uuid'])
+        已记录实体组件.entityUUID = 已记录实体['uuid']
+        已记录实体组件['名称'].texts = 已记录实体['name']
+        tip = []
+        tip.add("UUID: {已记录实体['uuid']}")
+        tip.add("区块: {已记录实体['chunk']}")
+        tip.add("坐标: {已记录实体['pos']}")
+        tip.add("类型: {已记录实体['type']}")
+        tip.add(" ")
+        tip.add("左键点击传送 - 中键点击移除")
+        已记录实体组件.tip = tip
+      }
+      if(packet['entityCache'].size() > 10){
+        高度 = (packet['entityCache'].size() - 10) * 50
+        高度 = 高度 + 490
+        val.已记录实体列表布局.parent().height = 高度
+      }
+
+      //处理附近的实体
+      val.附近实体列表布局.clear()
+      for(附近实体 in packet['nearbyEntity']){
+        附近实体组件 = val.附近实体列表布局.create('附近实体模版', 附近实体['uuid'])
+        附近实体组件.entityUUID = 附近实体['uuid']
+        if(附近实体['isRecord']){
+          附近实体组件['名称'].texts = "{附近实体['name']} (已记录)"
+        }else{
+          附近实体组件['名称'].texts = 附近实体['name']
+        }
+        tip = []
+        tip.add("UUID: {附近实体['uuid']}")
+        tip.add("区块: {附近实体['chunk']}")
+        tip.add("坐标: {附近实体['pos']}")
+        tip.add("类型: {附近实体['type']}")
+        tip.add(" ")
+        tip.add("左键点击传送 - 中键点击记录 - 右键点击删除")
+        附近实体组件.tip = tip
+      }
+      if(packet['nearbyEntity'].size() > 11){
+        高度 = (packet['nearbyEntity'].size() - 11) * 50
+        高度 = 高度 + 540
+        val.附近实体列表布局.parent().height = 高度
+      }
+
+
+
+template:
+  世界名称模版:
+    type: "Texture"
+    attribute:
+      x: "0"
+      y: "0"
+      width: "400"
+      height: "60"
+      normal: "~255,255,255"
+      alpha: "0.2"
+      tip: "~中键删除世界"
+    action:
+      clickLeft: |-
+        Packet.send("switchWorldInfo", self.worldUUID)
+      clickMiddle: |-
+        Packet.send("removeWorld", self.worldUUID)
+      enter: |-
+        self.alpha = Lerp(self.alpha, 0.5, 200)
+      leave: |-
+        self.alpha = Lerp(self.alpha, 0.2, 200)
+    children:
+      名称:
+        type: "Text"
+        attribute:
+          x: "15"
+          y: "10"
+          fontSize: "35"
+          shadow: "true"
+          alpha: "1"
+          through: "true"
+
+  配置名称模版:
+    type: "Texture"
+    attribute:
+      x: "0"
+      y: "0"
+      width: "305"
+      height: "60"
+      normal: "~255,255,255"
+      alpha: "0.2"
+    action:
+      click: |-
+        Packet.send("switchYml", self.ymlId)
+      enter: |-
+        self.alpha = Lerp(self.alpha, 0.5, 200)
+      leave: |-
+        self.alpha = Lerp(self.alpha, 0.2, 200)
+    children:
+      名称:
+        type: "Text"
+        attribute:
+          x: "15"
+          y: "15"
+          fontSize: "50"
+          shadow: "true"
+          alpha: "1"
+          through: "true"
+      创建世界:
+        type: "Texture"
+        attribute:
+          x: "200"
+          y: "10"
+          width: "80"
+          height: "40"
+          normal: "~249,125,28"
+          alpha: "1"
+          texts: "~创建"
+          fontSize: "50"
+          tip: "~点击创建世界"
+        action:
+          click: |-
+            Packet.send("createWorld", self.parent().ymlId)
+          enter: |-
+            self.alpha = Lerp(self.alpha, 0.8, 200)
+          leave: |-
+            self.alpha = Lerp(self.alpha, 1, 200)
+
+  玩家名称模版:
+    type: "Texture"
+    attribute:
+      x: "0"
+      y: "0"
+      width: "300"
+      height: "40"
+      normal: "~255,255,255"
+      alpha: "0.2"
+      tip: "~左键点击传送 - 右键点击踢出世界"
+    action:
+      clickLeft: |-
+        Packet.send("tpPlayer", var.worldUUID, self.playerUUID)
+      clickRight: |-
+        Packet.send("kickPlayer", var.worldUUID, self.playerUUID)
+      enter: |-
+        self.alpha = Lerp(self.alpha, 0.5, 200)
+      leave: |-
+        self.alpha = Lerp(self.alpha, 0.2, 200)
+    children:
+      名称:
+        type: "Text"
+        attribute:
+          x: "15"
+          y: "10"
+          fontSize: "40"
+          shadow: "true"
+          alpha: "1"
+          through: "true"
+
+  已记录实体模版:
+    type: "Texture"
+    attribute:
+      x: "0"
+      y: "0"
+      width: "300"
+      height: "40"
+      normal: "~255,255,255"
+      alpha: "0.2"
+    action:
+      clickLeft: |-
+        Packet.send("tpEntityCache", var.worldUUID, self.entityUUID)
+      clickMiddle: |-
+        Packet.send("removeEntityCache", var.worldUUID, self.entityUUID)
+      enter: |-
+        self.alpha = Lerp(self.alpha, 0.5, 200)
+      leave: |-
+        self.alpha = Lerp(self.alpha, 0.2, 200)
+    children:
+      名称:
+        type: "Text"
+        attribute:
+          x: "15"
+          y: "10"
+          fontSize: "40"
+          shadow: "true"
+          alpha: "1"
+          through: "true"
+
+  附近实体模版:
+    type: "Texture"
+    attribute:
+      x: "0"
+      y: "0"
+      width: "300"
+      height: "40"
+      normal: "~255,255,255"
+      alpha: "0.2"
+    action:
+      clickLeft: |-
+        Packet.send("tpEntity", var.worldUUID, self.entityUUID)
+      clickMiddle: |-
+        Packet.send("recordEntity", var.worldUUID, self.entityUUID)
+      clickRight: |-
+        Packet.send("removeEntity", var.worldUUID, self.entityUUID)
+      enter: |-
+        self.alpha = Lerp(self.alpha, 0.5, 200)
+      leave: |-
+        self.alpha = Lerp(self.alpha, 0.2, 200)
+    children:
+      名称:
+        type: "Text"
+        attribute:
+          x: "15"
+          y: "10"
+          fontSize: "40"
+          shadow: "true"
+          alpha: "1"
+          through: "true"
+
+
+
+
+controls:
+  自适应背景:
+    type: "adaptive"
+    attribute:
+      point: "~middle_center"
+      width: "1920"
+      height: "1080"
+    children:
+      世界列表背景:
+        type: "Texture"
+        attribute:
+          point: "~middle_right"
+          x: "-20"
+          y: "0"
+          width: "400"
+          height: "800"
+          normal: "~0,0,0"
+          alpha: "0.7"
+        children:
+          滚动栏:
+            type: Scroll
+            attribute:
+              x: "0"
+              y: "15"
+              width: "400"
+              height: "770"
+              moveY: val.世界列表纵向滑块.getDragYRatio()
+            action:
+              enter: |-
+                var.世界列表是否允许滚动 = true
+              leave: |-
+                var.世界列表是否允许滚动 = false
+            children:
+              滚动栏区域:
+                type: Canvas
+                attribute:
+                  width: "400"
+                  height: "770" #这里滚动的区域内容 每超出显示范围一行则多加71 即可让他有足够的高度滚动
+                children:
+                  世界名称列表布局:
+                    val: 世界名称列表布局
+                    type: "Vstack"
+                    attribute:
+                      spaceBetween: "11"
+                    children:
+
+          世界列表纵向滑块:
+            val: 世界列表纵向滑块
+            type: Texture
+            attribute:
+              x: "2"
+              y: "5"
+              width: "3"
+              height: "100"
+              normal: "~255,255,255"
+              maxDragY: "690"
+              scale: "1"
+              alpha: "1"
+          标题:
+            type: "Text"
+            attribute:
+              x: "200"
+              y: "-30"
+              texts: "~世界列表"
+              fontSize: "50"
+              shadow: "true"
+              alpha: "1"
+              center: "true"
+
+      主要内容背景:
+        val: 主要内容背景
+        type: "Texture"
+        attribute:
+          point: "~middle_center"
+          x: "0"
+          y: "0"
+          width: "1000"
+          height: "800"
+          normal: "~0,0,0"
+          alpha: "0.7"
+        children:
+          附近实体背景:
+            type: "Texture"
+            attribute:
+              x: "680"
+              y: "200"
+              width: "300"
+              height: "580"
+              normal: "~248,223,112"
+              alpha: "0.7"
+            children:
+              标题:
+                type: "Text"
+                attribute:
+                  x: "150"
+                  y: "5"
+                  texts: "~附近实体"
+                  fontSize: "40"
+                  shadow: "true"
+                  alpha: "1"
+                  center: "true"
+              滚动栏:
+                type: Scroll
+                attribute:
+                  x: "0"
+                  y: "30"
+                  width: "300"
+                  height: "540"
+                  moveY: val.附近实体列表纵向滑块.getDragYRatio()
+                action:
+                  enter: |-
+                    var.附近实体列表是否允许滚动 = true
+                  leave: |-
+                    var.附近实体列表是否允许滚动 = false
+                children:
+                  滚动栏区域:
+                    type: Canvas
+                    attribute:
+                      width: "300"
+                      height: "540" #这里滚动的区域内容 每超出显示范围一行则多加50 即可让他有足够的高度滚动
+                    children:
+                      附近实体列表布局:
+                        val: 附近实体列表布局
+                        type: "Vstack"
+                        attribute:
+                          spaceBetween: "10"
+              纵向滑块:
+                val: 附近实体列表纵向滑块
+                type: Texture
+                attribute:
+                  x: "2"
+                  y: "5"
+                  width: "3"
+                  height: "100"
+                  normal: "~255,255,255"
+                  maxDragY: "470"
+                  scale: "1"
+                  alpha: "1"
+
+          已记录实体背景:
+            type: "Texture"
+            attribute:
+              x: "350"
+              y: "200"
+              width: "300"
+              height: "580"
+              normal: "~248,223,112"
+              alpha: "0.7"
+            children:
+              标题:
+                type: "Text"
+                attribute:
+                  x: "150"
+                  y: "5"
+                  texts: "~已记录实体"
+                  fontSize: "40"
+                  shadow: "true"
+                  alpha: "1"
+                  center: "true"
+              保存到json:
+                type: "Texture"
+                attribute:
+                  x: "10"
+                  y: "530"
+                  width: "280"
+                  height: "40"
+                  normal: "~249,125,28"
+                  alpha: "1"
+                  texts: "~保存到json"
+                  fontSize: "40"
+                  tip: "~注意此操作会覆盖对应配置的entities.json文件"
+                action:
+                  click: |-
+                    Packet.send("saveEntityCache", var.worldUUID)
+                  enter: |-
+                    self.alpha = Lerp(self.alpha, 0.8, 200)
+                  leave: |-
+                    self.alpha = Lerp(self.alpha, 1, 200)
+              滚动栏:
+                type: Scroll
+                attribute:
+                  x: "0"
+                  y: "30"
+                  width: "300"
+                  height: "490"
+                  moveY: val.已记录实体纵向滑块.getDragYRatio()
+                action:
+                  enter: |-
+                    var.已记录实体列表是否允许滚动 = true
+                  leave: |-
+                    var.已记录实体列表是否允许滚动 = false
+                children:
+                  滚动栏区域:
+                    type: Canvas
+                    attribute:
+                      width: "300"
+                      height: "490" #这里滚动的区域内容 每超出显示范围一行则多加50 即可让他有足够的高度滚动
+                    children:
+                      已记录实体列表布局:
+                        val: 已记录实体列表布局
+                        type: "Vstack"
+                        attribute:
+                          spaceBetween: "10"
+                        children:
+              纵向滑块:
+                val: 已记录实体纵向滑块
+                type: Texture
+                attribute:
+                  x: "2"
+                  y: "5"
+                  width: "3"
+                  height: "100"
+                  normal: "~255,255,255"
+                  maxDragY: "470"
+                  scale: "1"
+                  alpha: "1"
+
+          玩家列表背景:
+            type: "Texture"
+            attribute:
+              x: "20"
+              y: "200"
+              width: "300"
+              height: "580"
+              normal: "~248,223,112"
+              alpha: "0.7"
+            children:
+              标题:
+                type: "Text"
+                attribute:
+                  x: "150"
+                  y: "5"
+                  texts: "~玩家列表"
+                  fontSize: "40"
+                  shadow: "true"
+                  alpha: "1"
+                  center: "true"
+              滚动栏:
+                type: Scroll
+                attribute:
+                  x: "0"
+                  y: "30"
+                  width: "300"
+                  height: "540"
+                  moveY: val.玩家列表纵向滑块.getDragYRatio()
+                action:
+                  enter: |-
+                    var.玩家列表是否允许滚动 = true
+                  leave: |-
+                    var.玩家列表是否允许滚动 = false
+                children:
+                  滚动栏区域:
+                    type: Canvas
+                    attribute:
+                      width: "300"
+                      height: "540" #这里滚动的区域内容 每超出显示范围一行则多加50 即可让他有足够的高度滚动
+                    children:
+                      玩家名称列表布局:
+                        val: 玩家名称列表布局
+                        type: "Vstack"
+                        attribute:
+                          spaceBetween: "10"
+              纵向滑块:
+                val: 玩家列表纵向滑块
+                type: Texture
+                attribute:
+                  x: "2"
+                  y: "5"
+                  width: "3"
+                  height: "100"
+                  normal: "~255,255,255"
+                  maxDragY: "470"
+                  scale: "1"
+                  alpha: "1"
+
+
+          保存当前区块:
+            type: "Texture"
+            attribute:
+              x: "865"
+              y: "150"
+              width: "120"
+              height: "40"
+              normal: "~249,125,28"
+              alpha: "1"
+              texts: "~保存区块"
+              fontSize: "40"
+              tip: "~中键点击保存当前区块 !谨慎使用!"
+            action:
+              clickMiddle: |-
+                Packet.send("saveChunk", var.worldUUID)
+          传送:
+            type: "Texture"
+            attribute:
+              x: "15"
+              y: "150"
+              width: "120"
+              height: "40"
+              normal: "~249,125,28"
+              alpha: "1"
+              texts: "~传送"
+              fontSize: "40"
+              tip: "~坐标可修改"
+            action:
+              click: |-
+                Packet.send("teleport", var.worldUUID, self['X']['输入框'].getContent(), self['Y']['输入框'].getContent(), self['Z']['输入框'].getContent())
+              enter: |-
+                self.alpha = Lerp(self.alpha, 0.8, 200)
+              leave: |-
+                self.alpha = Lerp(self.alpha, 1, 200)
+            children:
+              X:
+                type: "Text"
+                attribute:
+                  x: "130"
+                  y: "10"
+                  fontSize: "40"
+                  texts: "~X:"
+                  shadow: "true"
+                  alpha: "1"
+                children:
+                  输入框:
+                    type: "TextBox"
+                    attribute:
+                      x: "25"
+                      y: "0"
+                      width: "70"
+                      length: "5"
+                      fontSize: "40"
+                      shadow: "false"
+                      alpha: "1"
+                      emptyText: "~坐标X"
+              Y:
+                type: "Text"
+                attribute:
+                  x: "230"
+                  y: "10"
+                  fontSize: "40"
+                  texts: "~Y:"
+                  shadow: "true"
+                  alpha: "1"
+                children:
+                  输入框:
+                    type: "TextBox"
+                    attribute:
+                      x: "25"
+                      y: "0"
+                      width: "70"
+                      length: "5"
+                      fontSize: "40"
+                      shadow: "false"
+                      alpha: "1"
+                      emptyText: "~坐标Y"
+              Z:
+                type: "Text"
+                attribute:
+                  x: "330"
+                  y: "10"
+                  fontSize: "40"
+                  texts: "~Z:"
+                  shadow: "true"
+                  alpha: "1"
+                children:
+                  输入框:
+                    type: "TextBox"
+                    attribute:
+                      x: "25"
+                      y: "0"
+                      width: "70"
+                      length: "5"
+                      fontSize: "40"
+                      shadow: "false"
+                      alpha: "1"
+                      emptyText: "~坐标Z"
+
+          世界维度名称:
+            type: "Text"
+            attribute:
+              x: "15"
+              y: "15"
+              fontSize: "40"
+              shadow: "true"
+              alpha: "1"
+          世界展示名称:
+            type: "Text"
+            attribute:
+              x: "985"
+              y: "15"
+              fontSize: "40"
+              shadow: "true"
+              alpha: "1"
+              right: "true"
+          创建时间:
+            type: "Text"
+            attribute:
+              x: "15"
+              y: "40"
+              fontSize: "40"
+              shadow: "true"
+              alpha: "1"
+          最大存在时间:
+            type: "Text"
+            attribute:
+              x: "985"
+              y: "40"
+              fontSize: "40"
+              shadow: "true"
+              alpha: "1"
+              right: "true"
+          世界类型:
+            type: "Text"
+            attribute:
+              x: "15"
+              y: "65"
+              fontSize: "40"
+              shadow: "true"
+              alpha: "1"
+          玩家数量:
+            type: "Text"
+            attribute:
+              x: "985"
+              y: "65"
+              fontSize: "40"
+              shadow: "true"
+              alpha: "1"
+              right: "true"
+          当前状态:
+            type: "Text"
+            attribute:
+              x: "15"
+              y: "90"
+              fontSize: "40"
+              shadow: "true"
+              alpha: "1"
+
+
+      分类列表背景:
+        type: "Texture"
+        attribute:
+          point: "~middle_center"
+          x: "-690"
+          y: "0"
+          width: "300"
+          height: "800"
+          normal: "~0,0,0"
+          alpha: "0.7"
+        children:
+          滚动栏:
+            type: Scroll
+            attribute:
+              x: "0"
+              y: "15"
+              width: "305"
+              height: "770"
+              moveY: val.纵向滑块.getDragYRatio()
+            action:
+              enter: |-
+                var.是否允许滚动 = true
+              leave: |-
+                var.是否允许滚动 = false
+            children:
+              滚动栏区域:
+                type: Canvas
+                attribute:
+                  width: "305"
+                  height: "770" #这里滚动的区域内容 每超出显示范围一行则多加71 即可让他有足够的高度滚动
+                children:
+                  配置名称列表布局:
+                    val: 配置名称列表布局
+                    type: "Vstack"
+                    attribute:
+                      spaceBetween: "11"
+                    children:
+          纵向滑块:
+            val: 纵向滑块
+            type: Texture
+            attribute:
+              x: "2"
+              y: "5"
+              width: "3"
+              height: "100"
+              normal: "~255,255,255"
+              maxDragY: "690"
+              scale: "1"
+              alpha: "1"
+          标题:
+            type: "Text"
+            attribute:
+              x: "150"
+              y: "-30"
+              texts: "~配置列表"
+              fontSize: "50"
+              shadow: "true"
+              alpha: "1"
+              center: "true"
+

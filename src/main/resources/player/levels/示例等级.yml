@@ -1,0 +1,12 @@
+#默认等级
+Base: 1
+#每个等级的配置
+Level:
+  1:
+    condition:
+    action:
+    exp: 30
+  25:
+    condition:
+    action:
+    exp: 50

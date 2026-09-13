@@ -1,0 +1,424 @@
+ui:
+  #该配置是否是hud
+  isHud: "false"
+  #该UI打开的时候隐藏那些HUD​
+  hide: []
+  #点击或者键盘输入事件是否需要传递给HUD​
+  transfer: "false"
+  #物品悬浮时的尺寸​
+  itemSize: "80/self['背包自适应背景'].height*Screen.getHeight()"
+  #是否点击穿透​
+  through: "false"
+  #按下esc是否关闭UI​
+  escClose: "false"
+  #死亡关闭UI 如非重生页面请勿打开​
+  closeDied: "true"
+  #是否显示​
+  show: "true"
+  #是否在这个UI中启用JEI​
+  jei: "false"
+  #覆盖原版UI 这个原版UI的名字可以在客户端日志输出中看到​
+  match:
+    - 物品栏界面
+  #是否渲染背景
+  background: "false"
+  #设置为false后将响应原版界面尺寸设置
+  screenScale: true
+  #动作触发器​
+  action:
+    keyPress: |-
+      if(self.currentKeyPress == "ESCAPE"){
+        var.关闭背包
+        async{
+          Thread.sleep(500)
+          Screen.close()
+        }
+      }
+    open: |-
+      var.打开背包 = -> {
+        var.背包整体透明度 = Lerp(var.背包整体透明度, 1, 500)
+        var.背包画布X位置 = Q2(360, -5, 2, 500)
+        var.装备栏画布X位置 = Q2(-360, 5, 2, 500)
+        var.背包槽位底色透明度 = Lerp(var.背包槽位底色透明度, 0.2, 500)
+      }
+      var.关闭背包 = -> {
+        var.背包整体透明度 = Lerp(var.背包整体透明度, 0, 500)
+        var.背包画布X位置 = Q2(var.背包画布X位置, 360, 2, 500)
+        var.装备栏画布X位置 = Q2(var.装备栏画布X位置, -360, 2, 500)
+        var.背包槽位底色透明度 = Lerp(var.背包槽位底色透明度, 0, 500)
+      }
+      var.打开背包
+
+      var.更新装备槽位 = -> {
+        槽位id = args[0]
+        槽位数据 = args[1]
+        槽位组件 = val.装备栏[槽位id]
+        if(槽位组件 != null){
+          槽位组件.setItemIcon(槽位数据['json'])
+        }
+      }
+
+
+
+  packetHandler:
+    TopMessagePacket: |-
+      time = packet['message']['second'] * 1000
+      message = packet['message']['message']
+      uuid = UUID()
+      顶部消息组件 = val.顶部消息布局.create('顶部消息模版', uuid)
+      顶部消息组件.alpha = Lerp(0, 1, 500)
+      顶部消息组件.x = Q2(-1000, -500, 2, 500)
+      顶部消息组件['消息'].texts = message
+      顶部消息组件['进度条'].width = Lerp(0, 1000, time)
+      顶部消息组件.time = time
+      顶部消息组件.uuid = uuid
+
+    BaseInfoPacket: |-
+      //Message.chat(packet)
+      for(槽位id, 槽位数据 in packet['message']){
+        var.更新装备槽位(槽位id, 槽位数据)
+      }
+
+
+    EquipSlotUpdatePacket: |-
+      //Message.chat(packet)
+      for(槽位id, 槽位数据 in packet['message']){
+        var.更新装备槽位(槽位id, 槽位数据)
+      }
+
+template:
+  顶部消息模版:
+    type: "Texture"
+    attribute:
+      x: "-1000"
+      y: "0"
+      width: "1000"
+      height: "50"
+      normal: "~ui/player/title_banner.png"
+      alpha: "0"
+    action:
+      create: |-
+        async {
+          Thread.sleep(self.time)
+          self.x = Q2(-500, 0, 2, 500)
+          self.alpha = Lerp(1, 0, 500)
+          async {
+          Thread.sleep(500)
+            顶部消息组件 = val.顶部消息布局[self.uuid]
+            if(顶部消息组件 != null){
+              顶部消息组件.remove()
+            }
+          }  
+        }
+    children:
+      进度条:
+        type: "Texture"
+        attribute:
+          width: "0"
+          height: "3"
+          y: "47"
+          normal: "~255,186,0,255"
+          alpha: "self.parent().alpha"
+      消息:
+        type: "Text"
+        attribute:
+          x: "500"
+          y: "13"
+          fontSize: "50"
+          center: true
+          alpha: "self.parent().alpha"
+
+
+controls:
+  装备栏自适应背景:
+    type: "adaptive"
+    attribute:
+      point: "~middle_left"
+      width: "1920"
+      height: "1080"
+      through: "true"
+    children:
+      装备栏画布:
+        type: "Texture"
+        attribute:
+          point: "~middle_left"
+          width: "500"
+          height: "40"
+          x: "var.装备栏画布X位置"
+          y: "-450"
+          alpha: "var.背包整体透明度"
+          normal: "~255,167,37"
+          texts: "~携  带  物"
+          fontSize: "45"
+          tip: "~点击可拖拽移动"
+          minDragX: "-3000"
+          minDragY: "-3000"
+          maxDragX: "3000"
+          maxDragY: "3000"
+        children:
+          装备栏背景:
+            val: "装备栏"
+            type: "Texture"
+            attribute:
+              width: "500"
+              height: "890"
+              x: "0"
+              y: "40"
+              alpha: "var.背包槽位底色透明度"
+              normal: "~0,0,0"
+            children:
+              技能槽位1:
+                type: "slot"
+                attribute:
+                  x: "40"
+                  y: "750"
+                  width: "96"
+                  height: "96"
+                  normal: "~ui/backpack/slot_normal.png"
+                  hover: "~ui/backpack/slot_hover.png"
+                  slotType: "~Icon"
+                  itemScale: "0.8"
+                  alpha: "var.背包整体透明度"
+                  tip: "~技能槽"
+                action:
+                  click: |-
+                    Packet.send("handleEquipSlot", "技能槽位1")
+              技能槽位2:
+                type: "slot"
+                attribute:
+                  x: "147"
+                  y: "750"
+                  width: "96"
+                  height: "96"
+                  normal: "~ui/backpack/slot_normal.png"
+                  hover: "~ui/backpack/slot_hover.png"
+                  slotType: "~Icon"
+                  itemScale: "0.8"
+                  alpha: "var.背包整体透明度"
+                  tip: "~技能槽"
+                action:
+                  click: |-
+                    Packet.send("handleEquipSlot", "技能槽位2")
+              技能槽位3:
+                type: "slot"
+                attribute:
+                  x: "256"
+                  y: "750"
+                  width: "96"
+                  height: "96"
+                  normal: "~ui/backpack/slot_normal.png"
+                  hover: "~ui/backpack/slot_hover.png"
+                  slotType: "~Icon"
+                  itemScale: "0.8"
+                  alpha: "var.背包整体透明度"
+                  tip: "~技能槽"
+                action:
+                  click: |-
+                    Packet.send("handleEquipSlot", "技能槽位3")
+              技能槽位4:
+                type: "slot"
+                attribute:
+                  x: "364"
+                  y: "750"
+                  width: "96"
+                  height: "96"
+                  normal: "~ui/backpack/slot_normal.png"
+                  hover: "~ui/backpack/slot_hover.png"
+                  slotType: "~Icon"
+                  itemScale: "0.8"
+                  alpha: "var.背包整体透明度"
+                  tip: "~技能槽"
+                action:
+                  click: |-
+                    Packet.send("handleEquipSlot", "技能槽位4")
+
+              人物模型:
+                type: "Entity"
+                attribute:
+                  scale: "5"
+                  x: "177"
+                  y: "180"
+                  followMouse: "true"
+                  alpha: "var.背包整体透明度"
+              主武器槽位:
+                type: "slot"
+                attribute:
+                  x: "40"
+                  y: "340"
+                  width: "96"
+                  height: "96"
+                  normal: "~ui/backpack/slot_normal.png"
+                  hover: "~ui/backpack/slot_hover.png"
+                  slotType: "~Icon"
+                  itemScale: "0.8"
+                  alpha: "var.背包整体透明度"
+                  tip: "~主武器槽"
+                action:
+                  click: |-
+                    Packet.send("handleEquipSlot", "主武器槽位")
+              副武器槽位:
+                type: "slot"
+                attribute:
+                  x: "364"
+                  y: "340"
+                  width: "96"
+                  height: "96"
+                  normal: "~ui/backpack/slot_normal.png"
+                  hover: "~ui/backpack/slot_hover.png"
+                  slotType: "~Icon"
+                  itemScale: "0.8"
+                  alpha: "var.背包整体透明度"
+                  tip: "~副武器槽"
+                action:
+                  click: |-
+                    Packet.send("handleEquipSlot", "副武器槽位")  
+
+              遗物槽位1:
+                type: "slot"
+                attribute:
+                  x: "40"
+                  y: "120"
+                  width: "96"
+                  height: "96"
+                  normal: "~ui/backpack/slot_normal.png"
+                  hover: "~ui/backpack/slot_hover.png"
+                  slotType: "~Icon"
+                  itemScale: "0.8"
+                  alpha: "var.背包整体透明度"
+                  tip: "~遗物槽"
+                action:
+                  click: |-
+                    Packet.send("handleEquipSlot", "遗物槽位1")
+              遗物槽位2:
+                type: "slot"
+                attribute:
+                  x: "364"
+                  y: "120"
+                  width: "96"
+                  height: "96"
+                  normal: "~ui/backpack/slot_normal.png"
+                  hover: "~ui/backpack/slot_hover.png"
+                  slotType: "~Icon"
+                  itemScale: "0.8"
+                  alpha: "var.背包整体透明度"
+                  tip: "~遗物槽"
+                action:
+                  click: |-
+                    Packet.send("handleEquipSlot", "遗物槽位2")
+              遗物槽位3:
+                type: "slot"
+                attribute:
+                  x: "40"
+                  y: "230"
+                  width: "96"
+                  height: "96"
+                  normal: "~ui/backpack/slot_normal.png"
+                  hover: "~ui/backpack/slot_hover.png"
+                  slotType: "~Icon"
+                  itemScale: "0.8"
+                  alpha: "var.背包整体透明度"
+                  tip: "~遗物槽"
+                action:
+                  click: |-
+                    Packet.send("handleEquipSlot", "遗物槽位3")
+              遗物槽位4:
+                type: "slot"
+                attribute:
+                  x: "364"
+                  y: "230"
+                  width: "96"
+                  height: "96"
+                  normal: "~ui/backpack/slot_normal.png"
+                  hover: "~ui/backpack/slot_hover.png"
+                  slotType: "~Icon"
+                  itemScale: "0.8"
+                  alpha: "var.背包整体透明度"
+                  tip: "~遗物槽"
+                action:
+                  click: |-
+                    Packet.send("handleEquipSlot", "遗物槽位4")  
+
+
+
+
+
+  背包自适应背景:
+    type: "adaptive"
+    attribute:
+      point: "~middle_right"
+      width: "1920"
+      height: "1080"
+      through: "true"
+    children:
+      背包画布:
+        type: "Texture"
+        attribute:
+          point: "~middle_right"
+          width: "308"
+          height: "40"
+          x: "var.背包画布X位置"
+          y: "-450"
+          alpha: "var.背包整体透明度"
+          normal: "~255,167,37"
+          texts: "~背     包"
+          fontSize: "45"
+          tip: "~点击可拖拽移动"
+          minDragX: "-3000"
+          minDragY: "-3000"
+          maxDragX: "3000"
+          maxDragY: "3000"
+        children:
+          背包槽位背景:
+            type: "Texture"
+            attribute:
+              width: "308"
+              height: "890"
+              x: "0"
+              y: "40"
+              alpha: "var.背包槽位底色透明度"
+              normal: "~0,0,0"
+            children:
+              背包网格:
+                type: "Grid"
+                attribute:
+                  x: "8"
+                  y: "10"
+                  spaceBetweenX: "2"
+                  spaceBetweenY: "1"
+                  column: "3"
+                action:
+                  create: |-
+                    for(i in range(1,26)){
+                      slot = self['背包槽位0'].copy('背包槽位' + i)
+                      slot.id = 9 + i
+                    }
+                children:
+                  背包槽位0:
+                    type: "slot"
+                    attribute:
+                      width: "96"
+                      height: "96"
+                      normal: "~ui/backpack/slot_normal.png"
+                      hover: "~ui/backpack/slot_hover.png"
+                      slotType: "~Backpack"
+                      itemScale: "0.8"
+                      id: "9"
+                      alpha: "var.背包整体透明度"
+                    action:
+
+  顶部消息通道自适应布局:
+    type: "adaptive"
+    attribute:
+      point: "~top_center"
+      width: "1920"
+      height: "1080"
+      through: "true"
+    children:
+      顶部消息布局:
+        type: "VStack"
+        val: 顶部消息布局
+        attribute:
+          point: "~top_center"
+          x: "0"
+          y: "100"
+          spaceBetween: 10

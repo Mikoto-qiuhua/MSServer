@@ -1,0 +1,826 @@
+# code: language=arcartx-ui-yaml
+ui:
+  #该配置是否是hud
+  isHud: "false"
+  #该UI打开的时候隐藏那些HUD​
+  hide: []
+  #点击或者键盘输入事件是否需要传递给HUD​
+  transfer: "false"
+  #物品悬浮时的尺寸​
+  itemSize: "0"
+  #是否点击穿透​
+  through: "false"
+  #按下esc是否关闭UI​
+  escClose: "true"
+  #死亡关闭UI 如非重生页面请勿打开​
+  closeDied: "true"
+  #是否显示​
+  show: "true"
+  #是否在这个UI中启用JEI​
+  jei: "false"
+  #覆盖原版UI 这个原版UI的名字可以在客户端日志输出中看到​
+  match:
+  #是否渲染背景
+  background: "false"
+  #设置为false后将响应原版界面尺寸设置
+  screenScale: true
+  #动作触发器​
+  action:
+    seconds: |-
+      if(var.刷新倒计时 > 0){
+        var.刷新倒计时--
+      }
+      // 每秒触发一次
+    wheel: |-
+      if(var.附近玩家列表是否允许滚动){
+        if(self.wheelValue == -1.0) {
+          //Message.chat("滚动-")
+          val.附近玩家列表纵向滑块.setDragYRatio(val.附近玩家列表纵向滑块.getDragYRatio() + 0.1)
+        }else{
+          //Message.chat("滚动+")
+          val.附近玩家列表纵向滑块.setDragYRatio(val.附近玩家列表纵向滑块.getDragYRatio() - 0.1)
+        }
+      }
+    open: |-
+      var.刷新倒计时 = 0
+      var.isPartyOwner = false
+      var.当前深度 = 0
+      var.设置派对信息 = -> {
+        派对组件 = args[0]
+        派对数据 = args[1]
+        成员列表 = 派对数据['players']
+        派对组件['小图标']['当前人数'].texts = "{派对数据['party_size'].round()}/{派对数据['party_size_max'].round()}"
+        派对组件['成员列表布局'].clear()
+        for(i in range(0,派对数据['party_size_max']-1)){
+          成员数据 = 成员列表.get(i)
+          成员组件 = 派对组件['成员列表布局'].create('成员模版', i)
+          if(成员数据 != null){
+            成员组件['头像'].normal = "PlayerSkin:{成员数据['uuid']}"
+            if(!成员数据['isOnline']){
+              成员组件['名称'].texts = "§#808080{成员数据['name']} (离线)"
+            }else{
+              成员组件['名称'].texts = 成员数据['name']
+            }
+            if(var.isPartyOwner && 成员数据['name'] != Player.getName()){
+              成员组件['踢出按钮'].visible = true
+              成员组件['踢出按钮'].uuid = 成员数据['uuid']
+            }
+
+          }
+          成员组件.alpha = Lerp(0, 1, 500)
+        }
+      }
+      var.未创建派对界面开启 = -> {
+        val.未创建派对画布.visible = true
+        val.未创建派对画布.alpha = Lerp(0, 1, 500)
+        val.未创建派对画布.x = Q2(360, 0, 2, 500)
+      }
+      var.未创建派对界面关闭 = -> {
+        val.未创建派对画布.alpha = Lerp(val.未创建派对画布.alpha, 0, 500)
+        val.未创建派对画布.x = Q2(val.未创建派对画布.x, 360, 2, 500)
+        async{
+          Thread.sleep(500)
+          val.未创建派对画布.visible = false
+        }
+      }
+      var.派对界面开启 = -> {
+        if(!val.当前派对画布.visible){
+          val.当前派对画布.visible = true
+          val.当前派对画布.alpha = Lerp(0, 1, 500)
+          val.当前派对画布.x = Q2(360, 0, 2, 500)
+          if(var.isPartyOwner){
+            val.当前派对画布['退出或解散按钮'].texts = "解     散"
+            Packet.send("refreshPlayerList", "")
+            var.刷新倒计时 = 10
+          }else{
+            val.当前派对画布['退出或解散按钮'].texts = "退     出"
+          }
+      
+        }
+      }
+      var.派对界面关闭 = -> {
+        if(val.当前派对画布.visible){
+          val.当前派对画布.visible = true
+          val.当前派对画布.alpha = Lerp(1, 0, 500)
+          val.当前派对画布.x = Q2(0, 360, 2, 500)
+          async{
+            Thread.sleep(500)
+            val.当前派对画布.visible = false
+          }
+        }
+      }
+
+      var.地牢信息界面开启 = -> {
+        if(!val.地牢信息画布.visible){
+          val.地牢信息画布.visible = true
+          val.地牢信息画布.alpha = Lerp(0, 1, 500)
+          val.地牢信息画布.x = Q2(-360, 0, 2, 500)
+        }
+      }
+
+      var.地牢信息界面关闭 = -> {
+        if(val.地牢信息画布.visible){
+          val.地牢信息画布.alpha = Lerp(1, 0, 500)
+          val.地牢信息画布.x = Q2(0, -360, 2, 500)
+          async{
+            Thread.sleep(500)
+            val.地牢信息画布.visible = false
+          }
+        }
+      }
+
+      var.刷新地牢深度列表 = -> {
+        val.地牢深度布局.clear()
+        a = args[0].size()
+        动画 = args[1]
+        i = 1
+        for(地牢深度信息 in args[0]){
+          是否通关 = 地牢深度信息['completion']
+          深度 = 地牢深度信息['depth'].round()
+          地牢深度信息组件 = val.地牢深度布局.create('地牢深度信息模版', 深度)
+          tip描述 = ["未解锁", "深度:{深度}"]
+          //要通关的深度要显示不一样的内容
+          if(深度 == var.通关深度){
+            地牢深度信息组件.hover = "ui/dungeon/depth_unlock_hover.png"
+            地牢深度信息组件.normal = "ui/dungeon/depth_unlock_normal.png"
+            tip描述 = ["待通关", "深度:{深度}"]
+            //是否在查看
+            if(深度 == var.当前深度){
+              val.地牢信息画布['开始按钮'].texts = "开     始"
+              val.地牢信息画布['开始按钮'].lock = false
+              地牢深度信息组件.normal = "ui/dungeon/depth_unlock_hover.png"
+              地牢深度信息组件['当前深度'].texts = "§#ffb400深度{深度}"
+            }
+          }else{
+            if(是否通关){
+              地牢深度信息组件.normal = "ui/dungeon/depth_unlock_completion_normal.png"
+              地牢深度信息组件.hover = "ui/dungeon/depth_unlock_completion_hover.png"
+              地牢深度信息组件['连接线'].normal = "64,142,80"
+              tip描述 = ["已通关", "深度:{深度}"]
+              //是否在查看
+              if(深度 == var.当前深度){
+                val.地牢信息画布['开始按钮'].texts = "开     始"
+                val.地牢信息画布['开始按钮'].lock = false
+                地牢深度信息组件.normal = "ui/dungeon/depth_unlock_completion_hover.png"
+                地牢深度信息组件['当前深度'].texts = "§#ffb400深度{深度}"
+              }
+            }else{
+              if(深度 == var.当前深度){
+                val.地牢信息画布['开始按钮'].texts = "未  解  锁"
+                val.地牢信息画布['开始按钮'].lock = true
+                地牢深度信息组件.normal = "ui/dungeon/depth_lock_hover.png"
+                地牢深度信息组件['当前深度'].texts = "§#ffb400深度{深度}"
+              }
+            }
+          }
+          地牢深度信息组件.depth = 深度
+          地牢深度信息组件.completion = 是否通关
+          地牢深度信息组件.tip = tip描述
+          if(动画){
+            地牢深度信息组件.alpha = Lerp(0, 1, 500)
+          }else{
+            地牢深度信息组件.alpha = 1
+          }
+          if(i < a){
+            地牢深度信息组件['连接线'].visible = true
+          }
+          i++
+        }
+      }
+
+
+
+  packetHandler:
+    NearbyPlayersPacket: |-
+      //Message.chat(packet)
+      val.附近玩家列表布局.clear()
+      for(玩家数据 in packet['message']){
+        玩家组件 = val.附近玩家列表布局.create('附近玩家模版', 玩家数据['uuid'])
+        玩家组件['头像'].normal = "PlayerSkin:{玩家数据['uuid']}"
+        玩家组件['名称'].texts = 玩家数据['name']
+        玩家组件['邀请按钮'].uuid = 玩家数据['uuid']
+        玩家组件.alpha = Lerp(0, 1, 500)
+      }
+      if(packet['message'].size() > 6){
+        高度 = (packet['message'].size() - 6) * 70
+        高度 = 高度 + 420
+        val.附近玩家列表布局.parent().height = 高度
+      }
+
+
+
+    TopMessagePacket: |-
+      time = packet['message']['second'] * 1000
+      message = packet['message']['message']
+      uuid = UUID()
+      顶部消息组件 = val.顶部消息布局.create('顶部消息模版', uuid)
+      顶部消息组件.alpha = Lerp(0, 1, 500)
+      顶部消息组件.x = Q2(-1000, -500, 2, 500)
+      顶部消息组件['消息'].texts = message
+      顶部消息组件['进度条'].width = Lerp(0, 1000, time)
+      顶部消息组件.time = time
+      顶部消息组件.uuid = uuid
+
+    PartyInfoPacket: |-
+      if(!packet['message']['party']){
+        var.派对界面关闭
+        var.地牢信息界面关闭
+        var.未创建派对界面开启
+        var.isPartyOwner = false
+      }else{
+        if(val.未创建派对画布.visible){
+          var.未创建派对界面关闭
+        }
+        var.isPartyOwner = packet['message']['isPartyOwner']
+        var.派对界面开启
+        var.设置派对信息(val.当前派对画布['当前派对信息背景'], packet['message'])
+      }
+
+    DungeonInfoPacket: |-
+      //Message.chat(packet)
+      界面刷新类型 = packet['message']['packetType']
+      var.当前深度 = packet['message']['nowDepth']
+      if(界面刷新类型 == 'all'){
+        var.通关深度 = packet['message']['completionDepth']
+        var.刷新地牢深度列表(packet['message']['depthList'], true)
+        val.地牢信息画布['描述信息'].texts = packet['message']['description']
+        val.地牢信息画布['顶部横栏图'].normal = packet['message']['packet']['地牢图片']
+
+        val.展示物品布局.clear()
+        物品json列表 = packet['message']['displayRewards']
+        i = 0
+        for(物品json in 物品json列表){
+          物品组件 = val.展示物品布局.create('展示物品模版', i)
+          物品组件.setItemIcon(物品json)
+          物品组件.alpha = Lerp(0, 1, 500)
+          i++
+        }
+        var.地牢信息界面开启
+      }elif(界面刷新类型 == 'depth'){
+        val.地牢信息画布['描述信息'].texts = packet['message']['description']
+        val.地牢信息画布['顶部横栏图'].normal = packet['message']['packet']['地牢图片']
+        val.展示物品布局.clear()
+        物品json列表 = packet['message']['displayRewards']
+        i = 0
+        for(物品json in 物品json列表){
+          物品组件 = val.展示物品布局.create('展示物品模版', i)
+          物品组件.setItemIcon(物品json)
+          物品组件.alpha = Lerp(0, 1, 500)
+          i++
+        }
+        var.刷新地牢深度列表(packet['message']['depthList'], false)
+      }elif(界面刷新类型 == 'page'){
+        var.刷新地牢深度列表(packet['message']['depthList'], true)
+      }
+
+template:
+  顶部消息模版:
+    type: "Texture"
+    attribute:
+      x: "-1000"
+      y: "0"
+      width: "1000"
+      height: "50"
+      normal: "~ui/player/title_banner.png"
+      alpha: "0"
+    action:
+      create: |-
+        async {
+          Thread.sleep(self.time)
+          self.x = Q2(-500, 0, 2, 500)
+          self.alpha = Lerp(1, 0, 500)
+          async {
+          Thread.sleep(500)
+            顶部消息组件 = val.顶部消息布局[self.uuid]
+            if(顶部消息组件 != null){
+              顶部消息组件.remove()
+            }
+          }  
+        }
+    children:
+      进度条:
+        type: "Texture"
+        attribute:
+          width: "0"
+          height: "3"
+          y: "47"
+          normal: "~255,186,0,255"
+          alpha: "self.parent().alpha"
+      消息:
+        type: "Text"
+        attribute:
+          x: "500"
+          y: "13"
+          fontSize: "50"
+          center: true
+          alpha: "self.parent().alpha"
+  成员模版:
+    type: "Texture"
+    attribute:
+      width: "560"
+      height: "60"
+      normal: "~ui/party/background1.png"
+      alpha: "0"
+    children:
+      头像:
+        type: "Texture"
+        attribute:
+          x: "15"
+          y: "10"
+          width: "40"
+          height: "40"
+          alpha: "self.parent().alpha"
+      名称:
+        type: "Text"
+        attribute:
+          x: "65"
+          y: "20"
+          fontSize: "45"
+          alpha: "self.parent().alpha"
+      踢出按钮:
+        type: "Texture"
+        attribute:
+          y: "8"
+          x: "500"
+          width: "16"
+          height: "16"
+          scale: "3"
+          normal: "~ui/party/refuse_normal.png"
+          hover: "~ui/party/refuse_hover.png"
+          alpha: "self.parent().alpha"
+          tip: "~踢出"
+          visible: "false"
+        action:
+          click: |-
+            Packet.send("kick", self.uuid)
+
+  附近玩家模版:
+    type: "Texture"
+    attribute:
+      width: "560"
+      height: "60"
+      normal: "~ui/party/background1.png"
+      alpha: "0"
+      y: "5"
+    children:
+      头像:
+        type: "Texture"
+        attribute:
+          x: "15"
+          y: "10"
+          width: "40"
+          height: "40"
+          alpha: "self.parent().alpha"
+      名称:
+        type: "Text"
+        attribute:
+          x: "65"
+          y: "20"
+          fontSize: "45"
+          alpha: "self.parent().alpha"
+      邀请按钮:
+        type: "Texture"
+        attribute:
+          y: "8"
+          x: "500"
+          width: "16"
+          height: "16"
+          scale: "3"
+          normal: "~ui/party/agree_normal.png"
+          hover: "~ui/party/agree_hover.png"
+          alpha: "self.parent().alpha"
+          tip: "~邀请"
+        action:
+          click: |-
+            Packet.send("inviteJoin", self.uuid)
+            玩家组件 = val.附近玩家列表布局[self.uuid]
+            if(玩家组件 != null){
+              玩家组件.remove()
+            }
+
+  展示物品模版:
+    type: "slot"
+    attribute:
+      width: "64"
+      height: "64"
+      normal: "~ui/backpack/slot_normal.png"
+      slotType: "~Icon"
+      itemScale: "0.8"
+      alpha: "0"
+
+
+  地牢深度信息模版:
+    type: "Texture"
+    attribute:
+      width: "64"
+      height: "64"
+      normal: "~ui/dungeon/depth_lock_normal.png"
+      hover: "~ui/dungeon/depth_lock_hover.png"
+      alpha: "0"
+    action:
+      click: |-
+        if(var.isPartyOwner && var.当前深度 != self.depth){
+          Packet.send("switchDepth", self.depth)
+        }
+    children:
+      当前深度:
+        type: "Text"
+        attribute:
+          x: "32"
+          y: "-40"
+          fontSize: "45"
+          alpha: "self.parent().alpha"
+          center: "true"
+      连接线:
+        type: "Texture"
+        attribute:
+          x: "64"
+          y: "17"
+          width: "50"
+          height: "30"
+          alpha: "self.parent().alpha"
+          normal: "~59,59,59"
+          visible: "false"
+
+controls:
+  地牢自适应背景:
+    val: "地牢信息画布"
+    type: "adaptive"
+    attribute:
+      point: "~middle_left"
+      width: "1920"
+      height: "1080"
+      alpha: "1"
+      visible: "false"
+    children:
+      背景色:
+        type: "Texture"
+        attribute:
+          point: "~top_left"
+          width: "900"
+          height: "3000"
+          x: "0"
+          y: "-1500"
+          alpha: "self.parent().alpha"
+          normal: "~15,19,28"
+      顶部横栏图:
+        type: "Texture"
+        attribute:
+          point: "~top_left"
+          width: "900"
+          height: "200"
+          x: "0"
+          y: "0"
+          alpha: "self.parent().alpha"
+          fontSize: "45"
+      大标题:
+        type: "Text"
+        attribute:
+          x: "50"
+          y: "260"
+          fontSize: "100"
+          alpha: "self.parent().alpha"
+          texts: "~XXXX地牢"
+      描述信息:
+        type: "Text"
+        attribute:
+          x: "50"
+          y: "550"
+          fontSize: "45"
+          alpha: "self.parent().alpha"
+
+      概率出现:
+        type: "Text"
+        attribute:
+          x: "50"
+          y: "700"
+          fontSize: "50"
+          alpha: "self.parent().alpha"
+          texts: "~概率出现"
+
+      开始按钮:
+        type: "Texture"
+        attribute:
+          x: "50"
+          y: "920"
+          width: "196*4"
+          height: "30*4"
+          normal: "~ui/party/button1_normal.png"
+          hover: "~ui/party/button1_hover.png"
+          alpha: "self.parent().alpha"
+          fontSize: "60"
+        action:
+          click: |-
+            if(!self.lock){
+              Packet.send("create", "")
+            }
+      
+      
+
+      展示物品布局:
+        val: 展示物品布局
+        type: HGrid
+        attribute:
+          alpha: "self.parent().alpha"
+          spaceBetweenX: "6"
+          spaceBetweenY: "6"
+          column: "11"
+          x: "50"
+          y: "740"
+      地牢深度布局:
+        val: 地牢深度布局
+        type: HStack
+        attribute:
+          alpha: "self.parent().alpha"
+          spaceBetween: "50"
+          x: "120"
+          y: "420"
+      上一页:
+        type: "Texture"
+        attribute:
+          x: "45"
+          y: "425"
+          width: "57"
+          height: "57"
+          normal: "~ui/dungeon/left_arrow_normal.png"
+          hover: "~ui/dungeon/left_arrow_hover.png"
+          alpha: "self.parent().alpha"
+          tip: "~上一页"
+        action:
+          click: |-
+            if(var.isPartyOwner){
+              Packet.send("prevPage", "")
+            }
+      下一页:
+        type: "Texture"
+        attribute:
+          x: "770"
+          y: "425"
+          width: "57"
+          height: "57"
+          normal: "~ui/dungeon/right_arrow_normal.png"
+          hover: "~ui/dungeon/right_arrow_hover.png"
+          alpha: "self.parent().alpha"
+          tip: "~下一页"
+        action:
+          click: |-
+            if(var.isPartyOwner){
+              Packet.send("nextPage", "")
+            }
+
+
+  派对自适应背景:
+    type: "adaptive"
+    attribute:
+      point: "~middle_right"
+      width: "1920"
+      height: "1080"
+      through: "true"
+    children:
+      当前派对画布:
+        val: 当前派对画布
+        type: Canvas
+        attribute:
+          point: "~top_right"
+          visible: "false"
+          alpha: "0"
+        children:
+          背景色:
+            type: "Texture"
+            attribute:
+              point: "~top_right"
+              width: "700"
+              height: "3000"
+              x: "0"
+              y: "-1500"
+              alpha: "self.parent().alpha"
+              normal: "~15,19,28"
+          你的派对:
+            type: "Text"
+            attribute:
+              point: "~top_center"
+              x: "-575"
+              y: "50"
+              fontSize: "60"
+              alpha: "self.parent().alpha"
+              texts:
+                - "~你的派对"
+          附近玩家:
+            type: "Text"
+            attribute:
+              point: "~top_center"
+              x: "-575"
+              y: "600"
+              fontSize: "60"
+              alpha: "self.parent().alpha"
+              visible: "var.isPartyOwner"
+              texts:
+                - "~附近玩家"
+          退出或解散按钮:
+            type: "Texture"
+            attribute:
+              x: "-612"
+              y: "460"
+              width: "196*3"
+              height: "30*3"
+              normal: "~ui/party/button1_normal.png"
+              hover: "~ui/party/button1_hover.png"
+              alpha: "self.parent().alpha"
+              fontSize: "50"
+            action:
+              click: |-
+                if(var.isPartyOwner){
+                  Packet.send("disband", "")
+                }else{
+                  Packet.send("leave", "")
+                }
+          
+
+          当前派对信息背景:
+            type: "Texture"
+            attribute:
+              point: "~top_right"
+              width: "600"
+              height: "350"
+              x: "-50"
+              y: "100"
+              alpha: "self.parent().alpha"
+              normal: "~31,34,41"
+            children:
+              成员列表布局:
+                type: "Vstack"
+                attribute:
+                  x: "20"
+                  y: "70"
+                  spaceBetween: "10"
+              小图标:
+                type: "Texture"
+                attribute:
+                  width: "20"
+                  height: "20"
+                  x: "20"
+                  y: "25"
+                  alpha: "self.parent().alpha"
+                  normal: "~52,207,96"
+                children:
+                  当前人数:
+                    type: "Text"
+                    attribute:
+                      x: "530"
+                      y: "-5"
+                      fontSize: "60"
+                      alpha: "self.parent().alpha"
+                      center: "true"
+
+          刷新按钮:
+            type: Texture
+            attribute:
+              width: "16"
+              height: "16"
+              scale: "3"
+              x: "-480"
+              y: "594"
+              normal: "~ui/party/refresh_normal.png"
+              hover: "~ui/party/refresh_hover.png"
+              alpha: "self.parent().alpha"
+              tip: "~刷新"
+              visible: "var.isPartyOwner"
+            action:
+              click: |-
+                if(var.isPartyOwner){
+                  if(var.刷新倒计时 == 0){
+                    var.刷新倒计时 = 10
+                    Packet.send("refreshPlayerList", "")
+                  }else{
+                    uuid = UUID()
+                    time = 2000
+                    顶部消息组件 = val.顶部消息布局.create('顶部消息模版', uuid)
+                    顶部消息组件.alpha = Lerp(0, 1, 500)
+                    顶部消息组件.x = Q2(-1000, -500, 2, 500)
+                    顶部消息组件['消息'].texts = "刷新冷却中"
+                    顶部消息组件['进度条'].width = Lerp(0, 1000, time)
+                    顶部消息组件.time = time
+                    顶部消息组件.uuid = uuid
+                  }
+                }
+
+          #附近玩家列表:
+          附近玩家列表背景:
+            type: "Texture"
+            attribute:
+              point: "~top_right"
+              width: "600"
+              height: "420"
+              x: "-50"
+              y: "650"
+              alpha: "self.parent().alpha"
+              normal: "~31,34,41"
+              visible: "var.isPartyOwner"
+            children:
+              附近玩家列表滚动栏:
+                type: Scroll
+                attribute:
+                  x: "0"
+                  y: "0"
+                  width: "600"
+                  height: "420"
+                  moveY: val.附近玩家列表纵向滑块.getDragYRatio()
+                action:
+                  enter: |-
+                    var.附近玩家列表是否允许滚动 = true
+                  leave: |-
+                    var.附近玩家列表是否允许滚动 = false
+                children:
+                  滚动栏区域:
+                    type: Canvas
+                    attribute:
+                      width: "600" #滚动区域的宽度
+                      height: "420" #这里滚动的区域的高度 每超出显示范围一行则多加70 即可让他有足够的高度滚动
+                    children:
+                      附近玩家列表布局:
+                        val: "附近玩家列表布局"
+                        type: "Vstack"
+                        attribute:
+                          x: "20"
+                          y: "0"
+                          spaceBetween: "10"
+              纵向滑块:
+                val: 附近玩家列表纵向滑块
+                type: Texture
+                attribute:
+                  x: "2"
+                  y: "5"
+                  width: "5"
+                  height: "100"
+                  normal: "~255,255,255"
+                  maxDragY: "312"
+                  scale: "1"
+                  alpha: "self.parent().alpha"
+
+
+
+
+      未创建派对画布:
+        val: 未创建派对画布
+        type: Canvas
+        attribute:
+          point: "~top_right"
+          visible: "false"
+          alpha: "0"
+        children:
+          背景色:
+            type: "Texture"
+            attribute:
+              point: "~top_right"
+              width: "700"
+              height: "3000"
+              x: "0"
+              y: "-1500"
+              alpha: "self.parent().alpha"
+              normal: "~15,19,28"
+          大标题:
+            type: "Text"
+            attribute:
+              point: "~top_center"
+              x: "-480"
+              y: "50"
+              fontSize: "60"
+              alpha: "self.parent().alpha"
+              texts:
+                - "~你还未拥有派对"
+                - "~创建或加入一个派对"
+          创建派对按钮:
+            type: "Texture"
+            attribute:
+              point: "~top_center"
+              x: "-330"
+              y: "130"
+              width: "196*3"
+              height: "30*3"
+              normal: "~ui/party/button1_normal.png"
+              hover: "~ui/party/button1_hover.png"
+              alpha: "self.parent().alpha"
+              fontSize: "70"
+              texts: "~创  建  派  对"
+            action:
+              click: |-
+                Packet.send("createParty", "")
+
+
+  顶部消息通道自适应布局:
+    type: "adaptive"
+    attribute:
+      point: "~top_center"
+      width: "1920"
+      height: "1080"
+      through: "true"
+    children:
+      顶部消息布局:
+        type: "VStack"
+        val: 顶部消息布局
+        attribute:
+          point: "~top_center"
+          x: "0"
+          y: "100"
+          spaceBetween: 10
+

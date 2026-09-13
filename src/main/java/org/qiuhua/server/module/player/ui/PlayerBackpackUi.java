@@ -1,0 +1,203 @@
+package org.qiuhua.server.module.player.ui;
+
+import net.minestom.server.entity.Player;
+import net.minestom.server.item.ItemStack;
+import org.qiuhua.server.arcartx.core.ui.adapter.BasePacket;
+import org.qiuhua.server.base.config.IConfig;
+import org.qiuhua.server.arcartx.core.ui.ArcartXUIRegistry;
+import org.qiuhua.server.arcartx.core.ui.adapter.ArcartXUI;
+import org.qiuhua.server.arcartx.core.ui.adapter.CallBackType;
+import org.qiuhua.server.base.player.slot.AbstractSlotData;
+import org.qiuhua.server.module.player.RPGPlayer;
+import org.qiuhua.server.module.itemlib.ItemSerializer;
+import org.qiuhua.server.utils.FileUtils;
+import org.qiuhua.server.utils.logger.MSLogger;
+import org.qiuhua.server.utils.yaml.file.YamlConfiguration;
+
+import java.io.File;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+public class PlayerBackpackUi implements IConfig {
+
+
+    private final String UI_ID = "Player:Backpack";
+
+    /**
+     * 界面对象
+     */
+    private static ArcartXUI arcartXUI;
+
+    private static YamlConfiguration config;
+
+
+
+    /**
+     * 重载配置
+     */
+    @Override
+    public void reload() {
+        if (!(new File(FileUtils.getDataFolder() , "player/ui/backpackUi.yml").exists())){
+            FileUtils.saveResource("player/ui/backpackUi.yml", false);
+        }
+        config = FileUtils.loadFile("player/ui/backpackUi.yml");
+        ArcartXUIRegistry.reload(UI_ID, config);
+        MSLogger.info("已重新加载背包界面UI | ID: {}", UI_ID);
+
+    }
+
+    /**
+     * 加载配置
+     */
+    @Override
+    public void load() {
+        if (!(new File(FileUtils.getDataFolder() , "player/ui/backpackUi.yml").exists())){
+            FileUtils.saveResource("player/ui/backpackUi.yml", false);
+        }
+        config = FileUtils.loadFile("player/ui/backpackUi.yml");
+        registerUi();
+    }
+
+
+    private void registerUi(){
+        arcartXUI = ArcartXUIRegistry.register(UI_ID, config);
+        arcartXUI.registerCallBack(CallBackType.OPEN, callData -> {
+            RPGPlayer player = (RPGPlayer) callData.getPlayer();
+            //玩家没登入前不能执行
+            if(!player.getLoginData().isLoginSuccessful()) return;
+
+            sendBaseInfoPacket(player);
+        });
+
+        //回调函数 包处理
+        arcartXUI.registerCallBack(CallBackType.PACKET, callData -> {
+            //包头
+            String identifier = callData.getIdentifier();
+            //数据合集
+            List<String> data = callData.getData();
+            Player player = callData.getPlayer();
+
+            if(data.isEmpty()) return;
+            MSLogger.debug("{} 收到包 {} | {}", UI_ID, identifier, data);
+            if(player instanceof RPGPlayer rpgPlayer){
+                //玩家没登入前不能执行
+                if(!rpgPlayer.getLoginData().isLoginSuccessful()) return;
+
+                switch (identifier){
+                    //装备槽位交互
+                    case "handleEquipSlot":
+                        if(data.size() == 1){
+                            handleEquipSlot(rpgPlayer, data.getFirst());
+                        }
+                        break;
+                }
+            }
+        });
+
+        MSLogger.info("已注册背包加载界面UI | ID: {}", UI_ID);
+    }
+
+
+    /**
+     * 打开界面
+     * @param rpgPlayer
+     */
+    public static void open(RPGPlayer rpgPlayer){
+        //玩家没登入前不能执行
+        if(!rpgPlayer.getLoginData().isLoginSuccessful()) return;
+        arcartXUI.open(rpgPlayer, ()->{
+
+        });
+    }
+
+    /**
+     * 关闭界面
+     * @param rpgPlayer
+     */
+    public static void close(RPGPlayer rpgPlayer){
+        arcartXUI.close(rpgPlayer);
+    }
+
+
+    /**
+     * 发送基础信息包
+     * 数据结构
+     *      List
+     *          slotId 物品数据
+     *              Map
+     *                  json 物品json
+     *                  isLock 是否锁定
+     *                  type 槽位类型
+     * @param rpgPlayer
+     */
+    private static void sendBaseInfoPacket(RPGPlayer rpgPlayer){
+        Map<String, Object> packet = new HashMap<>();
+        rpgPlayer.getSlotDataMap().forEach((slotId, slotData) -> {
+            Map<String, Object> map = new HashMap<>();
+            map.put("json", ItemSerializer.serialize(slotData.getItemStack()));
+            map.put("isLock", slotData.isLocked());
+            map.put("type", slotData.getSlotDefinition().getSlotType());
+            packet.put(slotId, map);
+        });
+        arcartXUI.sendPacket(rpgPlayer, new BasePacket(200, "BaseInfoPacket", packet));
+    }
+
+
+    /**
+     * 发送槽位更新包
+     * 数据结构
+     *      Map
+     *          slotId 物品数据
+     *              Map
+     *                  json 物品json
+     *                  isLock 是否锁定
+     *                  type 槽位类型
+     *
+     *
+     * @param rpgPlayer
+     * @param slotData
+     */
+    private static void sendEquipSlotUpdatePacket(RPGPlayer rpgPlayer, AbstractSlotData slotData){
+        Map<String, Object> packet = new HashMap<>();
+        Map<String, Object> map = new HashMap<>();
+        map.put("json", ItemSerializer.serialize(slotData.getItemStack()));
+        map.put("isLock", slotData.isLocked());
+        map.put("type", slotData.getSlotDefinition().getSlotType());
+        packet.put(slotData.getSlotDefinition().getSlotId(), map);
+        arcartXUI.sendPacket(rpgPlayer, new BasePacket(200, "EquipSlotUpdatePacket", packet));
+    }
+
+
+    /**
+     * 控制槽位的交互
+     * @param rpgPlayer
+     * @param slotId
+     */
+    private static void handleEquipSlot(RPGPlayer rpgPlayer, String slotId){
+        AbstractSlotData slotData = rpgPlayer.getSlotDataMap().get(slotId);
+        if(slotData == null) return;
+        //当前光标的物品
+        ItemStack cursorItem = rpgPlayer.getInventory().getCursorItem();
+        //光标和槽位都是空气 则结束
+        if(slotData.getItemStack().isAir() && cursorItem.isAir()) return;
+
+        //如果光标有空气,那就拿出物品
+        if(cursorItem.isAir()){
+            ItemStack itemStack = rpgPlayer.takeEquipSlotItem(slotId);
+            if(itemStack != null){
+                rpgPlayer.getInventory().setCursorItem(itemStack);
+                sendEquipSlotUpdatePacket(rpgPlayer, slotData);
+            }
+            return;
+        }
+
+        ItemStack oldItem = rpgPlayer.putEquipSlotItem(slotId, cursorItem);
+        if(oldItem == null) return;
+        //之前的物品设置到光标
+        rpgPlayer.getInventory().setCursorItem(oldItem);
+        sendEquipSlotUpdatePacket(rpgPlayer, slotData);
+    }
+
+
+}

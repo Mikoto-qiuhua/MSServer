@@ -1,0 +1,342 @@
+ui:
+  #该配置是否是hud
+  isHud: "false"
+  #该UI打开的时候隐藏那些HUD​
+  hide: []
+  #点击或者键盘输入事件是否需要传递给HUD​
+  transfer: "false"
+  #物品悬浮时的尺寸​
+  itemSize: "0"
+  #是否点击穿透​
+  through: "false"
+  #按下esc是否关闭UI​
+  escClose: "true"
+  #死亡关闭UI 如非重生页面请勿打开​
+  closeDied: "true"
+  #是否显示​
+  show: "true"
+  #是否在这个UI中启用JEI​
+  jei: "false"
+  #覆盖原版UI 这个原版UI的名字可以在客户端日志输出中看到​
+  match:
+  #是否渲染背景
+  background: "false"
+  #设置为false后将响应原版界面尺寸设置
+  screenScale: true
+  #动作触发器​
+  action:
+    open: |-
+      var.结算数据包 = []
+      var.结算信息透明度 = 0
+      var.大标题动画 = ->{
+        val.结算信息画布['大标题画布']['标题上半部分'].y = Q2(-20, -60, 2, 500)
+        val.结算信息画布['大标题画布']['标题下半部分'].y = Q2(20, 60, 2, 500)
+        val.结算信息画布['大标题画布'].alpha = Lerp(0, 1, 1000)
+        val.结算信息画布['大标题画布']['标题内容'].texts = args[0]
+        async{
+          Thread.sleep(1100)
+          val.结算信息画布['大标题画布'].y = Q2(0, -450, 2, 500)
+        }
+      }
+
+      var.队伍总结 = -> {
+        标题 = args[0]
+        结果 = args[1]
+        队伍总结信息组件 = val.结算信息画布['队伍总结水平布局'].create('队伍总结信息模版', 标题)
+        队伍总结信息组件.texts = 标题
+        队伍总结信息组件['结果'].texts = 结果
+        队伍总结信息组件.x = Q2(-50, 0, 2, 500)
+        队伍总结信息组件.alpha = Lerp(0, 1, 500)
+      }
+
+      var.个人总结 = -> {
+        标题 = args[0]
+        结果 = args[1]
+        个人总结信息组件 = val.结算信息画布['个人总结水平布局'].create('个人总结信息模版', 标题)
+        个人总结信息组件.texts = 标题
+        个人总结信息组件['结果'].texts = 结果
+        个人总结信息组件.x = Q2(-50, 0, 2, 500)
+        个人总结信息组件.alpha = Lerp(0, 1, 500)
+      }
+
+      var.展示信息 = ->{
+        val.结算信息画布['左上角开始时间'].texts = "开始时间: " + var.结算数据包['startTime']
+        val.结算信息画布['左上角结束时间'].texts = "结束时间: " + var.结算数据包['finishTime']
+        val.结算信息画布['右上角UUID'].texts = "UUID: " + var.结算数据包['uuid']
+        for(成员信息 in var.结算数据包['participatingPlayer']){
+          成员信息组件 = val.结算信息画布['成员水平布局'].create('成员信息模版', 成员信息['uuid'])
+          成员信息组件.normal = "PlayerSkin:{成员信息['uuid']}"
+          成员信息组件['名称'].texts = 成员信息['name']
+          if(!成员信息['online']){
+            成员信息组件['在线状态'].texts = "中途离开"
+          }
+          成员信息组件.alpha = Lerp(0, 1, 500)
+        }
+
+        var.队伍总结("击杀数", var.结算数据包['dungeonStats']['kill:total'].round())
+        var.个人总结("造成伤害", var.结算数据包['playerStats']['damage_dealt'].round())
+        async{
+          Thread.sleep(300)
+          var.队伍总结("积分获取", var.结算数据包['dungeonStats']['score'].round())
+          var.个人总结("积分获取", var.结算数据包['playerStats']['score'].round())
+        }
+        async{
+          Thread.sleep(600)
+          var.队伍总结("通关时间", var.结算数据包['time'])
+          var.个人总结("经验获取", var.结算数据包['playerStats']['exp'].round())
+        }
+
+        for(物品json in var.结算数据包['playerItems']){
+          物品组件 = val.结算信息画布['展示物品布局'].create('展示物品模版', UUID())
+          物品组件.setItemIcon(物品json)
+          物品组件.alpha = Lerp(0, 1, 500)
+        }
+
+      }
+
+      var.结算数据包 = []
+  
+
+  packetHandler:
+    DungeonResultPacket: |-
+      //Message.chat(packet)
+      var.结算数据包 = packet['message']
+      if(var.结算数据包['result'] == 'SUCCESS'){
+        var.大标题动画("成功通关")
+      }else{
+        var.大标题动画("失败")
+      }     
+
+      async{
+        Thread.sleep(1300)
+        var.结算信息透明度 = Lerp(0, 1, 500)
+        var.展示信息
+      }
+
+template:
+  成员信息模版:
+    type: "Texture"
+    attribute:
+      x: "0"
+      y: "0"
+      width: "200"
+      height: "200"
+    children:
+      名称:
+        type: "Text"
+        attribute:
+          x: "100"
+          y: "205"
+          fontSize: "55"
+          alpha: "self.parent().alpha"
+          center: "true"
+      在线状态:
+        type: "Text"
+        attribute:
+          x: "100"
+          y: "230"
+          fontSize: "55"
+          alpha: "self.parent().alpha"
+          center: "true"
+
+  队伍总结信息模版:
+    type: Text
+    attribute:
+      fontSize: "80"
+      x: "0"
+      y: "0"
+      alpha: "0"
+    children:
+      结果:
+        type: Text
+        attribute:
+          fontSize: "160"
+          x: "30"
+          y: "40"
+          alpha: "self.parent().alpha"
+
+  个人总结信息模版:
+    type: Text
+    attribute:
+      fontSize: "50"
+      x: "0"
+      y: "0"
+      alpha: "0"
+    children:
+      结果:
+        type: Text
+        attribute:
+          fontSize: "100"
+          x: "28"
+          y: "28"
+          alpha: "self.parent().alpha"
+
+  展示物品模版:
+    type: "slot"
+    attribute:
+      width: "64"
+      height: "64"
+      normal: "~ui/backpack/slot_normal.png"
+      slotType: "~Icon"
+      itemScale: "0.8"
+      alpha: "0"
+
+
+controls:
+  背景色:
+    type: Texture
+    attribute:
+      width: "Display.width()"
+      height: "Display.height()"
+      point: ~middle_center
+      normal: "~0,0,0,255"
+      alpha: "0.8"
+  结算自适应背景:
+    val: "结算信息画布"
+    type: "adaptive"
+    attribute:
+      point: "~middle_center"
+      width: "1920"
+      height: "1080"
+      alpha: "1"
+      visible: "true"
+    children:
+      左上角开始时间:
+        type: Text
+        attribute:
+          fontSize: "40"
+          point: "~top_left"
+          x: "0"
+          y: "0"
+          alpha: "var.结算信息透明度"
+      左上角结束时间:
+        type: Text
+        attribute:
+          fontSize: "40"
+          point: "~top_left"
+          x: "0"
+          y: "20"
+          alpha: "var.结算信息透明度"
+      右上角UUID:
+        type: Text
+        attribute:
+          fontSize: "40"
+          point: "~top_right"
+          x: "0"
+          y: "0"
+          alpha: "var.结算信息透明度"
+      成员水平布局:
+        type: HStack
+        attribute:
+          spaceBetween: "50"
+          point: "~middle_center"
+          x: "0"
+          y: "-330"
+        children:
+
+      队伍总结:
+        type: Text
+        attribute:
+          texts: "~队伍总结"
+          fontSize: "100"
+          point: "~middle_left"
+          x: "0"
+          y: "-70"
+          alpha: "var.结算信息透明度"
+      队伍总结水平布局:
+        type: HStack
+        attribute:
+          spaceBetween: "100"
+          point: "~middle_left"
+          x: "10"
+          y: "-10"
+        children:
+
+      个人总结:
+        type: Text
+        attribute:
+          texts: "~个人总结"
+          fontSize: "60"
+          point: "~middle_left"
+          x: "0"
+          y: "130"
+          alpha: "var.结算信息透明度"
+      个人总结水平布局:
+        type: HStack
+        attribute:
+          spaceBetween: "100"
+          point: "~middle_left"
+          x: "10"
+          y: "178"
+        children:
+
+      展示物品布局:
+        type: HGrid
+        attribute:
+          alpha: "var.结算信息透明度"
+          point: "~middle_left"
+          spaceBetweenX: "6"
+          spaceBetweenY: "6"
+          column: "10"
+          x: "0"
+          y: "300"
+        children:
+
+      退出按钮:
+        type: "Texture"
+        attribute:
+          point: "~bottom_right"
+          x: "0"
+          y: "-100"
+          width: "312"
+          height: "90"
+          normal: "~ui/login/button_normal.png"
+          hover: "~ui/login/button_hover.png"
+          alpha: "var.结算信息透明度"
+          fontSize: "60"
+          texts: "~离     开"
+          middleScale: "1"
+        action:
+          click: |-
+            Packet.send("leave", "")
+      大标题画布:
+        type: "Canvas"
+        attribute:
+          point: "~middle_center"
+          alpha: "0"
+          y: "0"
+        children:
+          标题上半部分:
+            type: "Texture"
+            attribute:
+              y: "-20"
+              width: "144"
+              height: "13"
+              point: "~middle_center"
+              normal: "~ui/dungeon/result/title.png"
+              alpha: "self.parent().alpha"
+              scale: "3"
+          标题下半部分:
+            type: "Texture"
+            attribute:
+              width: "144"
+              height: "13"
+              point: "~middle_center"
+              normal: "~ui/dungeon/result/title.png"
+              y: "20"
+              alpha: "self.parent().alpha"
+              scale: "3"
+              rotate: "180"
+          标题内容:
+            type: Text
+            attribute:
+              fontSize: "110"
+              point: "~middle_center"
+              x: "0"
+              y: "-5"
+              alpha: "self.parent().alpha"
+
+
+
+
+

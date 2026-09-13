@@ -1,0 +1,18 @@
+#覆盖原版属性
+vanilla:
+  #原版的属性ID 只要id对就能改
+  max_health:
+    #设置的值 可以是纯数字也能是计算公式
+    #计算使用 org/qiuhua/server/utils/script/evalex/context/AttributeEvalExContext.java
+    value: "attribute_生命值"
+    #是否启用原版属性
+    #true=开启 false=关闭
+    vanilla: false
+
+  movement_speed:
+    value: "attribute_移动速度 / 10"
+    vanilla: false
+
+  knockback_resistance:
+    value: "attribute_稳定性"
+    vanilla: false

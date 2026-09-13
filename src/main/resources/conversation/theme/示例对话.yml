@@ -1,0 +1,56 @@
+Packet:
+
+#开始对话的条件
+Start:
+  #满足条件则开始指定的对话内容
+  - condition: |-
+      true
+    node: 示例对话1 #打开的对话节点
+
+
+#对话的内容和跳转仅限于当前上下文
+Node:
+  #对话ID
+  示例对话1:
+    #显示给玩家的内容
+    message:
+      - "测试对话第一行"
+      - "测试对话第二行"
+    #玩家的回复项
+    #如果此内容为空 则代表没有回复项
+    reply:
+      #满足条件则显示
+      - condition: |-
+          true
+        message: "直接结束对话" #玩家可选择的回复内容
+        node: "示例对话2" #打开的对话节点
+        #执行的JS语句
+        action: |-
+
+      - condition: |-
+          true
+        message: "选择回复后结束对话"
+        node: "示例对话3"
+        action: |-
+
+      - condition: |-
+          true
+        message: "选择回复后直接结束对话"
+        node:
+        action: |-
+
+
+  示例对话2:
+    message:
+      - "直接结束对话"
+    reply:
+
+  示例对话3:
+    message:
+      - "选择回复后结束对话"
+    reply:
+      - condition: |-
+          true
+        message: "结束对话"
+        node:
+        action:

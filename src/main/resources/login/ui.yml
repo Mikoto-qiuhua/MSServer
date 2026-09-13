@@ -1,0 +1,429 @@
+# code: language=arcartx-ui-yaml
+ui:
+  #该配置是否是hud
+  isHud: "false"
+  #该UI打开的时候隐藏那些HUD​
+  hide: []
+  #点击或者键盘输入事件是否需要传递给HUD​
+  transfer: "false"
+  #物品悬浮时的尺寸​
+  itemSize: "50/self['自适应背景'].height*Screen.getHeight()"
+  #是否点击穿透​
+  through: "false"
+  #按下esc是否关闭UI​
+  escClose: "false"
+  #死亡关闭UI 如非重生页面请勿打开​
+  closeDied: "true"
+  #是否显示​
+  show: "true"
+  #是否在这个UI中启用JEI​
+  jei: "false"
+  #覆盖原版UI 这个原版UI的名字可以在客户端日志输出中看到​
+  match:
+  #是否渲染背景
+  background: "false"
+  #响应原版界面尺寸设置
+  screenScale: true
+  #动作触发器​
+  action:
+    open: |-
+      var.全局透明过渡 = Lerp(0, 1, 500)
+      val.自适应背景['背景'].alpha = Lerp(0, 0.5, 500)
+      val.自适应背景['背景'].rotate = Q2(-0, 360, 2, 500)
+      val.自适应背景['背景'].middleScale = Q2(0, 1, 2, 500)
+
+
+
+  packetHandler:
+    InitializationPacket: |-
+      //Message.chat(packet)
+      if(packet['type'] == "register"){
+        val.注册画板.visible = true
+      }else{
+        val.登入画板.visible = true
+      }
+      var.用户名 = packet['name']
+      var.上次登入时间 = packet['lastTimeLogin']
+    TopMessagePacket: |-
+      time = packet['message']['second'] * 1000
+      message = packet['message']['message']
+      uuid = UUID()
+      顶部消息组件 = val.顶部消息布局.create('顶部消息模版', uuid)
+      顶部消息组件.alpha = Lerp(0, 1, 500)
+      顶部消息组件.x = Q2(-1000, -500, 2, 500)
+      顶部消息组件['消息'].texts = message
+      顶部消息组件['进度条'].width = Lerp(0, 1000, time)
+      顶部消息组件.time = time
+      顶部消息组件.uuid = uuid
+
+
+
+
+template:
+  顶部消息模版:
+    type: "Texture"
+    attribute:
+      x: "-1000"
+      y: "0"
+      width: "1000"
+      height: "50"
+      normal: "~ui/player/title_banner.png"
+      alpha: "0"
+    action:
+      create: |-
+        async {
+          Thread.sleep(self.time)
+          self.x = Q2(-500, 0, 2, 500)
+          self.alpha = Lerp(1, 0, 500)
+          async {
+          Thread.sleep(500)
+            顶部消息组件 = val.顶部消息布局[self.uuid]
+            if(顶部消息组件 != null){
+              顶部消息组件.remove()
+            }
+          }  
+        }
+    children:
+      进度条:
+        type: "Texture"
+        attribute:
+          width: "0"
+          height: "3"
+          y: "47"
+          normal: "~255,186,0,255"
+          alpha: "self.parent().alpha"
+      消息:
+        type: "Text"
+        attribute:
+          x: "500"
+          y: "13"
+          fontSize: "50"
+          center: true
+          alpha: "self.parent().alpha"
+
+
+
+controls:
+  背景:
+    type: "Texture"
+    attribute:
+      point: "~middle_center"
+      x: "0"
+      y: "0"
+      width: "3000"
+      height: "3000"
+      normal: "~0,0,0"
+      alpha: "0.5"
+  自适应背景:
+    type: "adaptive"
+    val: 自适应背景
+    attribute:
+      point: "~middle_center"
+      width: "1920"
+      height: "1080"
+    children:
+      大标题:
+        type: "Text"
+        attribute:
+          point: "~middle_center"
+          x: "0"
+          y: "-350"
+          texts: "~万枝天域: 理序者の诗"
+          fontSize: "200"
+          alpha: "var.全局透明过渡"
+      背景:
+        type: "Texture"
+        attribute:
+          point: "~middle_center"
+          x: "0"
+          y: "0"
+          width: "400"
+          height: "400"
+          normal: "~ui/login/main.png"
+          alpha: "0"
+      上次登入时间:
+        type: "Text"
+        attribute:
+          point: "~middle_center"
+          x: "0"
+          y: "-200"
+          texts: "~上次登入时间"
+          fontSize: "50"
+          alpha: "var.全局透明过渡"
+      上次登入时间1:
+        type: "Text"
+        attribute:
+          point: "~middle_center"
+          x: "0"
+          y: "-160"
+          texts: "~{var.上次登入时间}"
+          fontSize: "50"
+          alpha: "var.全局透明过渡"
+      健康游戏忠告:
+        type: "Text"
+        attribute:
+          point: "~bottom_center"
+          x: "0"
+          y: "-70"
+          texts: "~健康游戏忠告"
+          fontSize: "35"
+          alpha: "var.全局透明过渡"
+      健康游戏忠告1:
+        type: "Text"
+        attribute:
+          point: "~bottom_center"
+          x: "0"
+          y: "-45"
+          texts: "~抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。"
+          fontSize: "35"
+          alpha: "var.全局透明过渡"
+      健康游戏忠告2:
+        type: "Text"
+        attribute:
+          point: "~bottom_center"
+          x: "0"
+          y: "-20"
+          texts: "~适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。"
+          fontSize: "35"
+          alpha: "var.全局透明过渡"
+
+      登入画板:
+        type: "Canvas"
+        val: 登入画板
+        attribute:
+          point: "~middle_center"
+          x: "0"
+          y: "0"
+          alpha: "var.全局透明过渡"
+          visible: "false"
+        children:
+          登入按钮:
+            type: "Texture"
+            attribute:
+              point: "~middle_center"
+              x: "0"
+              y: "150"
+              width: "312"
+              height: "90"
+              normal: "~ui/login/button_normal.png"
+              hover: "~ui/login/button_hover.png"
+              alpha: "self.parent().alpha"
+              fontSize: "60"
+              texts: "~登     入"
+              middleScale: "1"
+            action:
+              click: |-
+                密码 = val.登入输入框.getContent()
+                if(密码 != ""){
+                  Packet.send("login", val.登入输入框.getContent())
+                }else{
+                  var.添加消息("密码不能为空")
+                }
+
+          用户名下划线:
+            type: "Texture"
+            attribute:
+              point: "~middle_center"
+              x: "40"
+              y: "-70"
+              width: "300"
+              height: "3"
+              normal: "~255,255,255"
+              alpha: "self.parent().alpha"
+            children:
+              用户名:
+                type: "Text"
+                attribute:
+                  x: "-80"
+                  y: "-30"
+                  texts: "~用户名: {var.用户名}"
+                  fontSize: "50"
+                  alpha: "self.parent().alpha"
+          密码下划线:
+            type: "Texture"
+            attribute:
+              point: "~middle_center"
+              x: "40"
+              y: "0"
+              width: "300"
+              height: "3"
+              normal: "~255,255,255"
+              alpha: "self.parent().alpha"
+            children:
+              密码:
+                type: "Text"
+                attribute:
+                  x: "-80"
+                  y: "-30"
+                  texts: "~密   码:"
+                  fontSize: "50"
+                  alpha: "self.parent().alpha"
+              输入框:
+                type: "TextBox"
+                val: 登入输入框
+                attribute:
+                  point: "~middle_center"
+                  x: "24"
+                  y: "-30"
+                  width: "250"
+                  length: "16"
+                  fontSize: "50"
+                  alpha: "self.parent().alpha"
+                  emptyText: "~输入密码"
+                action:
+                  enter: |-
+                    self.passwordChar = ""
+                  leave: |-
+                    self.passwordChar = "*"
+
+      注册画板:
+        type: "Canvas"
+        val: 注册画板
+        attribute:
+          point: "~middle_center"
+          x: "0"
+          y: "0"
+          alpha: "var.全局透明过渡"
+          visible: "false"
+        children:
+          注册按钮:
+            type: "Texture"
+            attribute:
+              point: "~middle_center"
+              x: "0"
+              y: "150"
+              width: "312"
+              height: "90"
+              normal: "~ui/login/button_normal.png"
+              hover: "~ui/login/button_hover.png"
+              alpha: "self.parent().alpha"
+              fontSize: "60"
+              texts: "~注     册"
+              middleScale: "1"
+            action:
+              enter: |-
+                self.middleScale = Q2(self.middleScale, 1.05, 2, 50)
+              leave: |-
+                self.middleScale = Q2(self.middleScale, 1, 2, 50)
+              click: |-
+                输入框1 = val.注册输入框1.getContent()
+                输入框2 = val.注册输入框2.getContent()
+                if(输入框1 == "" || 输入框2 == ""){
+                  var.添加消息("密码不能为空")
+                }elif(输入框1 == 输入框2){
+                  Packet.send("register", 输入框1)
+                }else{
+                  var.添加消息("密码不一致")
+                }
+          用户名下划线:
+            type: "Texture"
+            attribute:
+              point: "~middle_center"
+              x: "40"
+              y: "-70"
+              width: "300"
+              height: "3"
+              normal: "~255,255,255"
+              alpha: "self.parent().alpha"
+            children:
+              用户名:
+                type: "Text"
+                attribute:
+                  x: "-80"
+                  y: "-30"
+                  texts: "~用户名: {var.用户名}"
+                  fontSize: "50"
+                  alpha: "self.parent().alpha"
+          密码下划线1:
+            type: "Texture"
+            attribute:
+              point: "~middle_center"
+              x: "40"
+              y: "0"
+              width: "300"
+              height: "3"
+              normal: "~255,255,255"
+              alpha: "self.parent().alpha"
+            children:
+              密码:
+                type: "Text"
+                attribute:
+                  x: "-80"
+                  y: "-30"
+                  texts: "~密   码:"
+                  fontSize: "50"
+                  alpha: "self.parent().alpha"
+              输入框:
+                type: "TextBox"
+                val: 注册输入框1
+                attribute:
+                  point: "~middle_center"
+                  x: "24"
+                  y: "-30"
+                  width: "250"
+                  length: "16"
+                  fontSize: "50"
+                  alpha: "self.parent().alpha"
+                  emptyText: "~输入密码"
+                action:
+                  enter: |-
+                    self.passwordChar = ""
+                  leave: |-
+                    self.passwordChar = "*"
+          密码下划线2:
+            type: "Texture"
+            attribute:
+              point: "~middle_center"
+              x: "40"
+              y: "70"
+              width: "300"
+              height: "3"
+              normal: "~255,255,255"
+              alpha: "self.parent().alpha"
+            children:
+              密码:
+                type: "Text"
+                attribute:
+                  x: "-80"
+                  y: "-30"
+                  texts: "~密   码:"
+                  fontSize: "50"
+                  alpha: "self.parent().alpha"
+              输入框:
+                type: "TextBox"
+                val: 注册输入框2
+                attribute:
+                  point: "~middle_center"
+                  x: "24"
+                  y: "-30"
+                  width: "250"
+                  length: "16"
+                  fontSize: "50"
+                  alpha: "self.parent().alpha"
+                  emptyText: "~再次确认密码"
+                action:
+                  enter: |-
+                    self.passwordChar = ""
+                  leave: |-
+                    self.passwordChar = "*"
+
+  顶部消息通道自适应布局:
+    type: "adaptive"
+    attribute:
+      point: "~top_center"
+      width: "1920"
+      height: "1080"
+      through: "true"
+    children:
+      顶部消息布局:
+        type: "VStack"
+        val: 顶部消息布局
+        attribute:
+          point: "~top_center"
+          x: "0"
+          y: "100"
+          spaceBetween: 10
+
+
+
+

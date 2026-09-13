@@ -1,0 +1,117 @@
+#怪物的展示名称
+#可解析字符
+# <level> 返回当前等级
+DisplayName: "默认怪物 Lv.<level>"
+Model:
+  id: "monster/skeleton/skeleton_warrior"
+  scale: 1
+  displayBox: "0.8,2.2"
+#使用的实体类型
+Type: "默认怪物"
+
+#怪物的基础等级
+Level: 1
+#实体的受击间隔
+HitInterval: 10
+#服务端命中碰撞箱大小
+#所有的攻击判定命中都是基于这个碰撞箱
+#model里面的displayBox仅为客户端展示碰撞箱，交互则按照客户端展示碰撞箱判定。
+#宽 高 深
+BoundingBox: "0.8,2.2,0.8"
+#是否播放受伤动画
+PlayDamageAnimation: true
+#是否播放受伤音效
+PlayDamageSound: true
+#支持计算用{}包裹
+Attributes:
+  - "最大生命值:{10 + (11 * level)}"
+  - "移动速度:1"
+  - "物理伤害:1"
+
+#AI可追踪和寻路的最大范围
+FollowRange: 64
+
+#技能列表
+Skills:
+
+
+#战利品
+Drops:
+
+#Ai组
+AIGroup:
+  #目标选择
+  - target_selectors:
+      #上一次攻击的实体
+      - type: "LastEntityDamagerTarget"
+        #使用的概率
+        probability: 1
+        #范围内最远的玩家
+      - type: "NearestPlayerTarget"
+        #使用的概率
+        probability: 1
+        #选择自身上一次的目标
+      - type: "SelfTarget"
+
+    #行为
+    goal_selectors:
+      #朝向目标移动
+      - type: "MoveTowardsTargetGoal"
+        probability: 1
+        #目标距离最小范围 -1不检查
+        distance: 2
+
+        #随机移动一次
+        #仅待机状态触发
+      - type: "RandomStrollGoal"
+        #随机移动的范围
+        range: 5.0
+        #冷却时间 单位ms
+        cooldown: 5000
+        #执行概率
+        probability: 0.01
+        #是否以生成点为范围检查
+        #true 只会在生成点附近移动
+        #false 以实体自身位置进行移动
+        originPos: true
+
+        #随机张望
+        #仅无目标时触发
+      - type: "RandomLookAroundGoal"
+        cooldown: 5000
+        probability: 0.01
+        #持续时间 tick
+        time: 40
+
+        #当脱战或者寻找目标超时会回出生点并重置为待机
+        #仅当战斗状态时才会尝试触发
+      - type: "BackHomeGoal"
+        #是否回复生命值 一旦触发则立即回复
+        health: true
+        #是否tp回去
+        #不是tp回去的话则尝试寻路回去 寻路回去时会一直寻找目标
+        #如果中途寻找到目标则重新回到战斗模式
+        teleport: false
+        #距离出生点的范围
+        range: 16.0
+        #距离上次丢失目标的时间
+        targetLostTime: 10000
+        probability: 0.5
+
+        #看向自身当前目标
+        #仅战斗状态才会触发
+      - type: "LookSelfTargetGoal"
+
+
+  - target_selectors:
+      - type: "SelfTarget"
+    goal_selectors:
+      #普通的释放技能行为
+      - type: "CastSkillGoal"
+        probability: 0.5
+        #目标的距离 -1不检查
+        range: 2
+        #技能名称
+        skill: "骷髅战士近战攻击"
+        #技能数据
+        meta:

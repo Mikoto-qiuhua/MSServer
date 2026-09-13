@@ -1,0 +1,32 @@
+DisplayName: "铁匠铺NPC"
+Model:
+  id: "npc/blacksmith"
+  scale: 1
+  displayBox: "1,2"
+#使用的实体类型
+Type: "NPC"
+
+#对于NPC来说 下面这些通用配置没什么用
+#Level: 1
+#HitInterval: 10
+#BoundingBox: "1,2,1"
+#PlayDamageAnimation: true
+#PlayDamageSound: true
+#Attributes:
+#Drops:
+#Skills:
+
+Settings:
+  #交互间隔
+  interactInterval: 1000
+  #右键交互触发的动作
+  #player 是玩家
+  #entity 是npc本身
+  interactionAction: |-
+    ConversationManager.openConversationTheme(player, "示例对话")
+
+  #可见条件的脚本
+  #player 是玩家
+  #entity 是npc本身
+  viewableCondition: |-
+

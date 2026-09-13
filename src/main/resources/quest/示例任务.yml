@@ -1,0 +1,102 @@
+#任务条目列表
+Task:
+  destroy_beehive:
+    objective: "destroy block"
+    condition:
+      blockId: "beehive"
+    goal:
+      amount: 3
+    description:
+      - "破坏蜂箱：<amount>/3"
+    depend: []
+    optional: false
+    agent:
+      complete: |-
+        player.sendMessage("条目奖励：蜂箱目标已完成")
+    track:
+      trackId: "quest_destroy_beehive"
+      trackTitle: "蜂箱目标"
+
+  enter_quest_region:
+    objective: "enter region"
+    condition:
+      regionId: "quest_test_region"
+    goal:
+      amount: 1
+    description:
+      - "进入任务区域：<amount>/1"
+    depend:
+      - "destroy_beehive"
+    optional: false
+    agent:
+      complete: |-
+        player.sendMessage("条目奖励：区域目标已完成")
+    track:
+      trackId: "quest_enter_region"
+      trackTitle: "区域目标"
+
+  kill_any_monster:
+    objective: "kill monster"
+    condition:
+      monsterId: ""
+    goal:
+      amount: 2
+    description:
+      - "击杀任意怪物：<amount>/2"
+    depend: []
+    optional: true
+    agent:
+      complete: |-
+        player.sendMessage("支线奖励：击杀目标已完成")
+    track:
+      trackId: "quest_kill_monster"
+      trackTitle: "击杀目标"
+
+
+Description: 
+  - "这是一个示例任务"
+
+#管控
+Control:
+  #是否重复完成
+  # -1 表示无限重复完成
+  repeatComplete: -1
+  #是否超时
+  # -1 表示无限超时
+  timeOut: -1
+  #超时时间
+  # 格式：yyyy-MM-dd HH:mm:ss
+  # 例如：2023-01-01 00:00:00
+  endTime: ""
+  # 在界面中是否可以主动接取任务
+  receive: true
+  # 在界面中是否可以主动取消任务
+  cancelled: true
+  # 是否在登入时自动接取任务
+  autoReceive: true
+
+#任务组
+Groups:
+  complete_parameter_example:
+    maxActive: 1
+    exclusive: true
+    tags:
+      - "example"
+
+Track:
+  trackId: "complete_parameter_example"
+  trackTitle: "完整参数示例"
+
+Agent:
+  accepted: |-
+    player.sendMessage("已自动接取完整参数示例任务")
+  acceptCondition: |-
+    true
+  complete: |-
+    player.sendMessage("完整参数示例任务已完成")
+  fail: |-
+    player.sendMessage("完整参数示例任务已失败")
+  cancelled: |-
+    player.sendMessage("完整参数示例任务已取消")
+  restart: |-
+    player.sendMessage("完整参数示例任务已重置")

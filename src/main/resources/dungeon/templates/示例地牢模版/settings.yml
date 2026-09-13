@@ -1,0 +1,14 @@
+#使用的地图配置名称
+WorldConfigName: "地牢地图1"
+#通关条件，使用普通任务目标
+Task:
+  kill_monster:
+    objective: "kill monster"
+    condition:
+      monsterId: ""
+    goal:
+      amount: 3
+    description:
+      - "击杀地牢怪物：<amount>/3"
+    depend: []
+    optional: false

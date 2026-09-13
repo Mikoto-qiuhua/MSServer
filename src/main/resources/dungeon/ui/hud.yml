@@ -1,0 +1,152 @@
+ui:
+  #该配置是否是hud
+  isHud: "true"
+  #该UI打开的时候隐藏那些HUD​
+  hide: []
+  #点击或者键盘输入事件是否需要传递给HUD​
+  transfer: "false"
+  #物品悬浮时的尺寸​
+  itemSize: "0"
+  #是否点击穿透​
+  through: "false"
+  #按下esc是否关闭UI​
+  escClose: "true"
+  #死亡关闭UI 如非重生页面请勿打开​
+  closeDied: "true"
+  #是否显示​
+  show: "true"
+  #是否在这个UI中启用JEI​
+  jei: "false"
+  #覆盖原版UI 这个原版UI的名字可以在客户端日志输出中看到​
+  match:
+  #是否渲染背景
+  background: "false"
+  #设置为false后将响应原版界面尺寸设置
+  screenScale: true
+  #HUD加载后是否立马打开
+  defaultOpen: "false"
+  #动作触发器​
+  action:
+    open: |-
+      var.当前倒计时 = 0
+    seconds: |-
+      var.当前倒计时 -= 1
+
+
+  packetHandler:
+    DungeonStatePacket: |-
+      //Message.chat(packet)
+      if(!val.信息画布.visible){
+        val.信息画布['倒计时背景'].y = Q2(-60, 0, 2, 500)
+        val.信息画布.alpha = Lerp(0, 1, 500)
+        val.信息画布.visible = true
+      }
+      var.当前倒计时 = packet['message']['time']
+
+    DungeonTaskInfoPacket: |-
+      //Message.chat(packet)
+      if(val.任务画布['任务布局'].childrenCount() == 0){
+        for(条目数据 in packet['message']){
+          任务组件 = val.任务画布['任务布局'].create("任务模版", 条目数据['id'])
+          任务名称 = 条目数据['id']
+          if(条目数据['optional']){
+            任务名称 = 条目数据['id'] + " [可选]"
+          }
+          任务组件['任务名称'].texts = 任务名称
+          任务组件['描述列表'].texts = 条目数据['description']
+          任务组件.alpha = Lerp(0, 1, 500)
+        }
+        val.任务画布.x = Q2(-360, 0, 2, 500)
+      }else{
+        for(条目数据 in packet['message']){
+          任务组件 = val.任务画布['任务布局'][条目数据['id']]
+          if(任务组件 != null){
+            任务组件['描述列表'].texts = 条目数据['description']
+          }
+        }
+      }
+
+
+template:
+  任务模版:
+    type: "Canvas"
+    attribute:
+      width: "100 + Math.max(self['任务名称'].width, self['描述列表'].width)"
+      height: "90 + self['描述列表'].height"
+      x: '0'
+      y: "0"
+      alpha: "0"
+    children:
+      背景:
+        type: "9SliceTexture"
+        attribute:
+          textureWidth: "192"
+          textureHeight: "192"
+          normal: "~ui/dungeon/hud/task_background.png"
+          left: "32"
+          right: "32"
+          top: "32"
+          bottom: "32"
+          point: "~stretch_all"
+          alpha: "self.parent().alpha"
+      任务名称:
+        type: "Text"
+        attribute:
+          fontSize: "50"
+          y: "24"
+          x: "24"
+          alpha: "self.parent().alpha"
+      描述列表:
+        type: 'Text'
+        val: "描述列表"
+        attribute:
+          lineSpace: "3"
+          fontSize: "40"
+          x: "24"
+          y: "55"
+          alpha: "self.parent().alpha"
+
+controls:
+  信息画布自适应背景:
+    val: "信息画布"
+    type: "adaptive"
+    attribute:
+      point: "~top_center"
+      width: "1920"
+      height: "1080"
+      alpha: "0"
+      visible: "false"
+    children:
+      倒计时背景:
+        type: "Texture"
+        attribute:
+          point: "~top_center"
+          x: "0"
+          y: "-60"
+          width: "101"
+          height: "24"
+          scale: "2"
+          alpha: "self.parent().alpha"
+          normal: "~ui/dungeon/hud/time_background.png"
+          texts: "var.当前倒计时.round()"
+          fontSize: "30"
+
+  任务画布自适应背景:
+    val: "任务画布"
+    type: "adaptive"
+    attribute:
+      point: "~middle_left"
+      width: "1920"
+      height: "1080"
+      alpha: "0"
+      visible: "true"
+      x: "-360"
+    children:
+      任务布局:
+        type: "VStack"
+        attribute:
+          x: "20"
+          y: "20"
+          point: "~top_left"
+          alpha: "self.parent().alpha"
+          spaceBetween: "5"

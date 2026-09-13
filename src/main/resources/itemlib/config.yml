@@ -1,0 +1,7 @@
+Node:
+  #节点最大递归深度。
+  max_recursion_depth: 32
+  #未知节点处理策略。
+  unknown_node_policy: KEEP_AND_WARN
+  #是否启用即时节点缓存。
+  instant_node_cache: false

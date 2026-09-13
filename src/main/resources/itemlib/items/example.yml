@@ -1,0 +1,152 @@
+# 全功能示例物品：覆盖全部节点类型与组件配置。
+# 支持的全部节点类型：strings / number / weight / calculation / when / join / repeat /
+# gaussian / weightjoin / weightdeclare / gradient / check / variable
+# 保留节点：attributes、skill、skill.description
+example_item:
+  material: DIAMOND_SWORD
+  name: "§6<rarity> §f全功能示例物品"
+  lore:
+    - "§8覆盖全部节点类型的综合示例"
+    - ""
+    - "§7伤害：§c<damage>"
+    - "§7暴击率：§d<critical_chance>%"
+    - "§7稀有度：<rarity>"
+    - "§7伤害评级：<damage_grade>"
+    - "§7条件检查：<is_powerful>"
+    - "§7计算结果：§b<calculated_damage>"
+    - "§7拼接：<joined_text>"
+    - "§7重复：<repeated_text>"
+    - "§7高斯：<gaussian_bonus>"
+    - "§7加权多选：<random_traits>"
+    - "§7派生声明：<declared_affixes>"
+    - "§7派生选中：<declared_affixes.0>"
+    - "§7渐变：<gradient_title>"
+    - "§7变量：<dungeon_level> / <dungeon_name>"
+    - "§7即时 strings：<strings::火焰_冰霜_雷鸣>"
+    - "§7即时 number：<number::1_10_0>"
+    - "§7即时 weight：<weight::3::普通|1::稀有>"
+    - "§7即时 calculation：<calculation::2+3>"
+    - "§7即时 variable：<variable::dungeon_name::普通地牢>"
+    - "§7全局节点：<global_title> <global_suffix>"
+    - "§7转义测试：\\<不会解析\\> 与 literal\\_underscore"
+    - ""
+    - "§8技能："
+    - "<skill.description>"
+    - "§8技能倍率：<skill.技能倍率>"
+    - "§8属性："
+    - "<attributes>"
+  max_stack_size: 1
+  hide_tooltip: false
+  update: PRESERVE_DATA
+  record_created_at: true
+  global_sections:
+    - global_title
+    - global_suffix
+  attribute:
+    list:
+      - "近战伤害:<damage>"
+      - "暴击率:<critical_chance>%"
+    format: "{name}: {value}"
+  skill:
+    skillId: "示例技能"
+    meta:
+      技能倍率: "<技能倍率>"
+      技能消息: "<技能消息>"
+    description:
+      - "这是一个示例消息技能"
+      - "技能倍率: <技能倍率>"
+      - "消息 -\\> <技能消息>"
+  nbt:
+    itemlib_example: "all_features"
+    itemlib_enabled: true
+  sections:
+    damage:
+      type: number
+      min: 10
+      max: 21
+      fixed: 0
+    critical_chance:
+      type: number
+      min: 5
+      max: 35
+      fixed: 1
+    rarity:
+      type: weight
+      values:
+        - "70::§f普通"
+        - "25::§9稀有"
+        - "5::§6传说"
+    damage_grade:
+      type: when
+      value: "<damage>"
+      conditions:
+        - condition: "value >= 15"
+          result: "§d卓越"
+        - "§a合格"
+    is_powerful:
+      type: check
+      value: "<damage>"
+      condition: "value >= 15"
+    calculated_damage:
+      type: calculation
+      value: "<damage>*1.5"
+    joined_text:
+      type: join
+      list:
+        - "<rarity>"
+        - "伤害<damage>"
+        - "<global_suffix>"
+      separator: " §8| "
+      prefix: "§7["
+      postfix: "§7]"
+    repeated_text:
+      type: repeat
+      content: "§e★"
+      repeat: 3
+      separator: ""
+    gaussian_bonus:
+      type: gaussian
+      base: 25
+      spread: 8
+      max_spread: 15
+      min: 10
+      max: 40
+      fixed: 1
+    random_traits:
+      type: weightjoin
+      values:
+        - "40::§a坚韧"
+        - "35::§b迅捷"
+        - "25::§d狂暴"
+      amount: 2
+      separator: "§8 + "
+    declared_affixes:
+      type: weightdeclare
+      values:
+        - "45::§c烈焰"
+        - "30::§b霜冻"
+        - "20::§e雷霆"
+        - "5::§5虚空"
+      amount: 2
+      separator: "§8 / "
+    gradient_title:
+      type: gradient
+      value: "全功能示例"
+      colors:
+        - "#FF5555"
+        - "#AA00FF"
+        - "#55FFFF"
+    dungeon_level:
+      type: variable
+      value: dungeon_level
+      default: 0
+    dungeon_name:
+      type: variable
+      value: dungeon_name
+      default: "普通地牢"
+    技能倍率:
+      type: number
+      min: 10
+      max: 21
+      fixed: 0
+    技能消息: "释放物品技能"
