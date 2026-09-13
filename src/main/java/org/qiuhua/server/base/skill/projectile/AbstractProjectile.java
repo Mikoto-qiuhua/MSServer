@@ -117,19 +117,6 @@ public abstract class AbstractProjectile extends ArmorStandModelEntity {
     protected int tickInterval = 1;
 
     /**
-     * 是否从抛射物发射时开始累计 onTick 间隔；为 true 时首次触发需等待完整 interval 个 tick。
-     */
-    @Getter
-    @Setter
-    @Accessors(chain = true)
-    private boolean intervalFromStart = false;
-
-    /**
-     * intervalFromStart 模式下已经累计的 tick 数。
-     */
-    private long intervalElapsedTicks = 0;
-
-    /**
      * 重力
      */
     @Getter
@@ -359,7 +346,6 @@ public abstract class AbstractProjectile extends ArmorStandModelEntity {
         }
 
         this.shooter = shooter;
-        this.intervalElapsedTicks = 0;
         this.startPoint = startPoint;
         this.targetPoint = targetPoint;
 
@@ -495,7 +481,7 @@ public abstract class AbstractProjectile extends ArmorStandModelEntity {
 
         // 按配置间隔执行 onTick 回调
         long aliveTicks = getAliveTicks();
-        if (shouldTriggerTick(aliveTicks)) {
+        if (tickInterval == 1 || aliveTicks % tickInterval == 0) {
             onTick(aliveTicks);
         }
         if(!canContinueUpdate()) return;
@@ -514,24 +500,6 @@ public abstract class AbstractProjectile extends ArmorStandModelEntity {
      */
     private boolean canContinueUpdate(){
         return !isRemoved() && getInstance() != null;
-    }
-
-    /**
-     * 按当前首次间隔配置判断是否触发 onTick。
-     *
-     * @param aliveTicks 抛射物当前存活 tick 数
-     * @return 当前 tick 应触发回调时为 true
-     */
-    private boolean shouldTriggerTick(long aliveTicks) {
-        int interval = Math.max(1, tickInterval);
-        if (!intervalFromStart) {
-            return aliveTicks % interval == 0;
-        }
-        if (++intervalElapsedTicks < interval) {
-            return false;
-        }
-        intervalElapsedTicks = 0;
-        return true;
     }
 
 
