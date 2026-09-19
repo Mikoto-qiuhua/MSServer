@@ -21,6 +21,7 @@ import org.qiuhua.server.module.party.PartyManager;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.module.placeholder.PlaceholderManager;
 import org.qiuhua.server.module.quest.QuestManager;
+import org.qiuhua.server.module.relic.RelicManager;
 import org.qiuhua.server.base.config.ServerConfig;
 import org.qiuhua.server.module.conversation.ConversationManager;
 import org.qiuhua.server.module.database.DatabaseManager;
@@ -83,6 +84,7 @@ public class Main {
         WorldManager.init();
         QuestManager.init();
         SkillManager.init();
+        RelicManager.init();
         PartyManager.init();
         DungeonManager.init();
         BuffManager.init();

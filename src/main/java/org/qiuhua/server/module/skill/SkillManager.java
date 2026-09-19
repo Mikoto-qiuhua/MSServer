@@ -7,7 +7,7 @@ import org.qiuhua.server.module.skill.command.SkillCommand;
 import org.qiuhua.server.module.skill.skills.SkillGroup;
 import org.qiuhua.server.module.skill.config.SkillFileConfig;
 import org.qiuhua.server.module.skill.skills.SkillMetadata;
-import org.qiuhua.server.module.skill.trigger.listener.TriggerSkillListener;
+import org.qiuhua.server.module.skill.trigger.TriggerBus;
 import org.qiuhua.server.utils.logger.MSLogger;
 
 import java.util.HashMap;
@@ -23,7 +23,7 @@ public class SkillManager {
     public static void init(){
         ConfigManager.loadConfig("skill", "skills", new SkillFileConfig());
         new SkillCommand();
-        new TriggerSkillListener();
+        TriggerBus.init();
     }
 
 

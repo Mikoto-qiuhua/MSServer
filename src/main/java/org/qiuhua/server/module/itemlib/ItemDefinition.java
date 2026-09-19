@@ -12,6 +12,7 @@ import org.jetbrains.annotations.Nullable;
 import org.qiuhua.server.module.itemlib.config.ItemConfig;
 import org.qiuhua.server.module.itemlib.node.NodeDefinition;
 import org.qiuhua.server.module.furniture.FurnitureComponent;
+import org.qiuhua.server.module.relic.RelicComponent;
 import org.qiuhua.server.module.skill.SkillComponent;
 import org.qiuhua.server.utils.yaml.ConfigurationSection;
 
@@ -119,6 +120,12 @@ public class ItemDefinition {
     private final SkillComponent skill;
 
     /**
+     * 可选遗物组件。
+     */
+    @Getter
+    private final RelicComponent relic;
+
+    /**
      * 物品私有节点定义。
      */
     @Getter
@@ -180,6 +187,8 @@ public class ItemDefinition {
         this.furniture = furniture == null ? null : new FurnitureComponent(id, furniture);
         ConfigurationSection skill = config.getConfigurationSection("skill");
         this.skill = skill == null ? null : new SkillComponent(skill);
+        ConfigurationSection relic = config.getConfigurationSection("relic");
+        this.relic = relic == null ? null : new RelicComponent(relic);
         this.sections = compileNodes(sections);
         this.globalSections = config.getStringList("global_sections");
         this.recordCreatedAt = config.getBoolean("record_created_at", false);

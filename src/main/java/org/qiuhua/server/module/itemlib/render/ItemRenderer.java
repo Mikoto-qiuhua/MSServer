@@ -28,6 +28,9 @@ public class ItemRenderer {
     /** 技能组件渲染器。 */
     private final SkillComponentRenderer skillComponentRenderer;
 
+    /** 遗物组件渲染器。 */
+    private final RelicComponentRenderer relicComponentRenderer;
+
     /** 属性渲染器。 */
     private final ItemAttributeRenderer itemAttributeRenderer;
 
@@ -39,6 +42,7 @@ public class ItemRenderer {
         this.vanillaComponentRenderer = new VanillaComponentRenderer();
         this.furnitureComponentRenderer = new FurnitureComponentRenderer();
         this.skillComponentRenderer = new SkillComponentRenderer();
+        this.relicComponentRenderer = new RelicComponentRenderer();
         this.itemAttributeRenderer = new ItemAttributeRenderer();
     }
 
@@ -81,6 +85,7 @@ public class ItemRenderer {
         result = skillComponentRenderer.render(result, definition, context, nodeEngine);
         result = itemAttributeRenderer.render(result, definition, context, nodeEngine);
         result = itemComponentRenderer.render(result, definition, context, nodeEngine);
+        result = relicComponentRenderer.render(result, definition, context, nodeEngine);
         if (context.getParseMode() == NodeResolutionContext.ParseMode.REFRESH
                 && context.getRefreshMode() == ItemUpdatePolicy.DISPLAY_ONLY) {
             return result;
@@ -97,7 +102,7 @@ public class ItemRenderer {
         itemAttributeRenderer.render(builder, definition, context, nodeEngine);
         itemComponentRenderer.render(builder, definition, context, nodeEngine);
         ItemDataCodec.write(builder, createItemData(definition, buildContext, context));
-        return builder.build();
+        return relicComponentRenderer.render(builder.build(), definition, context, nodeEngine);
     }
 
     private ItemData createItemData(ItemDefinition definition, ItemBuildContext buildContext,

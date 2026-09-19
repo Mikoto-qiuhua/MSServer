@@ -26,6 +26,8 @@ import org.qiuhua.server.arcartx.core.ui.adapter.BasePacket;
 import org.qiuhua.server.base.attribute.IAttribute;
 import org.qiuhua.server.base.buff.AbstractBuffEffect;
 import org.qiuhua.server.base.buff.IBuffEffect;
+import org.qiuhua.server.base.skill.trigger.TriggerHandler;
+import org.qiuhua.server.base.skill.trigger.TriggerHolder;
 import org.qiuhua.server.module.dungeon.DungeonManager;
 import org.qiuhua.server.module.player.event.PlayerMagicEvent;
 import org.qiuhua.server.module.player.level.LevelData;
@@ -51,6 +53,8 @@ import org.qiuhua.server.module.login.config.LoginConfig;
 import org.qiuhua.server.module.player.config.PlayerConfig;
 import org.qiuhua.server.module.player.event.PlayerEquipEvent;
 import org.qiuhua.server.module.attribute.EntityAttributesData;
+import org.qiuhua.server.module.skill.trigger.TriggerHandleSet;
+import org.qiuhua.server.module.skill.trigger.TriggerType;
 import org.qiuhua.server.utils.TimeUtils;
 import org.qiuhua.server.utils.logger.MSLogger;
 import org.qiuhua.server.utils.script.evalex.EvalExContext;
@@ -59,7 +63,7 @@ import org.qiuhua.server.utils.yaml.ConfigurationSection;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
-public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEntity, IBuffEffect {
+public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEntity, IBuffEffect, TriggerHolder {
 
     @Getter
     private final ArcartXPlayer arcartXEntity = new ArcartXPlayer(this);
@@ -642,6 +646,25 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
 
     @Getter
     private final Map<String, Object> meta = new HashMap<>();
+
+    /**
+     * 触发器集合，承载技能与遗物效果触发器。
+     */
+    private final TriggerHandleSet triggerHandleSet = new TriggerHandleSet();
+
+    /**
+     * 获取触发器集合。
+     *
+     * @return 触发器集合
+     */
+    public TriggerHandleSet getTriggerHandleSet() {
+        return triggerHandleSet;
+    }
+
+    @Override
+    public List<TriggerHandler> getTriggers(TriggerType type) {
+        return triggerHandleSet.getTriggers(type);
+    }
 
 }
 
