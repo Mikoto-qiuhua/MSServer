@@ -2,13 +2,14 @@ package org.qiuhua.server.module.buff;
 
 import net.minestom.server.entity.Entity;
 import org.qiuhua.server.base.buff.IBuffEffect;
+import org.qiuhua.server.module.buff.command.BuffCommand;
 import org.qiuhua.server.module.buff.database.BuffDataModule;
 import org.qiuhua.server.module.database.DatabaseManager;
 
 import java.util.List;
 
 /**
- * 常规Buff管理器（静态类）：对外提供挂载/移除/重挂能力，并持有Buff持久化模块 BuffDataModule。
+ * 常规Buff管理器（静态类）：对外提供挂载/停止/移除能力，并持有Buff持久化模块 BuffDataModule。
  */
 public class BuffManager {
 
@@ -16,6 +17,7 @@ public class BuffManager {
      * 注册常规Buff持久化数据模块，由服务器启动流程调用。
      */
     public static void init() {
+        new BuffCommand();
         DatabaseManager.register(new BuffDataModule());
     }
 
@@ -30,7 +32,7 @@ public class BuffManager {
      * @param refreshDuration 叠加后是否刷新时长
      * @param persist 是否持久化
      */
-    public static void grantAttributeBuff(Entity entity, String buffId, int duration, List<String> attributes,
+    public static void addAttributeBuff(Entity entity, String buffId, int duration, List<String> attributes,
                                           int maxStacks, int interval, boolean refreshDuration, boolean persist) {
         if(!(entity instanceof IBuffEffect holder)) return;
         AttributeBuffEffect buff = new AttributeBuffEffect(entity, buffId, duration, attributes,
@@ -39,12 +41,21 @@ public class BuffManager {
     }
 
     /**
-     * 从实体移除指定buff。
+     * 从实体移除指定buff，不触发buff的onEnd回调。
      * @param entity 目标实体
      * @param buffId buff标识
      */
     public static void removeBuff(Entity entity, String buffId) {
         if(entity instanceof IBuffEffect holder) holder.removeBuffEffect(buffId);
+    }
+
+    /**
+     * 停止实体上的指定buff，并触发buff的onEnd回调。
+     * @param entity 目标实体
+     * @param buffId buff标识
+     */
+    public static void stopBuff(Entity entity, String buffId) {
+        if(entity instanceof IBuffEffect holder) holder.stopBuffEffect(buffId);
     }
 
     /**

@@ -1,6 +1,5 @@
 package org.qiuhua.server.module.placeholder;
 
-import java.util.Collections;
 import java.util.Map;
 
 import com.ezylang.evalex.EvaluationException;
@@ -11,6 +10,7 @@ import org.jetbrains.annotations.Nullable;
 import org.qiuhua.server.base.placeholder.IPlaceholder;
 import org.qiuhua.server.module.skill.skills.SkillMetadata;
 import org.qiuhua.server.utils.logger.MSLogger;
+import org.qiuhua.server.utils.script.evalex.EvalExUtil;
 
 /**
  * 预编译的双精度数值占位符配置。
@@ -61,8 +61,9 @@ public class PlaceholderDouble implements IPlaceholder<Double> {
                 MSLogger.warn("占位符表达式未完全解析: {}", raw);
                 return defaultValue;
             }
-            Map<String, Object> values = variables == null ? Collections.emptyMap() : variables;
-            return new Expression(expression).withValues(values).evaluate().getNumberValue().doubleValue();
+            Expression evaluator = new Expression(expression);
+            return evaluator.withValues(EvalExUtil.filterUsedValues(evaluator, variables))
+                    .evaluate().getNumberValue().doubleValue();
         } catch (EvaluationException | ParseException | RuntimeException e) {
             MSLogger.error("占位符数值表达式无效: {}", e, raw);
             return defaultValue;

@@ -119,7 +119,7 @@ public abstract class AbstractAiEntity extends EntityCreature implements IAttrib
     public void setAiState(AIState aiState){
         if(aiState != this.aiState){
             this.aiState = aiState;
-            MSLogger.debug("实体 {} AI状态切换为 {}", getDisplayNameOrType(), aiState);
+            MSLogger.debug("实体 {} AI状态切换为 {}", getEntityName(), aiState);
         }
     }
 
@@ -128,14 +128,14 @@ public abstract class AbstractAiEntity extends EntityCreature implements IAttrib
         if(target == null){
             super.setTarget(null);
             lastLoseTargetTime = TimeUtils.systemTimestamp();
-            MSLogger.debug("实体 {} 目标已清空", getDisplayNameOrType());
+            MSLogger.debug("实体 {} 目标已清空", getEntityName());
             return;
         }
 
         if(target != getTarget()){
             super.setTarget(target);
             setAiState(AIState.COMBAT);
-            MSLogger.debug("实体 {} 目标切换为 {}", getDisplayNameOrType(), Objects.requireNonNull(target).getUuid());
+            MSLogger.debug("实体 {} 目标切换为 {}", getEntityName(), Objects.requireNonNull(target).getUuid());
         }
     }
 
@@ -150,7 +150,7 @@ public abstract class AbstractAiEntity extends EntityCreature implements IAttrib
         if(removeDuration != null){
             if(removeDuration <= 0){
                 remove();
-                MSLogger.debug("实体 {} 因已达到存活时间而卸载", getDisplayNameOrType());
+                MSLogger.debug("实体 {} 因已达到存活时间而卸载", getEntityName());
                 return;
             }else {
                 removeDuration--;
@@ -169,20 +169,19 @@ public abstract class AbstractAiEntity extends EntityCreature implements IAttrib
     public LivingEntity getEntity() {
         return this;
     }
+    
 
     /**
-     * 获取实体的展示名称 没有就用UUID代替
+     * 获取实体名称 如果没有 则返回EntityType
      * @return
      */
-    public String getDisplayNameOrType() {
-        //尝试获取展示名称
-        Component displayName = get(DataComponents.CUSTOM_NAME);
-        //如果都没有展示名称，返回Type
-        if(displayName == null){
-            return getEntityType().name();
-        }
-        return PlainTextComponentSerializer.plainText().serialize(displayName);
+    public String getEntityName() {
+        Component customName = get(DataComponents.CUSTOM_NAME);
+        return customName == null
+                ? getEntityType().name()
+                : PlainTextComponentSerializer.plainText().serialize(customName);
     }
+
 
     /**
      * 设置交互cd

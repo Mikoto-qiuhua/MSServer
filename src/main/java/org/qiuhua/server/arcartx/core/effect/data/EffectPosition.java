@@ -73,8 +73,7 @@ public class EffectPosition {
          * @return 特效位置对象
          */
         public static EffectPosition followEntity(Entity entity) {
-            return new EffectPosition(0.0, 0.0, 0.0, 0.0f, 0.0f, 0.0f,
-                    entity.getUuid(), true, true);
+            return new EffectPosition(0.0, 0.0, 0.0, 0.0f, 0.0f, 0.0f, entity.getUuid(), true, true);
         }
 
         /**

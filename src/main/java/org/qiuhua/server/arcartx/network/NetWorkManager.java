@@ -6,6 +6,7 @@ import io.netty.buffer.Unpooled;
 import lombok.Getter;
 import lombok.Setter;
 import net.minestom.server.MinecraftServer;
+import net.minestom.server.event.player.PlayerDisconnectEvent;
 import net.minestom.server.event.player.PlayerPluginMessageEvent;
 import org.qiuhua.server.arcartx.core.entity.data.ArcartXPlayer;
 import org.qiuhua.server.arcartx.network.encryptor.AESEncryptor;
@@ -92,6 +93,10 @@ public class NetWorkManager {
 
         //注册插件消息监听器
         MinecraftServer.getGlobalEventHandler().addListener(PlayerPluginMessageEvent.class, this::onPlayerPluginMessageEvent);
+        //注册玩家退出 清理消息缓存
+        MinecraftServer.getGlobalEventHandler().addListener(PlayerDisconnectEvent.class, event -> {
+            clearPartMessages(event.getPlayer().getUuid().toString());
+        });
     }
 
 
@@ -212,7 +217,7 @@ public class NetWorkManager {
         //如果总大小 > 1，表示有多个分片，需要合并
         if(size > 1){
             PartialMessage partial = partMessage.remove(partKey);
-            if (partial != null && partial.getBuilder() != null) {
+            if (partial != null) {
                 String prev = partial.getBuilder().toString();
                 msg = prev + msg; // 合并所有分片
             }

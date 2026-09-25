@@ -13,6 +13,7 @@ import org.qiuhua.server.base.entity.AbstractAiEntity;
 import org.qiuhua.server.base.config.ConfigManager;
 import org.qiuhua.server.module.attribute.config.AttributeConfig;
 import org.qiuhua.server.module.attribute.config.AttributeInfoConfig;
+import org.qiuhua.server.module.attribute.command.AttributeCommand;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.logger.MSLogger;
 import org.qiuhua.server.utils.script.evalex.EvalExContext;
@@ -33,6 +34,7 @@ public class AttributeManager {
     public static void init(){
         ConfigManager.loadConfig("attribute", "attributes", new AttributeInfoConfig());
         ConfigManager.loadConfig("attribute", "config", new AttributeConfig());
+        new AttributeCommand();
     }
 
     /**

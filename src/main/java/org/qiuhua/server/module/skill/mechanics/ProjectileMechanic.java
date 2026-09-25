@@ -316,11 +316,12 @@ public class ProjectileMechanic extends AbstractSkillMechanic<ISelector> impleme
 
     /**
      * 目标位置的 Y 轴偏移，单位为方块；正数瞄准目标上方，负数瞄准目标下方，支持占位符。
+     * 未配置时复用发射位置的 Y 轴偏移（offY）。
      */
-    @ConfigField(value = "targetOffY", defaultValue = "0")
+    @ConfigField(value = "targetOffY")
     @Getter @Setter
     @Accessors(chain = true)
-    private String targetYOffset = "0";
+    private String targetYOffset = "";
 
     /**
      * 初始方向的偏航角偏移（度），支持占位符
@@ -337,6 +338,32 @@ public class ProjectileMechanic extends AbstractSkillMechanic<ISelector> impleme
     @Getter @Setter
     @Accessors(chain = true)
     private String pitchOffset = "0";
+
+    // ==================== 多重抛射参数 ====================
+
+    /**
+     * 每个目标每轮技能执行时的抛射物数量，支持占位符；小于等于零时不发射。
+     */
+    @ConfigField(value = "count", defaultValue = "1")
+    @Getter @Setter
+    @Accessors(chain = true)
+    private String projectileCount = "1";
+
+    /**
+     * 每个目标每轮技能执行时的抛射物数量上限，支持占位符；小于等于零时不发射。
+     */
+    @ConfigField(value = "maxCount", defaultValue = "8")
+    @Getter @Setter
+    @Accessors(chain = true)
+    private String maxProjectileCount = "8";
+
+    /**
+     * 相邻抛射物之间的偏航角间隔，单位为度，支持占位符；单发时忽略。
+     */
+    @ConfigField(value = "yawStep", defaultValue = "8")
+    @Getter @Setter
+    @Accessors(chain = true)
+    private String yawStep = "8";
 
     // ==================== 模型参数 ====================
 
@@ -386,6 +413,9 @@ public class ProjectileMechanic extends AbstractSkillMechanic<ISelector> impleme
     private PlaceholderString modelPlaceholder;
     private PlaceholderDouble scalePlaceholder;
     private PlaceholderDouble queryMarginPlaceholder;
+    private PlaceholderInt projectileCountPlaceholder;
+    private PlaceholderInt maxProjectileCountPlaceholder;
+    private PlaceholderDouble yawStepPlaceholder;
 
 
     /**
@@ -408,11 +438,17 @@ public class ProjectileMechanic extends AbstractSkillMechanic<ISelector> impleme
         xOffsetPlaceholder = PlaceholderManager.doubleValue(xOffset, 0.0);
         yOffsetPlaceholder = PlaceholderManager.doubleValue(yOffset, 0.0);
         zOffsetPlaceholder = PlaceholderManager.doubleValue(zOffset, 0.0);
+        if (targetYOffset == null || targetYOffset.isBlank()) {
+            targetYOffset = yOffset;
+        }
         targetYOffsetPlaceholder = PlaceholderManager.doubleValue(targetYOffset, 0.0);
         yawOffsetPlaceholder = PlaceholderManager.doubleValue(yawOffset, 0.0);
         pitchOffsetPlaceholder = PlaceholderManager.doubleValue(pitchOffset, 0.0);
         modelPlaceholder = PlaceholderManager.string(model, "");
         scalePlaceholder = PlaceholderManager.doubleValue(scale, 1.0);
+        projectileCountPlaceholder = PlaceholderManager.intValue(projectileCount, 1);
+        maxProjectileCountPlaceholder = PlaceholderManager.intValue(maxProjectileCount, 8);
+        yawStepPlaceholder = PlaceholderManager.doubleValue(yawStep, 8.0);
         onStartInlineSkillGroup = parseInlineSkillGroup(onStart, "onStart", "projectile");
         onEndInlineSkillGroup = parseInlineSkillGroup(onEnd, "onEnd", "projectile");
         onTickInlineSkillGroup = parseInlineSkillGroup(onTick, "onTick", "projectile");
@@ -445,13 +481,7 @@ public class ProjectileMechanic extends AbstractSkillMechanic<ISelector> impleme
         SkillMetadata clonedMeta = new SkillMetadata(skillExecution.getMetadata()).setTargets(List.of(entity)).setOriginPos(skillExecution.getMetadata().getOriginPos());
         double targetYOffsetValue = targetYOffsetPlaceholder.get(clonedMeta, entity);
         Point targetPoint = entity.getPosition().add(0, targetYOffsetValue, 0);
-        // 克隆一份 SkillMetadata，设置当前目标实体和释放原点
-        AbstractProjectile projectile = buildProjectile(clonedMeta, entity);
-        projectile.setTargetYOffset(targetYOffsetValue);
-        if (homing) {
-            projectile.setHoming(entity);
-        }
-        projectile.shoot(clonedMeta.getCaster(), clonedMeta.getOriginPos(), targetPoint);
+        shootProjectiles(clonedMeta, entity, targetPoint, targetYOffsetValue);
     }
 
     /**
@@ -466,12 +496,47 @@ public class ProjectileMechanic extends AbstractSkillMechanic<ISelector> impleme
         SkillMetadata clonedMeta = new SkillMetadata(skillExecution.getMetadata()).setPoss(List.of(pos)).setOriginPos(skillExecution.getMetadata().getOriginPos());
         double targetYOffsetValue = targetYOffsetPlaceholder.get(clonedMeta, null);
         Point targetPoint = pos.add(0, targetYOffsetValue, 0);
-        AbstractProjectile projectile = buildProjectile(clonedMeta, null);
-        projectile.setTargetYOffset(targetYOffsetValue);
-        if (homing) {
-            projectile.setHoming(targetPoint);
+        shootProjectiles(clonedMeta, null, targetPoint, targetYOffsetValue);
+    }
+
+    /**
+     * 为当前目标发射一组抛射物，并按相邻角度间隔对称分布。
+     *
+     * @param skillMetadata 当前目标对应的技能元数据
+     * @param currentTarget 当前实体目标；位置目标时为空
+     * @param targetPoint 当前瞄准位置
+     * @param targetYOffsetValue 目标位置的 Y 轴偏移
+     */
+    private void shootProjectiles(SkillMetadata skillMetadata, Entity currentTarget, Point targetPoint, double targetYOffsetValue) {
+        int maxCount = Math.max(0, maxProjectileCountPlaceholder.get(skillMetadata, currentTarget));
+        int count = Math.clamp(projectileCountPlaceholder.get(skillMetadata, currentTarget), 0, maxCount);
+        if (count == 0) {
+            return;
         }
-        projectile.shoot(clonedMeta.getCaster(), clonedMeta.getOriginPos(), targetPoint);
+
+        double yawStep = yawStepPlaceholder.get(skillMetadata, currentTarget);
+        if (!Double.isFinite(yawStep)) {
+            MSLogger.warn("projectile yawStep 参数不是有限数值: {}", yawStep);
+            yawStep = 0.0;
+        }
+        yawStep = Math.abs(yawStep);
+
+        for (int i = 0; i < count; i++) {
+            AbstractProjectile projectile = buildProjectile(skillMetadata, currentTarget);
+            projectile.setTargetYOffset(targetYOffsetValue);
+
+            double centeredIndex = i - (count - 1) / 2.0;
+            projectile.setYawOffset((float) (projectile.getYawOffset() + centeredIndex * yawStep));
+
+            if (homing) {
+                if (currentTarget != null) {
+                    projectile.setHoming(currentTarget);
+                } else {
+                    projectile.setHoming(targetPoint);
+                }
+            }
+            projectile.shoot(skillMetadata.getCaster(), skillMetadata.getOriginPos(), targetPoint);
+        }
     }
 
     /**

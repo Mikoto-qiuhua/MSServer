@@ -86,7 +86,7 @@ public class AIFactory {
             //使用反射调用构造函数创建实例
             return goalClass.getDeclaredConstructor(AbstractAiEntity.class, MonsterConfig.AISelectorConfig.class).newInstance(entity, selectorConfig);
         }catch(Exception e){
-            MSLogger.error("实体 {} 行为AI生成失败", e, entity.getDisplayNameOrType());
+            MSLogger.error("实体 {} 行为AI生成失败", e, entity.getEntityName());
         }
         return null;
     }
@@ -110,7 +110,7 @@ public class AIFactory {
             //使用反射调用构造函数创建实例
             return targetClass.getDeclaredConstructor(AbstractAiEntity.class, MonsterConfig.AISelectorConfig.class).newInstance(entity, selectorConfig);
         }catch(Exception e){
-            MSLogger.error("实体 {} 目标AI生成失败", e, entity.getDisplayNameOrType());
+            MSLogger.error("实体 {} 目标AI生成失败", e, entity.getEntityName());
         }
         return null;
     }

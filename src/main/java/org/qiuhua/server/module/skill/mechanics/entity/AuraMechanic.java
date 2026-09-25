@@ -1,4 +1,4 @@
-package org.qiuhua.server.module.skill.mechanics;
+package org.qiuhua.server.module.skill.mechanics.entity;
 
 import lombok.Getter;
 import lombok.Setter;
@@ -10,6 +10,7 @@ import org.qiuhua.server.base.config.ConfigField;
 import org.qiuhua.server.base.skill.AbstractSkillMechanic;
 import org.qiuhua.server.base.skill.ITargetedEntitySkill;
 import org.qiuhua.server.base.skill.selector.IEntitySelector;
+import org.qiuhua.server.module.buff.AuraBuffEffect;
 import org.qiuhua.server.module.placeholder.PlaceholderBoolean;
 import org.qiuhua.server.module.placeholder.PlaceholderInt;
 import org.qiuhua.server.module.placeholder.PlaceholderManager;
@@ -179,7 +180,7 @@ public class AuraMechanic extends AbstractSkillMechanic<IEntitySelector> impleme
      * @return 配置完成的光环效果
      */
     private AbstractBuffEffect buildAura(SkillMetadata skillMetadata, Entity target) {
-        AbstractBuffEffect aura = new AbstractBuffEffect(target, auraName, durationPlaceholder.get(skillMetadata, target)) {
+        AbstractBuffEffect aura = new AuraBuffEffect(target, auraName, durationPlaceholder.get(skillMetadata, target)) {
 
             /**
              * 挂载时触发挂载技能组，目标为光环持有者。

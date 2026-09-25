@@ -35,14 +35,14 @@ public class CPackSizeUpdate implements ClientPacket {
      */
     @Override
     public void handle(RPGPlayer rpgPlayer) {
-        if(target == null){
-            return;
-        }
-        //获取目标实体
-        Entity entity = rpgPlayer.getInstance().getEntityByUuid(target);
-        if(entity instanceof IArcartXEntity arcartXEntity){
-            arcartXEntity.getArcartXEntity().syncSize();
-        }
+//        if(target == null){
+//            return;
+//        }
+//        //获取目标实体
+//        Entity entity = rpgPlayer.getInstance().getEntityByUuid(target);
+//        if(entity instanceof IArcartXEntity arcartXEntity){
+//            arcartXEntity.getArcartXEntity().syncSize();
+//        }
     }
 
     /**

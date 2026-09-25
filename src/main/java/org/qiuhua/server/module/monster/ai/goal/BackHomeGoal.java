@@ -105,7 +105,7 @@ public class BackHomeGoal extends GoalSelector {
             aiEntity.heal();
         }
         aiEntity.setAiState(AIState.RETURN_HOME);
-        MSLogger.debug("实体 {} 开始回到出生点", aiEntity.getDisplayNameOrType());
+        MSLogger.debug("实体 {} 开始回到出生点", aiEntity.getEntityName());
     }
 
     /**
@@ -149,7 +149,7 @@ public class BackHomeGoal extends GoalSelector {
     @Override
     public void end() {
         aiEntity.getNavigator().setPathTo(null);
-        MSLogger.debug("实体 {} 结束回到出生点", aiEntity.getDisplayNameOrType());
+        MSLogger.debug("实体 {} 结束回到出生点", aiEntity.getEntityName());
     }
 
 

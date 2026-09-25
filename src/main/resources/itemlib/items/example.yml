@@ -46,7 +46,7 @@ example_item:
     list:
       - "近战伤害:<damage>"
       - "暴击率:<critical_chance>%"
-    format: "{name}: {value}"
+    format: "{icon}{name}: {value}"
   skill:
     skillId: "示例技能"
     meta:

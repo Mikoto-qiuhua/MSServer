@@ -123,18 +123,14 @@ public abstract class AbstractNoAiEntity extends Entity implements IArcartXEntit
 
 
     /**
-     * 获取实体的展示名称 没有就用UUID代替
+     * 获取实体名称 如果没有 则返回EntityType
      * @return
      */
-    public String getDisplayNameOrUuid() {
-        //尝试获取展示名称
-        Component displayName = get(DataComponents.CUSTOM_NAME);
-        //如果都没有展示名称，返回UUID
-        if(displayName == null){
-            return getUuid().toString();
-        }
-        return PlainTextComponentSerializer.plainText().serialize(displayName);
+    public String getEntityName() {
+        Component customName = get(DataComponents.CUSTOM_NAME);
+        return customName == null
+                ? getEntityType().name()
+                : PlainTextComponentSerializer.plainText().serialize(customName);
     }
-
 
 }

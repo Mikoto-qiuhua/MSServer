@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Set;
 
 import net.minestom.server.item.ItemStack;
+import org.qiuhua.server.module.attribute.AttributeDataConfig;
 import org.qiuhua.server.module.attribute.AttributeManager;
 import org.qiuhua.server.module.attribute.AttributeNBTData;
 import org.qiuhua.server.module.attribute.ReadPattern;
@@ -216,7 +217,7 @@ public class ItemAttributeRenderer {
      * 将属性数据格式化为展示文本。
      *
      * <p>每个属性按格式化模式各生成一行，支持占位符：
-     * {@code {name}} 属性显示名、{@code {key}} 属性键、{@code {value}} 属性数值，
+     * {@code {icon}} 属性图标、{@code {name}} 属性显示名、{@code {key}} 属性键、{@code {value}} 属性数值，
      * 数值按 {@link ReadPattern#DEFAULT} 输出原值、{@link ReadPattern#PERCENT} 输出百分比。</p>
      *
      * @param attributeNBTDataList 属性数据
@@ -231,7 +232,9 @@ public class ItemAttributeRenderer {
         String actualFormat = format == null || format.isEmpty() ? "{name}: {value}" : format;
         for (AttributeNBTData attributeData : attributeNBTDataList) {
             String value = attributeData.getReadPattern() == ReadPattern.DEFAULT ? String.valueOf(attributeData.getAmount()) : attributeData.getAmount() * 100 + "%";
-            result.add(actualFormat.replace("{name}", attributeData.getAttributeName()).replace("{key}", attributeData.getAttributeKey()).replace("{value}", value));
+            AttributeDataConfig attributeConfig = AttributeManager.getAttributeDataConfig(attributeData.getAttributeKey());
+            String icon = attributeConfig == null ? "" : attributeConfig.getIcon();
+            result.add(actualFormat.replace("{icon}", icon).replace("{name}", attributeData.getAttributeName()).replace("{key}", attributeData.getAttributeKey()).replace("{value}", value));
         }
         return result;
     }

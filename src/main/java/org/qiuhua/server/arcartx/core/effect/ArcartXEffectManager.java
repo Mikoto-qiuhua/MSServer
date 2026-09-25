@@ -52,6 +52,9 @@ public class ArcartXEffectManager {
      * @param effectPosition 特效位置
      */
     public static void spawnModelEffect(Entity entity, String modelID, float modelScale, int keepTime, boolean glow, EffectPosition effectPosition) {
+        if(entity instanceof RPGPlayer rpgPlayer){
+            NetworkMessageSender.sendModelEffect(rpgPlayer, modelID, modelScale, keepTime, glow, effectPosition);
+        }
         //对能看到该实体的所有玩家发送特效
         entity.getViewers().forEach(player -> {
             RPGPlayer rpgPlayer = (RPGPlayer) player;
@@ -83,7 +86,7 @@ public class ArcartXEffectManager {
             }
         }
         //并行流发送特效给每个玩家
-        rpgPlayers.parallelStream().forEach(rpgPlayer -> NetworkMessageSender.sendModelEffect(rpgPlayer, identifier, modelID, animation, speed, modelScale, keepTime, glow, EffectPosition.Companion.position(pos)));
+        rpgPlayers.parallelStream().forEach(rpgPlayer -> NetworkMessageSender.sendModelEffect(rpgPlayer, modelID, identifier, animation, speed, modelScale, keepTime, glow, EffectPosition.Companion.position(pos)));
     }
 
     /**
@@ -101,10 +104,13 @@ public class ArcartXEffectManager {
      * @param effectPosition 特效位置（相对实体）
      */
     public static void spawnModelEffect(Entity entity, String identifier, String modelID, String animation, double speed, float modelScale, int keepTime, boolean glow, EffectPosition effectPosition) {
+        if(entity instanceof RPGPlayer rpgPlayer){
+            NetworkMessageSender.sendModelEffect(rpgPlayer, modelID, identifier, animation, speed, modelScale, keepTime, glow, effectPosition);
+        }
         //对能看到该实体的所有玩家
         entity.getViewers().forEach(player -> {
             RPGPlayer rpgPlayer = (RPGPlayer) player;
-            NetworkMessageSender.sendModelEffect(rpgPlayer, identifier, modelID, animation, speed, modelScale, keepTime, glow, effectPosition);
+            NetworkMessageSender.sendModelEffect(rpgPlayer, modelID, identifier, animation, speed, modelScale, keepTime, glow, effectPosition);
         });
     }
 
@@ -186,6 +192,9 @@ public class ArcartXEffectManager {
      * @param identifier 特效标识符
      */
     public static void removeModelEffect(Entity entity, String identifier) {
+        if(entity instanceof RPGPlayer rpgPlayer){
+            NetworkMessageSender.sendRemoveModelEffect(rpgPlayer, identifier);
+        }
         //对能看到该实体的所有玩家发送特效
         entity.getViewers().forEach(player -> {
             RPGPlayer rpgPlayer = (RPGPlayer) player;

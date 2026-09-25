@@ -21,6 +21,12 @@ public class AttributeDataConfig {
     private final String attributeKey;
 
     /**
+     * 属性显示时使用的图标文本。
+     */
+    @Getter
+    private final String icon;
+
+    /**
      * 属性映射列表
      */
     @Getter
@@ -46,6 +52,7 @@ public class AttributeDataConfig {
 
     public AttributeDataConfig(ConfigurationSection config, String attributeKey){
         this.attributeKey = attributeKey;
+        this.icon = config.getString("icon", "");
         this.readPattern = ReadPattern.valueOf(config.getString("read_pattern", "DEFAULT").toUpperCase());
         if(config.contains("max")){
             this.max = config.getDouble("max");

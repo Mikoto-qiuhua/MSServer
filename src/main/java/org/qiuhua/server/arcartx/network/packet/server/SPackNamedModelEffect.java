@@ -40,7 +40,4 @@ public class SPackNamedModelEffect  implements ServerPacket {
         this.position = position;
     }
 
-    public SPackNamedModelEffect(String identifier, String modelID, String animation, double speed, EffectPosition position) {
-        this(identifier, modelID, animation, speed, 0.0f, 0, false, position);
-    }
 }

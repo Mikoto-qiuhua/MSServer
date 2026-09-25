@@ -142,7 +142,7 @@ public class PlaceholderManager {
                 return PlaceholderResult.resolved(rpgPlayer.getUsername());
             }
             if(caster instanceof AbstractAiEntity aiEntity){
-                return PlaceholderResult.resolved(aiEntity.getDisplayNameOrType());
+                return PlaceholderResult.resolved(aiEntity.getEntityName());
             }
             return PlaceholderResult.unresolved();
         }));
@@ -224,7 +224,7 @@ public class PlaceholderManager {
                 return PlaceholderResult.resolved(rpgPlayer.getUsername());
             }
             if(target instanceof AbstractAiEntity aiEntity){
-                return PlaceholderResult.resolved(aiEntity.getDisplayNameOrType());
+                return PlaceholderResult.resolved(aiEntity.getEntityName());
             }
             return PlaceholderResult.unresolved();
         }));

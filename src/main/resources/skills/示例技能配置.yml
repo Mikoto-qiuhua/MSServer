@@ -20,7 +20,7 @@
       - damage{combat=示例战斗组;自定义参数1=10}
       ]} @forward{d=2;h=true}
     - Stun{state=false;delay=45} @Caster
-    - auraremove{name=蓄力} @self
+    - auraremove{name=蓄力;onEnd=true} @self
   Fail:
     - message{msg=魔力不足，还需要 <skill.magic_missing> 点魔力} @caster ?failType{type=insufficient_magic}
     - message{msg=技能冷却中，还剩 <skill.var.cooldown> 秒} @caster ?failType{type=cooldown}
@@ -39,6 +39,18 @@
   TriggerConditions:
   Skills:
     - sound{sound=entity.zombie.attack_iron_door;volume=16;pitch=1} @caster
+
+属性Buff示例:
+  Cooldown: 0
+  Magic: 0
+  Skills:
+    - attributeBuff{buffId=示例属性Buff;duration=<caster.level>*20;attributes=物理伤害:<caster.level>,移动速度:0.1;maxStacks=3;interval=<caster.level>;refreshDuration=true;persist=false} @caster
+
+属性Buff移除示例:
+  Cooldown: 0
+  Magic: 0
+  Skills:
+    - attributeBuffRemove{name=示例属性Buff} @caster
 
 粒子技能示例:
   Cooldown: 1
@@ -69,6 +81,18 @@
   Magic: 0
   Skills:
     - hammerEffect{radius=3.0;depth=0.3;in=10;keep=40;out=20;mode=0} @origin
+
+模型特效_实体:
+  Cooldown: 1
+  Magic: 0
+  Skills:
+    - ModelEffect{modelID=example_model;identifier=example_model_effect;animation=idle;speed=1+<caster.level>/100;scale=1+<caster.level>/1000;keepTime=1000+<caster.level>*10;glow=false;followPitch=true;followYaw=true} @target
+
+模型特效_坐标:
+  Cooldown: 1
+  Magic: 0
+  Skills:
+    - ModelEffect{modelID=example_model;identifier=example_position_effect;animation=idle;speed=1;scale=1;keepTime=1000;glow=false} @origin
 
 # ========== 机制参数命名规范 ==========
 # 通用调度：delay（首次延迟 tick）、repeat（额外次数）、repeati（额外间隔 tick）
@@ -321,7 +345,7 @@
   Skills:
     - projectile{onHitEntity=[
       - Message{msg=命中实体} @trigger
-      ];spd=2;dur=60;stopEntity=true;showHitBox=true} @forward{d=5}
+      ];offY=0.5;spd=2;dur=60;stopEntity=true;showHitBox=true} @forward{d=5}
 
 # 测试19：totem 行内 tick 回调
 # 测试方式：玩家释放
@@ -342,3 +366,12 @@
   Magic: 0
   Skills:
     - skill{skill=目标继承_玩家消息} @caster
+
+# 测试21：projectile 多重发射与相邻角度间隔
+# 测试方式：玩家朝前方释放
+# 预期：每个目标发射3支抛射物，初始偏航角间隔为8度，最大数量限制为8
+抛射物_多重发射:
+  Cooldown: 0
+  Magic: 0
+  Skills:
+    - projectile{count=3;maxCount=8;yawStep=8;spd=2;dur=60;hitPlayer=true;hitEntity=true;stopEntity=true} @forward{d=5}

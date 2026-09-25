@@ -42,13 +42,21 @@ public interface IBuffEffect {
     }
 
     /**
-     * 移除指定buff并触发stop。
+     * 移除指定buff，不触发onEnd。
      * @param buffId buff标识
      */
     default void removeBuffEffect(String buffId) {
-        AbstractBuffEffect removed = getBuffEffects().remove(buffId);
-        if(removed != null){
-            removed.onEnd();
+        getBuffEffects().remove(buffId);
+    }
+
+    /**
+     * 停止指定buff并触发onEnd。
+     * @param buffId buff标识
+     */
+    default void stopBuffEffect(String buffId) {
+        AbstractBuffEffect stopped = getBuffEffects().remove(buffId);
+        if(stopped != null){
+            stopped.onEnd();
         }
     }
 

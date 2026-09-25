@@ -81,6 +81,7 @@ public final class SkillMechanicFactory {
         registerMechanic("skill", SkillMechanic.class);
         registerMechanic("randomskill", RandomSkillMechanic.class);
         registerMechanic("BedrockParticle", BedrockParticleMechanic.class);
+        registerMechanic("ModelEffect", ModelEffectMechanic.class);
         registerMechanic("hammerEffect", HammerEffectMechanic.class);
         registerMechanic("particles", ParticlesMechanic.class);
         registerMechanic("particle", ParticlesMechanic.class);
@@ -93,7 +94,11 @@ public final class SkillMechanicFactory {
         registerMechanic("teleport", TeleportMechanic.class);
         registerMechanic("aura", AuraMechanic.class);
         registerMechanic("auraremove", AuraRemoveMechanic.class);
+        registerMechanic("attributeBuff", AttributeBuffMechanic.class);
+        registerMechanic("attributeBuffRemove", AttributeBuffRemoveMechanic.class);
         registerMechanic("gcd", GlobalCooldownMechanic.class);
+        registerMechanic("RemoveModelEffectMechanic", RemoveModelEffectMechanic.class);
+        registerMechanic("HideBone", HideBoneMechanic.class);
 
         // 注册目标选择器
         registerSelector("caster", CasterSelector.class);
