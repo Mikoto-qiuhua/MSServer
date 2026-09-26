@@ -28,6 +28,7 @@ import org.qiuhua.server.module.skill.selector.entity.TriggerEntitySelector;
 import org.qiuhua.server.module.skill.selector.position.CasterEyePosSelector;
 import org.qiuhua.server.module.skill.selector.position.CasterPosSelector;
 import org.qiuhua.server.module.skill.selector.position.ForwardPosSelector;
+import org.qiuhua.server.module.skill.selector.position.MovePosSelector;
 import org.qiuhua.server.module.skill.selector.position.OriginPosSelector;
 import org.qiuhua.server.module.skill.selector.position.TargetPosSelector;
 import org.qiuhua.server.module.skill.selector.position.TriggerPosSelector;
@@ -111,6 +112,7 @@ public final class SkillMechanicFactory {
         registerSelector("triggerPos", TriggerPosSelector.class);
         registerSelector("origin", OriginPosSelector.class);
         registerSelector("forward", ForwardPosSelector.class);
+        registerSelector("move", MovePosSelector.class);
         registerSelector("eir", EntitiesInRadiusSelector.class);
         registerSelector("world", EntitiesInWorldSelector.class);
         registerSelector("server", PlayersOnServerSelector.class);

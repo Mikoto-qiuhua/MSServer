@@ -76,12 +76,6 @@ public class ForwardPosSelector extends AbstractPosSelector {
         return List.of(applyConfiguredOffset(target, metadata));
     }
 
-    private Vec getDirectionVector(float yaw, float pitch) {
-        double yawRadians = Math.toRadians(yaw);
-        double pitchRadians = Math.toRadians(pitch);
-        return new Vec(-Math.sin(yawRadians) * Math.cos(pitchRadians), -Math.sin(pitchRadians), Math.cos(yawRadians) * Math.cos(pitchRadians));
-    }
-
     private Vec rotateDirectionVector(Vec direction, float rotateAngle) {
         double rotateRadians = Math.toRadians(rotateAngle);
         double cos = Math.cos(rotateRadians);

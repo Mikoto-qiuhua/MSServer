@@ -375,3 +375,31 @@
   Magic: 0
   Skills:
     - projectile{count=3;maxCount=8;yawStep=8;spd=2;dur=60;hitPlayer=true;hitEntity=true;stopEntity=true} @forward{d=5}
+
+# 测试22：projectile 使用技能原点的完整朝向发射
+# 测试方式：调整技能原点的朝向后释放
+# 预期：抛射物沿原点的偏航角和俯仰角飞行
+抛射物_原点朝向:
+  Cooldown: 0
+  Magic: 0
+  Skills:
+    - projectile{fo=true;spd=2;dur=60;hitBlock=true;hitPlayer=true;hitEntity=true;stopBlock=true;stopEntity=true} @origin{ol=30}
+
+# 测试23：检查 RPGPlayer 主武器槽位物品的 NBT 值
+# 测试方式：装备 weapon.type 为“双手剑”的主武器后释放
+# 预期：条件符合时收到消息；槽位、物品或 NBT 路径值缺失时技能条件不满足
+槽位物品NBT条件:
+  Cooldown: 0
+  Magic: 0
+  Conditions: "slotItemNbt{slot=主武器槽位;path=weapon.type;value=双手剑}"
+  Skills:
+    - message{msg=主武器槽位的 weapon.type 为双手剑} @caster
+
+# 测试24：按玩家当前移动输入方向选择位置，无输入时沿当前视线方向
+# 测试方式：移动中释放一次，静止后再释放
+# 预期：有方向输入时目标沿输入方向延伸5格；无方向输入时目标沿当前视线方向延伸5格
+移动方向目标选择器:
+  Cooldown: 0
+  Magic: 0
+  Skills:
+    - projectile{spd=2;dur=20} @move{d=5}

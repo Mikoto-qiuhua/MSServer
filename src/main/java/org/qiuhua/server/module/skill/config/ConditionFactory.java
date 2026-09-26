@@ -12,6 +12,7 @@ import org.qiuhua.server.module.skill.condition.HealthCondition;
 import org.qiuhua.server.module.skill.condition.IsPlayerCondition;
 import org.qiuhua.server.module.skill.condition.NearbyMonstersCondition;
 import org.qiuhua.server.module.skill.condition.OnGroundCondition;
+import org.qiuhua.server.module.skill.condition.SlotItemNbtCondition;
 import org.qiuhua.server.module.skill.condition.WithinViewAngleCondition;
 import org.qiuhua.server.module.skill.condition.SneakingCondition;
 import org.qiuhua.server.module.skill.skills.SkillMetadata;
@@ -46,6 +47,7 @@ public final class ConditionFactory {
         registerCondition("sneaking", SneakingCondition.class);
         registerCondition("isPlayer", IsPlayerCondition.class);
         registerCondition("gameMode", GameModeCondition.class);
+        registerCondition("slotItemNbt", SlotItemNbtCondition.class);
         registerCondition("onGround", OnGroundCondition.class);
         registerCondition("altitude", AltitudeCondition.class);
         registerCondition("distance", DistanceCondition.class);

@@ -73,6 +73,7 @@ public class ArmorStandModelEntity extends AbstractNoAiEntity {
         return super.setInstance(instance, spawnPosition).thenRun(() -> {
             if(axBaseModelData != null){
                 arcartXEntity.setModel(axBaseModelData.getId(), axBaseModelData.getScale());
+                arcartXEntity.playAnimation("spawn", 1, 0, -1);
                 if(axBaseModelData.getDisplayBoxWidth() > 0 && axBaseModelData.getDisplayBoxHeight() > 0){
                     arcartXEntity.setSize(axBaseModelData.getDisplayBoxWidth(), axBaseModelData.getDisplayBoxHeight());
                 }
