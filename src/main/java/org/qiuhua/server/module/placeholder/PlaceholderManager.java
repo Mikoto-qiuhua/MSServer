@@ -2,6 +2,7 @@ package org.qiuhua.server.module.placeholder;
 
 import java.util.Collections;
 import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
 
 import net.minestom.server.entity.Entity;
 import net.minestom.server.entity.LivingEntity;
@@ -36,6 +37,7 @@ public class PlaceholderManager {
         createTargetPlaceholder();
         createAttributePlaceholder();
         createVarPlaceholder();
+        createRandomPlaceholder();
 
 
         parser = new PlaceholderParser(registry);
@@ -148,7 +150,7 @@ public class PlaceholderManager {
         }));
         //返还施法者的内部名
         registerExact("caster.monster", ((caster, target, variables, placeholder) -> {
-            if(caster instanceof AbstractMonsterEntity monster){
+            if(caster instanceof AbstractMonsterEntity<?> monster){
                 return PlaceholderResult.resolved(monster.getMonsterId());
             }
             return PlaceholderResult.unresolved();
@@ -163,7 +165,7 @@ public class PlaceholderManager {
             if(caster instanceof RPGPlayer rpgPlayer){
                 return PlaceholderResult.resolved(String.valueOf(rpgPlayer.getLevel()));
             }
-            if(caster instanceof AbstractMonsterEntity monster){
+            if(caster instanceof AbstractMonsterEntity<?> monster){
                 return PlaceholderResult.resolved(String.valueOf(monster.getLevel()));
             }
             return PlaceholderResult.unresolved();
@@ -230,7 +232,7 @@ public class PlaceholderManager {
         }));
         //返还技能目的内部名
         registerExact("target.monster", ((caster, target, variables, placeholder) -> {
-            if(target instanceof AbstractMonsterEntity monster){
+            if(target instanceof AbstractMonsterEntity<?> monster){
                 return PlaceholderResult.resolved(monster.getMonsterId());
             }
             return PlaceholderResult.unresolved();
@@ -245,7 +247,7 @@ public class PlaceholderManager {
             if(target instanceof RPGPlayer rpgPlayer){
                 return PlaceholderResult.resolved(String.valueOf(rpgPlayer.getLevel()));
             }
-            if(target instanceof AbstractMonsterEntity monster){
+            if(target instanceof AbstractMonsterEntity<?> monster){
                 return PlaceholderResult.resolved(String.valueOf(monster.getLevel()));
             }
             return PlaceholderResult.unresolved();
@@ -314,6 +316,54 @@ public class PlaceholderManager {
             }
             return PlaceholderResult.unresolved();
         });
+    }
+
+    /**
+     * 创建随机数占位符。
+     */
+    private static void createRandomPlaceholder() {
+        registerPrefix("random.float.", (caster, target, variables, placeholder) -> {
+            String[] range = splitRandomRange(placeholder.path().substring("random.float.".length()));
+            if (range == null) {
+                return PlaceholderResult.unresolved();
+            }
+            try {
+                double min = Double.parseDouble(range[0]);
+                double max = Double.parseDouble(range[1]);
+                if (!Double.isFinite(min) || !Double.isFinite(max) || min > max) {
+                    return PlaceholderResult.unresolved();
+                }
+                double value = min == max ? min : ThreadLocalRandom.current().nextDouble(min, max);
+                return PlaceholderResult.resolved(String.valueOf(value));
+            } catch (NumberFormatException exception) {
+                return PlaceholderResult.unresolved();
+            }
+        });
+        registerPrefix("random.", (caster, target, variables, placeholder) -> {
+            String[] range = splitRandomRange(placeholder.path().substring("random.".length()));
+            if (range == null) {
+                return PlaceholderResult.unresolved();
+            }
+            try {
+                int min = Integer.parseInt(range[0]);
+                int max = Integer.parseInt(range[1]);
+                if (min > max) {
+                    return PlaceholderResult.unresolved();
+                }
+                long value = ThreadLocalRandom.current().nextLong(min, (long) max + 1L);
+                return PlaceholderResult.resolved(String.valueOf(value));
+            } catch (NumberFormatException exception) {
+                return PlaceholderResult.unresolved();
+            }
+        });
+    }
+
+    private static String[] splitRandomRange(String range) {
+        int separator = range.indexOf("to");
+        if (separator <= 0 || separator != range.lastIndexOf("to") || separator + 2 >= range.length()) {
+            return null;
+        }
+        return new String[] {range.substring(0, separator), range.substring(separator + 2)};
     }
 
     /**

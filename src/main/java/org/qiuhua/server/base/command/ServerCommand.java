@@ -8,6 +8,7 @@ import net.minestom.server.command.builder.arguments.ArgumentType;
 import net.minestom.server.command.builder.suggestion.SuggestionEntry;
 import net.minestom.server.entity.*;
 import org.qiuhua.server.Main;
+import org.qiuhua.server.ServerStatus;
 import org.qiuhua.server.arcartx.core.entity.data.ArcartXPlayer;
 import org.qiuhua.server.base.config.IConfig;
 import org.qiuhua.server.base.config.ConfigManager;
@@ -16,8 +17,12 @@ import org.qiuhua.server.utils.logger.MSLogger;
 
 public class ServerCommand extends AbstractCommand {
 
+
     public ServerCommand() {
         super("MSServer", "server");
+
+        addCommand("status", "查看服务器性能状态", (commandSender, commandContext) ->
+                commandSender.sendMessage(ServerStatus.getStatusComponent()));
 
         addCommand("stop", "关闭服务器", (commandSender, commandContext) -> {
             Main.getInstance().stop();

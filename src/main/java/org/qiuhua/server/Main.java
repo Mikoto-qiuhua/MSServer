@@ -39,6 +39,7 @@ public class Main {
     @Getter
     private static Main instance;
 
+
     public static void main(String[] args) {
         //初始化配置
         ConfigManager.loadConfig("server", "config", new ServerConfig());
@@ -65,6 +66,7 @@ public class Main {
         }
         MinecraftServer.getConnectionManager().setPlayerProvider(new RPGPlayerProvider()); //修改player对象
         MinecraftServer.setCompressionThreshold(ServerConfig.server_compressionThreshold);
+        new ServerStatus();
         new ServerCommand();
         PlaceholderManager.init();
         loadBaseListener();
