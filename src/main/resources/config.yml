@@ -12,7 +12,8 @@ Server:
   adminList:
     - "Mikoto_qiuhua"
     - "qiuhua"
-
+  #每隔多少分钟在控制台输出一次当前性能数据   设置-1为不启用
+  statusMessageTime: 10
 JSImport:
   ConversationManager: "org.qiuhua.server.module.conversation.ConversationManager"
   ItemUtils: "org.qiuhua.server.utils.ItemUtils"

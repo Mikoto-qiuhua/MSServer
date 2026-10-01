@@ -6,6 +6,7 @@ import org.qiuhua.server.base.listener.AbstractListener;
 import org.qiuhua.server.base.listener.EventListener;
 import org.qiuhua.server.base.listener.EventPriority;
 import org.qiuhua.server.module.database.DatabaseManager;
+import org.qiuhua.server.module.database.cache.CacheManager;
 import org.qiuhua.server.module.database.config.DatabaseConfig;
 import org.qiuhua.server.module.database.ui.LoadingMainUi;
 import org.qiuhua.server.module.login.event.LoginSuccessfulEvent;
@@ -46,13 +47,17 @@ public class DataBaseListener extends AbstractListener {
 
         SchedulerManager.scheduleDelayed(DatabaseConfig.loadDelay, () -> {
             if(!rpgPlayer.isOnline()) return;
+            CacheManager cacheManager = DatabaseManager.getCacheManager();
             DatabaseManager.loadAllData(rpgPlayer).thenAccept(v -> {
                 rpgPlayer.scheduler().scheduleNextTick(() -> {
                     if(!rpgPlayer.isOnline()) return;
                     rpgPlayer.setDataLoadingComplete(true);
                     LoadingMainUi.close(rpgPlayer);
                 });
-                MSLogger.info(rpgPlayer, "数据加载完成 Redis {}", AbstractDataModule.getHitRateStats());
+                if(cacheManager.isRedisEnabled())
+                    MSLogger.info(rpgPlayer, "数据加载完成 Redis {}", AbstractDataModule.getHitRateStats());
+                else
+                    MSLogger.info(rpgPlayer, "数据加载完成");
             }).exceptionally(ex -> {
                 MSLogger.error(rpgPlayer, "数据加载失败", ex);
                 rpgPlayer.scheduler().scheduleNextTick(() -> rpgPlayer.kick("数据加载失败"));

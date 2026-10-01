@@ -66,14 +66,16 @@ public class DatabaseManager {
             throw exception;
         }
         MSLogger.info("数据库初始化完成，持久化类型: {}, Redis: {}",
-                DatabaseConfig.type, DatabaseConfig.redisEnabled ? "已启用" : "未启用");
+                DatabaseConfig.type, cacheManager.isRedisEnabled() ? "已启用" : "未启用");
 
         new DataBaseListener();
 
         if(DatabaseConfig.autoSave > 0){
             long periodTicks = DatabaseConfig.autoSave * 60L * 20L;
             SchedulerManager.scheduleTimer("数据库自动保存", periodTicks, periodTicks, () -> {
-                MSLogger.debug("Redis {}", AbstractDataModule.getHitRateStats());
+                CacheManager currentCacheManager = cacheManager;
+                if(currentCacheManager != null && currentCacheManager.isRedisEnabled())
+                    MSLogger.debug("Redis {}", AbstractDataModule.getHitRateStats());
                 saveAllOnlinePlayers().thenAccept(v ->
                         MSLogger.debug("自动保存完成")
                 ).exceptionally(ex -> {

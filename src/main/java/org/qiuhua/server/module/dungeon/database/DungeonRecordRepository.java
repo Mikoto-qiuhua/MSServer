@@ -12,6 +12,7 @@ import org.qiuhua.server.module.dungeon.DungeonStats;
 import org.qiuhua.server.module.itemlib.ItemSerializer;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.scheduler.SchedulerManager;
+import org.qiuhua.server.utils.logger.MSLogger;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -104,10 +105,14 @@ public class DungeonRecordRepository extends AbstractDataModule<DungeonStats> {
         return CompletableFuture.supplyAsync(() -> {
             String key = cacheKey(runId.toString());
             if(cacheManager != null && cacheManager.isRedisEnabled()){
-                String json = cacheManager.getRedis(key).join();
-                if(json != null){
-                    DungeonStats data = deserialize(json);
-                    if(data != null) return data;
+                try{
+                    String json = cacheManager.getRedis(key).join();
+                    if(json != null){
+                        DungeonStats data = deserialize(json);
+                        if(data != null) return data;
+                    }
+                }catch(Exception exception){
+                    MSLogger.debug("地牢记录 {} Redis 读取失败，回退到 SQL: {}", runId, exception.toString());
                 }
             }
             try(Connection connection = sqlDataSource.getConnection();
@@ -116,8 +121,13 @@ public class DungeonRecordRepository extends AbstractDataModule<DungeonStats> {
                 try(ResultSet resultSet = statement.executeQuery()){
                     if(!resultSet.next()) return null;
                     DungeonStats data = read(resultSet);
-                    if(cacheManager != null && cacheManager.isRedisEnabled())
-                        cacheManager.putRedis(key, GSON.toJson(RecordData.from(data)), cacheTtlSeconds()).join();
+                    if(cacheManager != null && cacheManager.isRedisEnabled()){
+                        try{
+                            cacheManager.putRedis(key, GSON.toJson(RecordData.from(data)), cacheTtlSeconds()).join();
+                        }catch(Exception exception){
+                            MSLogger.debug("地牢记录 {} Redis 回填失败，继续返回 SQL 数据: {}", runId, exception.toString());
+                        }
+                    }
                     return data;
                 }
             }catch(SQLException exception){
@@ -135,8 +145,13 @@ public class DungeonRecordRepository extends AbstractDataModule<DungeonStats> {
         return CompletableFuture.runAsync(() -> {
             RecordData record = RecordData.from(data);
             String json = GSON.toJson(record);
-            if(cacheManager != null && cacheManager.isRedisEnabled())
-                cacheManager.putRedis(cacheKey(data.getUuid().toString()), json, cacheTtlSeconds()).join();
+            if(cacheManager != null && cacheManager.isRedisEnabled()){
+                try{
+                    cacheManager.putRedis(cacheKey(data.getUuid().toString()), json, cacheTtlSeconds()).join();
+                }catch(Exception exception){
+                    MSLogger.debug("地牢记录 {} Redis 保存失败，继续写入 SQL: {}", data.getUuid(), exception.toString());
+                }
+            }
             String upsert = SqlDialect.buildUpsert("dungeon_record",
                     List.of("run_id", "template_id", "theme_id", "depth", "start_time", "finish_time", "clear_duration", "result", "team_stats", "player_stats", "participating_players", "player_item_stats"),
                     List.of("run_id"),

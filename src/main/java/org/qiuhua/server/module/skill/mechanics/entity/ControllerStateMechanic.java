@@ -89,10 +89,8 @@ public class ControllerStateMechanic extends AbstractSkillMechanic<IEntitySelect
      */
     @Override
     public void onCancelled(SkillExecution execution) {
-        synchronized (pendingStateTasks) {
-            pendingStateTasks.values().forEach(Task::cancel);
-            pendingStateTasks.clear();
-        }
+        pendingStateTasks.values().forEach(Task::cancel);
+        pendingStateTasks.clear();
     }
 
     /**
@@ -112,21 +110,18 @@ public class ControllerStateMechanic extends AbstractSkillMechanic<IEntitySelect
             arcartXEntity.setState(controller, state, speedValue, moveBreakValue);
             if(keepTimeValue > 0){
                 UUID playerId = rpgPlayer.getUuid();
-                synchronized (pendingStateTasks) {
-                    Task oldTask = pendingStateTasks.remove(playerId);
-                    if(oldTask != null) oldTask.cancel();
+                Task oldTask = pendingStateTasks.remove(playerId);
+                if(oldTask != null) oldTask.cancel();
 
-                    Task[] taskReference = new Task[1];
-                    Task task = rpgPlayer.scheduler().buildTask(() -> {
-                        synchronized (pendingStateTasks) {
-                            if(pendingStateTasks.remove(playerId, taskReference[0])) {
-                                arcartXEntity.setState(controller, "empty", speedValue, -1);
-                            }
-                        }
-                    }).delay(TaskSchedule.tick(keepTimeValue)).schedule();
-                    taskReference[0] = task;
-                    pendingStateTasks.put(playerId, task);
-                }
+                Task[] taskReference = new Task[1];
+                Task task = rpgPlayer.scheduler().buildTask(() -> {
+                    if(pendingStateTasks.remove(playerId, taskReference[0])) {
+                        arcartXEntity.setState(controller, "empty", speedValue, -1);
+                    }
+                }).delay(TaskSchedule.tick(keepTimeValue)).schedule();
+                taskReference[0] = task;
+                pendingStateTasks.put(playerId, task);
+
             }
         }
     }

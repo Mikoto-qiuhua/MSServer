@@ -8,6 +8,7 @@ import net.minestom.server.monitoring.BenchmarkManager;
 import net.minestom.server.monitoring.TickMonitor;
 import net.minestom.server.monitoring.ThreadResult;
 import net.minestom.server.utils.time.TimeUnit;
+import org.qiuhua.server.base.config.ServerConfig;
 import org.qiuhua.server.utils.logger.MSLogger;
 
 import java.time.Duration;
@@ -35,11 +36,12 @@ public class ServerStatus {
         benchmarkManager.enable(Duration.ofSeconds(10));
         MinecraftServer.getGlobalEventHandler().addListener(ServerTickMonitorEvent.class,
                 event -> lastTick.set(event.getTickMonitor()));
-
-        MinecraftServer.getSchedulerManager().buildTask(this::logStatus)
-                .delay(1, TimeUnit.MINUTE)
-                .repeat(1, TimeUnit.MINUTE)
-                .schedule();
+        if(ServerConfig.statusMessageTime > 0){
+            MinecraftServer.getSchedulerManager().buildTask(this::logStatus)
+                    .delay(ServerConfig.statusMessageTime, TimeUnit.MINUTE)
+                    .repeat(ServerConfig.statusMessageTime, TimeUnit.MINUTE)
+                    .schedule();
+        }
     }
 
     /**

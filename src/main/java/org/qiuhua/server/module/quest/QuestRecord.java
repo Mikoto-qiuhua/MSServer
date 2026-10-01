@@ -15,7 +15,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class QuestRecord {
 
     @Getter
-    private String questId;
+    private final String questId;
 
     /**
      * 这个任务的开始时间

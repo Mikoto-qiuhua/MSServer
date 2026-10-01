@@ -9,6 +9,7 @@ import org.qiuhua.server.utils.logger.MSLogger;
 import org.qiuhua.server.utils.scheduler.SchedulerManager;
 
 import java.sql.Connection;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
@@ -28,6 +29,7 @@ public abstract class AbstractDataModule<T> {
     private static final AtomicLong REDIS_HITS = new AtomicLong();
     /** Redis 缓存未命中次数。 */
     private static final AtomicLong REDIS_MISSES = new AtomicLong();
+
 
     /**
      * 创建数据模块。
@@ -131,7 +133,8 @@ public abstract class AbstractDataModule<T> {
      */
     public T loadDataWithConnection(RPGPlayer player, Connection connection) throws SQLException {
         String playerUuid = player.getUuid().toString();
-        if(cacheManager != null && cacheManager.isRedisEnabled()){
+        boolean redisEnabled = cacheManager != null && cacheManager.isRedisEnabled();
+        if(redisEnabled){
             try{
                 String json = cacheManager.getRedis(cacheKey(playerUuid)).join();
                 if(json != null){
@@ -146,7 +149,7 @@ public abstract class AbstractDataModule<T> {
                 MSLogger.debug(player, "模块 {} Redis 读取失败，回退到 SQL", getModuleId(), e);
             }
         }
-        REDIS_MISSES.incrementAndGet();
+        if(redisEnabled) REDIS_MISSES.incrementAndGet();
         T data = loadDataSync(player, connection);
         if(data != null){
             MSLogger.debug(player, "模块 {} 从 SQL 读取数据", getModuleId());
@@ -242,4 +245,37 @@ public abstract class AbstractDataModule<T> {
         double rate = (double) hits / total * 100;
         return String.format("命中率: %.1f%% (命中 %d / 总计 %d)", rate, hits, total);
     }
+
+
+
+
+
+    /**
+     * 读取可空的 long 字段。
+     *
+     * @param resultSet 查询结果
+     * @param columnLabel 列标签
+     * @return SQL NULL 对应 null，否则返回字段值
+     * @throws SQLException 查询失败
+     */
+    public Long getNullableLong(ResultSet resultSet, String columnLabel) throws SQLException {
+        long value = resultSet.getLong(columnLabel);
+        return resultSet.wasNull() ? null : value;
+    }
+
+    /**
+     * 读取可空的 double 字段。
+     *
+     * @param resultSet 查询结果
+     * @param columnLabel 列标签
+     * @return SQL NULL 对应 null，否则返回字段值
+     * @throws SQLException 查询失败
+     */
+    public Double getNullableDouble(ResultSet resultSet, String columnLabel) throws SQLException {
+        double value = resultSet.getDouble(columnLabel);
+        return resultSet.wasNull() ? null : value;
+    }
+
+
+
 }

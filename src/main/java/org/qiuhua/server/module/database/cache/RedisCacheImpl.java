@@ -7,6 +7,7 @@ import io.lettuce.core.api.async.RedisAsyncCommands;
 import io.lettuce.core.pubsub.RedisPubSubAdapter;
 import io.lettuce.core.pubsub.StatefulRedisPubSubConnection;
 import org.qiuhua.server.module.database.config.DatabaseConfig;
+import org.qiuhua.server.module.database.config.DatabaseType;
 import org.qiuhua.server.utils.logger.MSLogger;
 import org.qiuhua.server.utils.scheduler.SchedulerManager;
 
@@ -31,8 +32,8 @@ public class RedisCacheImpl implements CacheManager {
      */
     @Override
     public void init() {
+        if(DatabaseConfig.type != DatabaseType.MYSQL || !DatabaseConfig.redisEnabled) return;
         asyncExecutor = SchedulerManager.getAsyncExecutor();
-        if(!DatabaseConfig.redisEnabled) return;
         try{
             RedisURI.Builder builder = RedisURI.builder()
                     .withHost(DatabaseConfig.redisHost)

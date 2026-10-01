@@ -23,9 +23,9 @@ persistence:
       # 连接最大生命周期（毫秒）
       maxLifetime: 1800000
 
-# Redis 跨服缓存配置（可选，用于跨服同步玩家数据）
+# Redis 跨服缓存配置（可选，仅 persistence.type 为 mysql 时生效）
 redis:
-  # 是否启用 Redis
+  # 是否启用 Redis（仅 MySQL 持久化模式下有效）
   enabled: false
   host: 127.0.0.1
   port: 6379

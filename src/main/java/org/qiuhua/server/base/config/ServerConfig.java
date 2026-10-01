@@ -21,7 +21,7 @@ public class ServerConfig implements IConfig {
     public static Integer server_port;
     public static String server_logLevel;
     public static List<String> adminList = new ArrayList<>();
-
+    public static int statusMessageTime;
 
     public static final Map<String, String> JSImports = new HashMap<>();
 
@@ -44,6 +44,7 @@ public class ServerConfig implements IConfig {
         server_port = config.getInt("Server.port", 25565);
         adminList.addAll(config.getStringList("Server.adminList"));
         server_logLevel = config.getString("Server.logLevel", "INFO");
+        statusMessageTime = config.getInt("Server.statusMessageTime", -1);
 
 
         //导入js依赖

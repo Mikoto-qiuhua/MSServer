@@ -8,10 +8,7 @@ import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.module.world.instance.DungeonWorldInstance;
 import org.qiuhua.server.utils.ItemUtils;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;
@@ -250,7 +247,7 @@ public class DungeonStats {
     public Map<UUID, List<ItemStack>> getPlayerItemStatsSnapshot(){
         Map<UUID, List<ItemStack>> snapshot = new HashMap<>();
         playerItemStats.forEach((playerId, items) -> snapshot.put(playerId,
-                items == null ? List.of() : items.stream().filter(item -> item != null).toList()));
+                items == null ? List.of() : items.stream().filter(Objects::nonNull).toList()));
         return snapshot;
     }
 
@@ -264,7 +261,7 @@ public class DungeonStats {
     public List<ItemStack> getPlayerItemStats(@NotNull UUID playerId){
         CopyOnWriteArrayList<ItemStack> items = playerItemStats.get(playerId);
         if(items == null) return List.of();
-        return items.stream().filter(item -> item != null).toList();
+        return items.stream().filter(Objects::nonNull).toList();
     }
 
     /**

@@ -167,8 +167,8 @@ public class QuestDataModule extends AbstractDataModule<QuestData> {
             try(ResultSet resultSet = statement.executeQuery()) {
                 while(resultSet.next()) {
                     QuestRecord record = new QuestRecord(resultSet.getString("quest_id"));
-                    record.setStartTime(resultSet.getObject("start_time", Long.class));
-                    record.setEndTime(resultSet.getObject("end_time", Long.class));
+                    record.setStartTime(getNullableLong(resultSet, "start_time"));
+                    record.setEndTime(getNullableLong(resultSet, "end_time"));
                     record.setCompleteCount(resultSet.getInt("complete_count"));
                     records.put(record.getQuestId(), record);
                     if(resultSet.getBoolean("active")) activeQuestIds.add(record.getQuestId());
@@ -181,7 +181,7 @@ public class QuestDataModule extends AbstractDataModule<QuestData> {
                 while(resultSet.next()) {
                     QuestRecord record = records.computeIfAbsent(resultSet.getString("quest_id"), QuestRecord::new);
                     String taskKey = resultSet.getString("task_key");
-                    Double progress = resultSet.getObject("progress", Double.class);
+                    Double progress = getNullableDouble(resultSet, "progress");
                     if(progress != null) record.getTaskData().put(taskKey, progress);
                     String status = resultSet.getString("task_status");
                     if(status != null) record.getTaskStatus().put(taskKey, status);
