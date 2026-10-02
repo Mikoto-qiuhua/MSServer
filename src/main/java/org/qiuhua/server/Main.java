@@ -117,15 +117,6 @@ public class Main {
      */
     private void loadBaseListener(){
         GlobalEventHandler globalEventHandler = MinecraftServer.getGlobalEventHandler();
-
-        //登入成功后套基础玩家模型用于测试
-//        globalEventHandler.addListener(LoginSuccessfulEvent.class, event -> {
-//            RPGPlayer rpgPlayer = event.getPlayer();
-//            ArcartXPlayer arcartXPlayer = rpgPlayer.getArcartXEntity();
-//            arcartXPlayer.setModel("player/base", 1);
-//            arcartXPlayer.setController("玩家基础控制器");
-//        });
-
         //槽位ID提示
         globalEventHandler.addListener(InventoryPreClickEvent.class, event -> {
             AbstractInventory abstractInventory = event.getInventory();

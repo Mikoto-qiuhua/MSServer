@@ -20,7 +20,7 @@
       - damage{combat=示例战斗组;自定义参数1=10}
       ]} @forward{d=2;h=true}
     - Stun{state=false;delay=45} @Caster
-    - auraremove{name=蓄力;onEnd=true} @self
+    - auraremove{name=蓄力;onEnd=true} @caster
   Fail:
     - message{msg=魔力不足，还需要 <skill.magic_missing> 点魔力} @caster ?failType{type=insufficient_magic}
     - message{msg=技能冷却中，还剩 <skill.var.cooldown> 秒} @caster ?failType{type=cooldown}
@@ -69,6 +69,18 @@
   Magic: 0
   Skills:
     - particlesphere{particle=flame;amount=64;radius=3;offY=1;viewDist=32} @caster
+
+粒子圆环技能示例:
+  Cooldown: 1
+  Magic: 0
+  Skills:
+    - particlering{particle=flame;amount=1;radius=3;points=16;ringYaw=45;ringPitch=90;offY=1;viewDist=32} @caster
+
+粒子环绕技能示例:
+  Cooldown: 1
+  Magic: 0
+  Skills:
+    - particleorbital{particle=flame;amount=1;orbitCount=2;radius=2;rotation=8;dur=100;interval=1;ringYaw=0;ringPitch=0;offY=1;viewDist=32} @caster
 
 锤地特效_实体:
   Cooldown: 1

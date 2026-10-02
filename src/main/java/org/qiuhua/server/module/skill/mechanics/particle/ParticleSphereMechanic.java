@@ -1,4 +1,4 @@
-package org.qiuhua.server.module.skill.mechanics;
+package org.qiuhua.server.module.skill.mechanics.particle;
 
 import net.minestom.server.coordinate.Pos;
 import net.minestom.server.coordinate.Vec;

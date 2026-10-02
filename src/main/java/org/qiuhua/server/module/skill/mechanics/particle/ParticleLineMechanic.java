@@ -1,4 +1,4 @@
-package org.qiuhua.server.module.skill.mechanics;
+package org.qiuhua.server.module.skill.mechanics.particle;
 
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;

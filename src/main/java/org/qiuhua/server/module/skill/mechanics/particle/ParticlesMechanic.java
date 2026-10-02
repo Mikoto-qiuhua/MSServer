@@ -1,4 +1,4 @@
-package org.qiuhua.server.module.skill.mechanics;
+package org.qiuhua.server.module.skill.mechanics.particle;
 
 import java.util.Locale;
 
@@ -269,6 +269,19 @@ public class ParticlesMechanic extends AbstractSkillMechanic<ISelector> implemen
     }
 
     /**
+     * 在指定实例中发送指定坐标的粒子，供跨 tick 的目标效果使用。
+     *
+     * @param execution 技能执行实例
+     * @param target 当前实体目标，可为 null
+     * @param position 已计算完成的粒子坐标
+     * @param direction 定向粒子的固定方向，可为 null
+     * @param instance 粒子所属实例
+     */
+    protected void playAtPosition(SkillExecution execution, Entity target, Pos position, Vec direction, Instance instance) {
+        play(execution, target, position, false, direction, instance);
+    }
+
+    /**
      * 解析粒子的 Y 轴偏移量，供组合粒子机制复用。
      *
      * @param execution 技能执行实例
@@ -309,7 +322,14 @@ public class ParticlesMechanic extends AbstractSkillMechanic<ISelector> implemen
     }
 
     private void play(SkillExecution execution, Entity target, Pos targetPosition, boolean applyConfiguredOrigin, Vec directionOverride) {
-        Instance instance = execution.getMetadata().getCaster().getInstance();
+        play(execution, target, targetPosition, applyConfiguredOrigin, directionOverride, null);
+    }
+
+    private void play(SkillExecution execution, Entity target, Pos targetPosition, boolean applyConfiguredOrigin,
+                      Vec directionOverride, Instance instanceOverride) {
+        Instance instance = instanceOverride != null
+                ? instanceOverride
+                : execution.getMetadata().getCaster().getInstance();
         if (instance == null) {
             MSLogger.warn("施法者不在实例中，无法播放粒子");
             return;
