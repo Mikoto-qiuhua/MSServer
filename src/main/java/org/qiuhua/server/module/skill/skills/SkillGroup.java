@@ -274,7 +274,6 @@ public class SkillGroup {
         }
         SkillCooldownChangedEvent skillCooldownChangedEvent = new SkillCooldownChangedEvent(casterEntity, this, cooldown);
         MinecraftServer.getGlobalEventHandler().call(skillCooldownChangedEvent);
-
     }
 
 

@@ -33,7 +33,7 @@ public class ArmorStandModelEntity extends AbstractNoAiEntity {
         axBaseModelData = new AxBaseModelData(model, scale, displayBoxWidth, displayBoxHeight);
 
         armorStandMeta = (ArmorStandMeta) getEntityMeta();
-        armorStandMeta.setInvisible(true);
+        armorStandMeta.setInvisible(false);
         armorStandMeta.setMarker(false);
         armorStandMeta.setHasNoGravity(true);
         armorStandMeta.setSmall(true);
@@ -44,7 +44,7 @@ public class ArmorStandModelEntity extends AbstractNoAiEntity {
         axBaseModelData = new AxBaseModelData(model, scale, displayBoxWidth, displayBoxHeight);
 
         armorStandMeta = (ArmorStandMeta) getEntityMeta();
-        armorStandMeta.setInvisible(true);
+        armorStandMeta.setInvisible(false);
         armorStandMeta.setMarker(false);
         armorStandMeta.setHasNoGravity(true);
         armorStandMeta.setSmall(true);
@@ -53,7 +53,7 @@ public class ArmorStandModelEntity extends AbstractNoAiEntity {
     public ArmorStandModelEntity(){
         super(EntityType.ARMOR_STAND);
         armorStandMeta = (ArmorStandMeta) getEntityMeta();
-        armorStandMeta.setInvisible(true);
+        armorStandMeta.setInvisible(false);
         armorStandMeta.setMarker(false);
         armorStandMeta.setHasNoGravity(true);
         armorStandMeta.setSmall(true);
@@ -73,11 +73,10 @@ public class ArmorStandModelEntity extends AbstractNoAiEntity {
         return super.setInstance(instance, spawnPosition).thenRun(() -> {
             if(axBaseModelData != null){
                 arcartXEntity.setModel(axBaseModelData.getId(), axBaseModelData.getScale());
-                arcartXEntity.playAnimation("spawn", 1, 0, -1);
+                arcartXEntity.playAnimation("spawn", 1, -1, -1);
                 if(axBaseModelData.getDisplayBoxWidth() > 0 && axBaseModelData.getDisplayBoxHeight() > 0){
                     arcartXEntity.setSize(axBaseModelData.getDisplayBoxWidth(), axBaseModelData.getDisplayBoxHeight());
                 }
-                armorStandMeta.setInvisible(false);
             }
         });
     }

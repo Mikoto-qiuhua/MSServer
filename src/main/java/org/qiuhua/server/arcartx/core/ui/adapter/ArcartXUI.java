@@ -1,8 +1,7 @@
 package org.qiuhua.server.arcartx.core.ui.adapter;
 
-import net.minestom.server.entity.Player;
 import org.qiuhua.server.arcartx.core.entity.data.ArcartXPlayer;
-import org.qiuhua.server.arcartx.network.packet.NetworkMessageSender;
+import org.qiuhua.server.arcartx.network.NetworkMessageSender;
 import org.qiuhua.server.arcartx.util.collections.CallBack;
 import org.qiuhua.server.arcartx.util.collections.UICallBack;
 import org.qiuhua.server.module.player.RPGPlayer;

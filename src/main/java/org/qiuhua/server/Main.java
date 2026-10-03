@@ -104,6 +104,7 @@ public class Main {
             DatabaseManager.shutdown();
             JavaScript.shutdown();
             SchedulerManager.shutdown();
+            ArcartX.shutdown();
             MinecraftServer.stopCleanly();
             MSLogger.info("服务器关闭完成");
             System.exit(0);

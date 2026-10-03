@@ -5,6 +5,13 @@ ui:
   #该UI打开的时候隐藏那些HUD​
   hide:
     - player_state
+    - hotbar
+    - experience_bar
+    - item_name
+    - potion_icons
+    - recipe_toast
+    - advancement_toast
+    - tutorial_toast
   #点击或者键盘输入事件是否需要传递给HUD​
   transfer: "false"
   #物品悬浮时的尺寸​
@@ -32,8 +39,60 @@ ui:
     open: |-
       var.magic = 0
       var.maxMagic = 0
+      var.技能槽位冷却 = {}
+    tick: |-
+      if(val.动作栏消息自适应布局['消息背景']['进度条'].width > 499 ){
+        if(val.动作栏消息自适应布局.visible){
+          val.动作栏消息自适应布局['消息背景'].alpha = Lerp(1, 0, 500)
+          val.动作栏消息自适应布局['消息背景']['内容'].texts = ""
+          val.动作栏消息自适应布局['消息背景']['进度条'].width = 0
+          async{
+            Thread.sleep(500)
+            val.动作栏消息自适应布局.visible = false
+          }
+        }
+      }
 
   packetHandler:
+
+    ActionBarMessagePacket: |-
+      //Message.chat(packet)
+      if(!val.动作栏消息自适应布局.visible){
+        val.动作栏消息自适应布局['消息背景'].alpha = Lerp(0, 1, 500)
+        val.动作栏消息自适应布局.visible = true
+      }
+      time = packet['message']['second'] * 1000
+      message = packet['message']['message']
+      val.动作栏消息自适应布局['消息背景']['内容'].texts = message
+      val.动作栏消息自适应布局['消息背景']['进度条'].width = Lerp(0, 500, time)
+
+
+    SkillCoolDownsPacket: |-
+      //Message.chat(packet)
+      for(技能冷却数据 in packet['message']){
+        技能槽位ID = 技能冷却数据['skillSlotId']
+        冷却时间 = 技能冷却数据['coolDown']
+        槽位组件 = val.技能栏自适应布局['技能槽位布局'][技能槽位ID]
+        if(槽位组件 != null){
+          槽位组件['冷却叠加层'].alpha = Lerp(1, 0, 冷却时间*1000)
+          var.技能槽位冷却.put(技能槽位ID, Lerp(冷却时间, 0, 冷却时间*1000))
+        }
+      }
+
+    SkillSlotDataPacket: |-
+      //Message.chat(packet)
+      for(技能槽位ID,槽位数据 in packet['message']){
+        槽位组件 = val.技能栏自适应布局['技能槽位布局'][技能槽位ID]
+        if(槽位组件 != null){
+          槽位组件.normal = "ui/player/skillbar/skill/{槽位数据['meta']['技能图标']}.png"
+          //这里如果槽位空了 则移除冷却叠加层
+          if(槽位数据['skillId'].isEmpty()){
+            槽位组件['冷却叠加层'].alpha = 0
+            var.技能槽位冷却.put(技能槽位ID, Lerp(冷却时间, 0, 冷却时间*1000))
+          }
+        }
+      }
+
     MagicPacket: |-
       var.magic = packet['message']['magic']
       var.maxMagic = packet['message']['maxMagic']
@@ -49,13 +108,6 @@ ui:
       顶部消息组件['进度条'].width = Lerp(0, 1000, time)
       顶部消息组件.time = time
       顶部消息组件.uuid = uuid
-
-    GameModeChangePacket: |-
-      if(packet['message']['mode'] != 'CREATIVE'){
-        val.状态栏自适应布局.visible = true
-      }else{
-        val.状态栏自适应布局.visible = false
-      }
 
 
 template:
@@ -98,14 +150,280 @@ template:
           x: "500"
           y: "13"
           fontSize: "50"
-          center: true
+          center: "true"
           alpha: "self.parent().alpha"
+          shadow: "true"
 
 
 
 
 
 controls:
+  技能栏自适应布局:
+    val: "技能栏自适应布局"
+    type: "adaptive"
+    attribute:
+      point: "~bottom_center"
+      width: "1920"
+      height: "1080"
+    children:
+      技能槽位布局:
+        type: "HStack"
+        attribute:
+          spaceBetween: "30"
+          point: "~bottom_center"
+          x: "0"
+          y: "-160"
+        children:
+          技能槽位1:
+            type: "Texture"
+            attribute:
+              y: "0"
+              x: "0"
+              width: "64"
+              height: "64"
+            children:
+              冷却叠加层:
+                type: "Texture"
+                attribute:
+                  y: "0"
+                  x: "0"
+                  width: "64"
+                  height: "64"
+                  normal: "~60,60,60"
+                  alpha: "0"
+              冷却倒计时:
+                type: "Text"
+                attribute:
+                  x: "32"
+                  y: "16"
+                  fontSize: "50"
+                  alpha: "1"
+                  shadow: "true"
+                  center: "true"
+                  texts: "var.技能槽位冷却.get('技能槽位1') > 0 ? Cast.toDouble(var.技能槽位冷却.get('技能槽位1')).round(1) : ''"
+              技能框:
+                type: "Texture"
+                attribute:
+                  y: "0"
+                  x: "0"
+                  width: "64"
+                  height: "64"
+                  normal: "~ui/player/skillbar/slot.png"
+              按键名称:
+                type: "Text"
+                attribute:
+                  x: "32"
+                  y: "50"
+                  fontSize: "50"
+                  alpha: "1"
+                  center: "true"
+                  shadow: "true"
+                  texts: "Keyboard.getKeyBindingKeyName('技能槽位1')"
+          技能槽位2:
+            type: "Texture"
+            attribute:
+              y: "0"
+              x: "0"
+              width: "64"
+              height: "64"
+            children:
+              冷却叠加层:
+                type: "Texture"
+                attribute:
+                  y: "0"
+                  x: "0"
+                  width: "64"
+                  height: "64"
+                  normal: "~60,60,60"
+                  alpha: "0"
+              冷却倒计时:
+                type: "Text"
+                attribute:
+                  x: "32"
+                  y: "16"
+                  fontSize: "50"
+                  alpha: "1"
+                  shadow: "true"
+                  center: "true"
+                  texts: "var.技能槽位冷却.get('技能槽位2') > 0 ? Cast.toDouble(var.技能槽位冷却.get('技能槽位2')).round(1) : ''"
+              技能框:
+                type: "Texture"
+                attribute:
+                  y: "0"
+                  x: "0"
+                  width: "64"
+                  height: "64"
+                  normal: "~ui/player/skillbar/slot.png"
+              按键名称:
+                type: "Text"
+                attribute:
+                  x: "32"
+                  y: "50"
+                  fontSize: "50"
+                  shadow: "true"
+                  alpha: "1"
+                  center: "true"
+                  texts: "Keyboard.getKeyBindingKeyName('技能槽位2')"
+          技能槽位3:
+            type: "Texture"
+            attribute:
+              y: "0"
+              x: "0"
+              width: "64"
+              height: "64"
+            children:
+              冷却叠加层:
+                type: "Texture"
+                attribute:
+                  y: "0"
+                  x: "0"
+                  width: "64"
+                  height: "64"
+                  normal: "~60,60,60"
+                  alpha: "0"
+              冷却倒计时:
+                type: "Text"
+                attribute:
+                  x: "32"
+                  y: "16"
+                  fontSize: "50"
+                  alpha: "1"
+                  shadow: "true"
+                  center: "true"
+                  texts: "var.技能槽位冷却.get('技能槽位3') > 0 ? Cast.toDouble(var.技能槽位冷却.get('技能槽位3')).round(1) : ''"
+              技能框:
+                type: "Texture"
+                attribute:
+                  y: "0"
+                  x: "0"
+                  width: "64"
+                  height: "64"
+                  normal: "~ui/player/skillbar/slot.png"
+              按键名称:
+                type: "Text"
+                attribute:
+                  x: "32"
+                  y: "50"
+                  shadow: "true"
+                  fontSize: "50"
+                  alpha: "1"
+                  center: "true"
+                  texts: "Keyboard.getKeyBindingKeyName('技能槽位3')"
+          技能槽位4:
+            type: "Texture"
+            attribute:
+              y: "0"
+              x: "0"
+              width: "64"
+              height: "64"
+            children:
+              冷却叠加层:
+                type: "Texture"
+                attribute:
+                  y: "0"
+                  x: "0"
+                  width: "64"
+                  height: "64"
+                  normal: "~60,60,60"
+                  alpha: "0"
+              冷却倒计时:
+                type: "Text"
+                attribute:
+                  x: "32"
+                  y: "16"
+                  fontSize: "50"
+                  alpha: "1"
+                  shadow: "true"
+                  center: "true"
+                  texts: "var.技能槽位冷却.get('技能槽位4') > 0 ? Cast.toDouble(var.技能槽位冷却.get('技能槽位4')).round(1) : ''"
+              技能框:
+                type: "Texture"
+                attribute:
+                  y: "0"
+                  x: "0"
+                  width: "64"
+                  height: "64"
+                  normal: "~ui/player/skillbar/slot.png"
+              按键名称:
+                type: "Text"
+                attribute:
+                  x: "32"
+                  y: "50"
+                  shadow: "true"
+                  fontSize: "50"
+                  alpha: "1"
+                  center: "true"
+                  texts: "Keyboard.getKeyBindingKeyName('技能槽位4')"
+  状态栏自适应布局:
+    val: "状态栏自适应布局"
+    type: "adaptive"
+    attribute:
+      point: "~bottom_center"
+      width: "1920"
+      height: "1080"
+    children:
+      生命值背景:
+        type: "Texture"
+        attribute:
+          point: "~bottom_center"
+          y: "-75"
+          x: "0"
+          width: "560"
+          height: "32"
+          normal: "~ui/player/player_hp_0.png"
+        children:
+          生命值填充条:
+            type: "Progress"
+            attribute:
+              y: "0"
+              x: "0"
+              progress: "Player.getHealth() / Player.getMaxHealth()"
+              mode: "0"
+              width: "560"
+              height: "32"
+              texture: "~ui/player/player_hp_1.png"
+          数值:
+            type: "Text"
+            attribute:
+              x: "280"
+              y: "2"
+              fontSize: "50"
+              alpha: "1"
+              shadow: "true"
+              center: "true"
+              texts: "Player.getHealth().round(0)"
+      魔力值背景:
+        type: "Texture"
+        attribute:
+          point: "~bottom_center"
+          y: "-40"
+          x: "0"
+          width: "560"
+          height: "32"
+          normal: "~ui/player/player_mp_0.png"
+        children:
+          魔力值填充条:
+            type: "Progress"
+            attribute:
+              y: "0"
+              x: "0"
+              progress: "var.magic / var.maxMagic"
+              mode: "0"
+              width: "560"
+              height: "32"
+              texture: "~ui/player/player_mp_1.png"
+          数值:
+            type: "Text"
+            attribute:
+              x: "280"
+              y: "2"
+              fontSize: "50"
+              alpha: "1"
+              center: "true"
+              shadow: "true"
+              texts: "var.magic.round(0)"
+
   顶部消息通道自适应布局:
     type: "adaptive"
     attribute:
@@ -122,75 +440,41 @@ controls:
           y: "100"
           spaceBetween: 10
 
-
-  状态栏自适应布局:
-    val: "状态栏自适应布局"
+  动作栏消息自适应布局:
+    val: 动作栏消息自适应布局
     type: "adaptive"
     attribute:
       point: "~bottom_center"
       width: "1920"
       height: "1080"
+      visible: "false"
     children:
-      生命值背景:
+      消息背景:
         type: "Texture"
         attribute:
           point: "~bottom_center"
-          y: "-68"
+          y: "-200"
           x: "0"
-          scale: "4"
-          width: "140"
-          height: "8"
-          normal: "~ui/player/player_hp_0.png"
+          width: "500"
+          height: "40"
+          normal: "~60,60,60,200"
+          alpha: "0"
         children:
-          生命值填充条:
-            type: "Progress"
+          进度条:
+            type: "Texture"
             attribute:
-              y: "0"
+              y: "38"
               x: "0"
-              scale: "4"
-              progress: "Player.getHealth() / Player.getMaxHealth()"
-              mode: "0"
-              width: "140"
-              height: "8"
-              texture: "~ui/player/player_hp_1.png"
-          数值:
+              width: "0"
+              height: "2"
+              normal: "~255,186,0,255"
+              alpha: "self.parent().alpha"
+          内容:
             type: "Text"
             attribute:
-              x: "280"
-              y: "2"
-              fontSize: "50"
-              alpha: "1"
-              center: "true"
-              texts: "Player.getHealth().round(0)"
-      魔力值背景:
-        type: "Texture"
-        attribute:
-          point: "~bottom_center"
-          y: "-40"
-          x: "0"
-          scale: "4"
-          width: "140"
-          height: "6"
-          normal: "~ui/player/player_mp_0.png"
-        children:
-          魔力值填充条:
-            type: "Progress"
-            attribute:
-              y: "0"
-              x: "0"
-              scale: "4"
-              progress: "var.magic / var.maxMagic"
-              mode: "0"
-              width: "140"
-              height: "6"
-              texture: "~ui/player/player_mp_1.png"
-          数值:
-            type: "Text"
-            attribute:
-              x: "280"
-              y: "2"
+              x: "250"
+              y: "8"
               fontSize: "40"
-              alpha: "1"
               center: "true"
-              texts: "var.magic.round(0)"
-
+              shadow: "true"
+              alpha: "self.parent().alpha"

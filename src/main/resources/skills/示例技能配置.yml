@@ -348,16 +348,16 @@
       - Message{msg=结束} @caster
       ]} @caster
 
-# 测试18：projectile 行内命中实体回调
+# 测试18：高速 projectile 行内命中实体回调
 # 测试方式：玩家朝目标实体释放
-# 预期：命中后目标实体收到"命中实体"并受到伤害
+# 预期：抛射物单 tick 越过目标时仍触发命中，目标实体收到"命中实体"
 行内测试_抛射命中:
   Cooldown: 0
   Magic: 0
   Skills:
     - projectile{onHitEntity=[
       - Message{msg=命中实体} @trigger
-      ];offY=0.5;spd=2;dur=60;stopEntity=true;showHitBox=true} @forward{d=5}
+      ];offY=0.5;spd=30;dur=60;stopEntity=true;showHitBox=true} @forward{d=5}
 
 # 测试19：totem 行内 tick 回调
 # 测试方式：玩家释放

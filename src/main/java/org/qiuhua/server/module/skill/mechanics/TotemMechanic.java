@@ -259,10 +259,10 @@ public class TotemMechanic extends AbstractSkillMechanic<ISelector> implements I
     /**
      * 碰撞检测的范围
      */
-    @ConfigField(value = "queryMargin", defaultValue = "32")
+    @ConfigField(value = "queryMargin", defaultValue = "16")
     @Getter @Setter
     @Accessors(chain=true)
-    private String queryMargin = "32";
+    private String queryMargin = "16";
 
     private PlaceholderInt intervalPlaceholder;
     private PlaceholderInt durationPlaceholder;

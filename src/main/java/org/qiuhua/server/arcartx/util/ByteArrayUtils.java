@@ -192,5 +192,11 @@ public class ByteArrayUtils {
         return output.toByteArray();
     }
 
+    /** 释放出站编码工作线程持有的原生压缩器资源。 */
+    public static void releaseCompressionResources() {
+        Deflater deflater = deflaterPool.get();
+        deflater.end();
+        deflaterPool.remove();
+    }
 
 }

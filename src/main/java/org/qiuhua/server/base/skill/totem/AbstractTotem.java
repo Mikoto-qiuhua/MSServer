@@ -216,7 +216,7 @@ public abstract class AbstractTotem extends ArmorStandModelEntity {
     @Getter
     @Setter
     @Accessors(chain=true)
-    protected double queryMargin = 32;
+    protected double queryMargin = 16;
 
     /**
      * 当前图腾实例持有的克隆 SkillMetadata

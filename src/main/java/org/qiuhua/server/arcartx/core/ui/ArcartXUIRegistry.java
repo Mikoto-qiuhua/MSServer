@@ -4,7 +4,7 @@ import net.minestom.server.MinecraftServer;
 import org.jetbrains.annotations.Nullable;
 import org.qiuhua.server.arcartx.core.config.ui.type.UI;
 import org.qiuhua.server.arcartx.core.ui.adapter.ArcartXUI;
-import org.qiuhua.server.arcartx.network.packet.NetworkMessageSender;
+import org.qiuhua.server.arcartx.network.NetworkMessageSender;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.yaml.file.YamlConfiguration;
 

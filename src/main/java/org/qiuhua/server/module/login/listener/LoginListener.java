@@ -4,7 +4,7 @@ import net.minestom.server.MinecraftServer;
 import net.minestom.server.entity.GameMode;
 import net.minestom.server.event.player.*;
 import org.qiuhua.server.arcartx.event.client.ClientChannelEvent;
-import org.qiuhua.server.arcartx.network.packet.NetworkMessageSender;
+import org.qiuhua.server.arcartx.network.NetworkMessageSender;
 import org.qiuhua.server.base.world.AbstractWorldInstance;
 import org.qiuhua.server.arcartx.event.client.ClientInitializedEvent;
 import org.qiuhua.server.module.database.DatabaseManager;

@@ -51,7 +51,9 @@ public class SkillSlot extends AbstractSlotData {
      */
     private void setSkillCooldowns(){
         if(skillData == null || skillData.getSkillId() == null || skillData.getSkillId().isEmpty()) return;
+        //获取技能当前的冷却
         double nowCd = SkillManager.getCooldowns(skillData.getSkillId(), rpgPlayer);
+        //如果当前的冷却小于槽位切换的惩罚冷却 则使用槽位切换的惩罚冷却，否则仅重新发送技能cd包
         if(nowCd <= PlayerConfig.skillSlotCoolDown){
             SkillManager.setCooldowns(skillData.getSkillId(), rpgPlayer, PlayerConfig.skillSlotCoolDown);
         }

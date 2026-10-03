@@ -2,7 +2,7 @@ package org.qiuhua.server.arcartx.core.controller;
 
 import net.minestom.server.MinecraftServer;
 import org.qiuhua.server.arcartx.core.config.animation.Controller;
-import org.qiuhua.server.arcartx.network.packet.NetworkMessageSender;
+import org.qiuhua.server.arcartx.network.NetworkMessageSender;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.yaml.file.YamlConfiguration;
 

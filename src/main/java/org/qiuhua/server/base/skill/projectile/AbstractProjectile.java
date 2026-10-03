@@ -25,6 +25,7 @@ import org.qiuhua.server.utils.TimeUtils;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Iterator;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -311,13 +312,18 @@ public abstract class AbstractProjectile extends ArmorStandModelEntity {
     @Getter
     @Setter
     @Accessors(chain=true)
-    protected double queryMargin = 32;
+    protected double queryMargin = 16;
 
 
     /**
      * 上一帧位置（用于碰撞检测）
      */
     private Pos previousPosition;
+
+    /**
+     * 命中回调期间的路径采样位置，其他时间为空。
+     */
+    private Pos collisionPoint;
 
 
     public AbstractProjectile(){
@@ -467,16 +473,8 @@ public abstract class AbstractProjectile extends ArmorStandModelEntity {
 
         teleport(newPos);
 
-        // 移动后立即进行碰撞检测
-        //是否检查方块
-        if(inBlock){
-            callBlockCollision();
-        }
-        if(!canContinueUpdate()) return;
-        //对于实体的命中需要开启其中一个才会进行计算碰撞
-        if(inPlayer || inEntity){
-            callEntityCollision();
-        }
+        // 沿本 tick 的位移逐段检测，避免高速抛射物越过目标。
+        checkPathCollisions(currentPos, newPos);
         if(!canContinueUpdate()) return;
 
         // 按配置间隔执行 onTick 回调
@@ -500,6 +498,15 @@ public abstract class AbstractProjectile extends ArmorStandModelEntity {
      */
     private boolean canContinueUpdate(){
         return !isRemoved() && getInstance() != null;
+    }
+
+    /**
+     * 获取当前命中采样位置；非命中回调期间返回实体当前位置。
+     *
+     * @return 当前命中位置或抛射物位置
+     */
+    protected Pos getCollisionPoint() {
+        return collisionPoint != null ? collisionPoint : getPosition();
     }
 
 
@@ -625,64 +632,92 @@ public abstract class AbstractProjectile extends ArmorStandModelEntity {
 
 
     /**
-     * 实体碰撞检测
+     * 按碰撞箱最短边的一半采样飞行路径，候选实体只查询一次。
      */
-    private void callEntityCollision() {
-        Collection<Entity> entities = getInstance().getNearbyEntities(position, Math.max(0.0, queryMargin));
-        Long time = TimeUtils.systemTimestamp();
-        for (Entity entity : entities) {
-            if (boundingBox.intersectEntity(position, entity)) {
-                //过滤自己
-                if(entity == this) continue;
-                if(entity instanceof AbstractAiEntity || entity instanceof Player){
-                    //跳过施法者
-                    if(!inShooter && entity == shooter) continue;
+    private void checkPathCollisions(Pos start, Pos end) {
+        boolean checkEntities = inPlayer || inEntity;
+        if (!inBlock && !checkEntities) return;
 
-                    //如果没开命中玩家 并且实体是玩家类型 那就跳过
-                    if(!inPlayer && entity instanceof Player) continue;
+        Vec movement = end.sub(start).asVec();
+        double length = movement.length();
+        double step = Math.min(boundingBox.width(), Math.min(boundingBox.height(), boundingBox.depth())) / 2.0;
+        if (!(step > 0)) step = 0.25;
+        int samples = Math.max(1, (int) Math.ceil(length / step));
 
-                    //如果没开命中实体 并且是非玩家类型 那就跳过
-                    if(!inEntity && !(entity instanceof Player)) continue;
+        Collection<Entity> entities = List.of();
+        if (checkEntities) {
+            Point midpoint = start.add(movement.mul(0.5));
+            double range = Math.max(0.0, queryMargin) + length / 2.0;
+            entities = new ArrayList<>(getInstance().getNearbyEntities(midpoint, range));
+            entities.removeIf(entity -> !(entity instanceof AbstractAiEntity || entity instanceof Player));
+        }
+        if (!inBlock && entities.isEmpty()) return;
 
-                    //如果上一次命中小于间隔那就跳过
-                    if(hitEntityCache.containsKey(entity) && (time - hitEntityCache.get(entity)) < hitDelay) continue;
+        long time = TimeUtils.systemTimestamp();
+        Pos previousBlockSample = null;
+        for (int i = 1; i <= samples; i++) {
+            Pos sample = i == samples ? end : start.add(movement.mul((double) i / samples)).withView(end.yaw(), end.pitch());
+            if (inBlock && (previousBlockSample == null || !sample.sameBlock(previousBlockSample))) {
+                callBlockCollision(sample, time);
+                previousBlockSample = sample;
+            }
+            if (!canContinueUpdate()) return;
+            if (checkEntities) callEntityCollision(sample, entities, time);
+            if (!canContinueUpdate()) return;
+        }
+    }
 
-                    //检查是否可命中
-                    if(!canHitEntity(entity)) continue;
+    /**
+     * 检查路径采样点与候选实体的碰撞，同一实体在当前 tick 只命中一次。
+     */
+    private void callEntityCollision(Pos sample, Collection<Entity> entities, long time) {
+        for (Iterator<Entity> iterator = entities.iterator(); iterator.hasNext(); ) {
+            Entity entity = iterator.next();
+            if (!inShooter && entity == shooter) continue;
+            if (!inPlayer && entity instanceof Player) continue;
+            if (!inEntity && !(entity instanceof Player)) continue;
+            if (!boundingBox.intersectEntity(sample, entity)) continue;
 
-                    hitEntityCache.put(entity, time);
-                    onHitEntity(entity);
-                    //启用实体碰撞停止的话则碰到第一个实体就结束
-                    if(stopAtEntity){
-                        remove();
-                        return;
-                    }
+            Long lastHit = hitEntityCache.get(entity);
+            if (lastHit != null && time - lastHit < hitDelay) continue;
+            if (!canHitEntity(entity)) continue;
+
+            iterator.remove();
+            hitEntityCache.put(entity, time);
+            Pos previousCollisionPoint = collisionPoint;
+            collisionPoint = sample;
+            try {
+                onHitEntity(entity);
+                if (!canContinueUpdate()) return;
+                if (stopAtEntity) {
+                    remove();
+                    return;
                 }
+            } finally {
+                collisionPoint = previousCollisionPoint;
             }
         }
     }
 
-
     /**
-     * 方块碰撞检测
+     * 检查路径采样点所在的方块。
      */
-    private void callBlockCollision() {
-        Instance instance = getInstance();
-        if(!canContinueUpdate()) return;
-        Block block = instance.getBlock(getPosition());
-        if(block.isSolid()){
-            Long time = TimeUtils.systemTimestamp();
-            //如果上一次命中小于间隔那就跳过
-            if(hitBlockCache.containsKey(block) && (time - hitBlockCache.get(block)) < hitDelay){
-                return;
-            }
-            hitBlockCache.put(block, time);
+    private void callBlockCollision(Pos sample, long time) {
+        Block block = instance.getBlock(sample);
+        if (!block.isSolid()) return;
+
+        Long lastHit = hitBlockCache.get(block);
+        if (lastHit != null && time - lastHit < hitDelay) return;
+
+        hitBlockCache.put(block, time);
+        Pos previousCollisionPoint = collisionPoint;
+        collisionPoint = sample;
+        try {
             onHitBlock(block);
-            //启用方块碰撞停止的话 在触碰到第一个方块时就结束
-            if(stopAtBlock){
-                remove();
-                return;
-            }
+            if (!canContinueUpdate()) return;
+            if (stopAtBlock) remove();
+        } finally {
+            collisionPoint = previousCollisionPoint;
         }
     }
 

@@ -2,19 +2,16 @@ package org.qiuhua.server.base.world;
 
 import lombok.Getter;
 
-import lombok.Setter;
 import net.kyori.adventure.key.Key;
 import net.minestom.server.MinecraftServer;
 import net.minestom.server.coordinate.Pos;
 import net.minestom.server.entity.Player;
 import net.minestom.server.event.instance.InstanceChunkLoadEvent;
-import net.minestom.server.event.player.PlayerRespawnEvent;
 import net.minestom.server.instance.Chunk;
 import net.minestom.server.instance.InstanceContainer;
 import net.minestom.server.instance.LightingChunk;
 import net.minestom.server.instance.anvil.AnvilLoader;
 import net.minestom.server.timer.TaskSchedule;
-import net.minestom.server.utils.chunk.ChunkUtils;
 import net.minestom.server.world.DimensionType;
 import org.jetbrains.annotations.NotNull;
 import org.qiuhua.server.base.entity.AbstractEntityCache;
@@ -32,8 +29,6 @@ import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.FileUtils;
 import org.qiuhua.server.utils.TimeUtils;
 import org.qiuhua.server.utils.logger.MSLogger;
-import org.qiuhua.server.utils.scheduler.SchedulerManager;
-import org.qiuhua.server.utils.script.JavaScript;
 
 
 import java.io.File;

@@ -6,7 +6,7 @@ import lombok.Setter;
 import net.minestom.server.MinecraftServer;
 import org.qiuhua.server.arcartx.event.client.ClientEntityJoinEvent;
 import org.qiuhua.server.arcartx.event.client.ClientInitializedEvent;
-import org.qiuhua.server.arcartx.network.packet.NetworkMessageSender;
+import org.qiuhua.server.arcartx.network.NetworkMessageSender;
 import org.qiuhua.server.module.player.RPGPlayer;
 
 import java.util.HashSet;

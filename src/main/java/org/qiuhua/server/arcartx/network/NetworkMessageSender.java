@@ -1,10 +1,11 @@
-package org.qiuhua.server.arcartx.network.packet;
+package org.qiuhua.server.arcartx.network;
 
-import io.netty.buffer.ByteBuf;
-import io.netty.buffer.Unpooled;
 import net.minestom.server.MinecraftServer;
+import net.minestom.server.entity.Player;
 import net.minestom.server.instance.Instance;
 import net.minestom.server.item.ItemStack;
+import net.minestom.server.network.player.PlayerConnection;
+import net.minestom.server.thread.Acquirable;
 import org.qiuhua.server.arcartx.core.config.camera.CameraElement;
 import org.qiuhua.server.arcartx.core.config.camera.SceneCamera;
 import org.qiuhua.server.arcartx.core.config.camera.SceneCameraFolder;
@@ -13,13 +14,10 @@ import org.qiuhua.server.arcartx.core.effect.data.EffectPosition;
 import org.qiuhua.server.arcartx.core.effect.data.WorldTextureBuilder;
 import org.qiuhua.server.arcartx.core.entity.data.ArcartXPlayer;
 import org.qiuhua.server.arcartx.event.client.ClientInitializedEvent;
-import org.qiuhua.server.arcartx.network.BaseMessage;
 import org.qiuhua.server.arcartx.network.encryptor.AESEncryptor;
-import org.qiuhua.server.arcartx.network.encryptor.Base64Encryptor;
 import org.qiuhua.server.arcartx.network.message.DecodeType;
 import org.qiuhua.server.arcartx.network.message.MessageID;
 import org.qiuhua.server.arcartx.network.packet.server.*;
-import org.qiuhua.server.arcartx.util.ByteArrayUtils;
 import org.qiuhua.server.arcartx.util.JsonUtils;
 
 import org.qiuhua.server.module.player.RPGPlayer;
@@ -27,14 +25,11 @@ import org.qiuhua.server.utils.logger.MSLogger;
 import org.qiuhua.server.utils.scheduler.SchedulerManager;
 
 import java.nio.charset.StandardCharsets;
+import java.security.Key;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class NetworkMessageSender {
-
-    private static int id;
-
-    private static final String CHANNEL_NAME = "arcartx:main";
 
     private static final AtomicInteger idCounter = new AtomicInteger(0);
 
@@ -956,7 +951,8 @@ public class NetworkMessageSender {
     }
 
     /**
-     * 同步发送数据包（确保在主线程执行）
+     * 在调用线程序列化消息，并在玩家所属 tick 线程捕获密钥和连接快照。
+     * 编码与发送由有界工作池完成。
      *
      * @param rpgPlayer     目标玩家
      * @param messageID  消息 ID 枚举
@@ -964,7 +960,7 @@ public class NetworkMessageSender {
      * @param packet     服务端数据包对象
      */
     public static void sendPacketSync(RPGPlayer rpgPlayer, MessageID messageID, DecodeType decodeType, ServerPacket packet) {
-        buildAndSend(rpgPlayer, messageID, decodeType, packet);
+        preparePacket(rpgPlayer, messageID, decodeType, packet);
     }
 
     /**
@@ -977,99 +973,31 @@ public class NetworkMessageSender {
      */
     public static void sendPacketAsync(RPGPlayer rpgPlayer, MessageID messageID, DecodeType decodeType, ServerPacket packet) {
         SchedulerManager.submitAsync(()->{
-            buildAndSend(rpgPlayer, messageID, decodeType, packet);
+            preparePacket(rpgPlayer, messageID, decodeType, packet);
         });
     }
 
     /**
-     * 构建并发送数据包
+     * 准备数据包：根据解码类型决定是否获取 AES 密钥，然后提交到连接。
      *
-     * @param rpgPlayer     目标玩家
+     * @param rpgPlayer 玩家
      * @param messageID  消息 ID
-     * @param decodeType 编码类型
-     * @param packet     数据包对象
+     * @param decodeType 解码类型
+     * @param packet     服务端数据包
      */
-    private static void buildAndSend(RPGPlayer rpgPlayer, MessageID messageID, DecodeType decodeType, ServerPacket packet) {
-        List<BaseMessage> messages = createMessage(message -> {
-            message.setType(decodeType.getId());
-            message.setCode(messageID.getId());
-            message.setId(getNextID());
-
-            if(decodeType == DecodeType.AES){
-                ArcartXPlayer axPlayer = rpgPlayer.getArcartXEntity();
-                if(axPlayer != null && axPlayer.getEncryptor() != null){
-                    AESEncryptor encryptor = axPlayer.getEncryptor();
-                    String json = JsonUtils.toJson(packet);
-                    String encrypted = encryptor.encode(json);
-                    message.setMessage(encrypted);
-                }
-            }else{
-                String json = JsonUtils.toJson(packet);
-                String base64 = Base64Encryptor.base64Encrypt(json);
-                message.setMessage(base64);
+    private static void preparePacket(RPGPlayer rpgPlayer, MessageID messageID, DecodeType decodeType, ServerPacket packet) {
+        Key aesKey = null;
+        if (decodeType == DecodeType.AES) {
+            ArcartXPlayer axPlayer = rpgPlayer.getArcartXEntity();
+            AESEncryptor encryptor = axPlayer == null ? null : axPlayer.getEncryptor();
+            aesKey = encryptor == null ? null : encryptor.getAesKey();
+            if (aesKey == null) {
+                return;
             }
-        });
-
-        for(BaseMessage msg : messages){
-            String json = JsonUtils.toJson(msg);
-            byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
-            byte[] compressed = ByteArrayUtils.compressIfNeeded(bytes);
-            ByteBuf buf = Unpooled.buffer(compressed.length + 1);
-            buf.writeByte(32); //压缩标志
-            buf.writeBytes(compressed);
-            rpgPlayer.sendPluginMessage(CHANNEL_NAME, buf.array());
-            buf.release();
         }
-    }
-
-
-    /**
-     * 生成消息列表（自动分片）
-     *
-     * @param writer 消息写入器
-     * @return BaseMessage 列表
-     */
-    private static List<BaseMessage> createMessage(IPacketWriter writer) {
-        BaseMessage message = new BaseMessage();
-        writer.write(message);
-        List<BaseMessage> result = new ArrayList<>();
-        String content = message.getMessage();
-        if (content.length() > 30000) {
-            int size = content.length() / 30000 + (content.length() % 30000 > 0 ? 1 : 0);
-            for (int part = 0; part < size; part++) {
-                BaseMessage mul = getBaseMessage(message, part, size);
-                result.add(mul);
-            }
-        } else {
-            result.add(message);
-        }
-        return result;
-    }
-
-    /**
-     * 获取分片后的消息
-     *
-     * @param original 原始消息
-     * @param part     当前分片索引（从 0 开始）
-     * @param size     总分片数
-     * @return 分片后的 BaseMessage
-     */
-    private static BaseMessage getBaseMessage(BaseMessage original, int part, int size) {
-        BaseMessage mul = new BaseMessage();
-        mul.setType(original.getType());
-        mul.setId(original.getId());
-        mul.setCode(original.getCode());
-        String content = original.getMessage();
-        String cut;
-        if (part + 1 == size) {
-            cut = content.substring(30000 * part);
-        } else {
-            cut = content.substring(30000 * part, 30000 * (part + 1));
-        }
-        mul.setMessage(cut);
-        mul.setPart(part);
-        mul.setSize(size);
-        return mul;
+        PlayerConnection connection = rpgPlayer.getPlayerConnection();
+        String packetJson = JsonUtils.toJson(packet);
+        OutgoingPacketDispatcher.submit(rpgPlayer.getUuid(), connection, new OutgoingPacket(getNextID(), messageID.getId(), decodeType, packetJson, aesKey, packetJson.getBytes(StandardCharsets.UTF_8).length));
     }
 
     /**
@@ -1080,18 +1008,4 @@ public class NetworkMessageSender {
     private static int getNextID() {
         return idCounter.getAndIncrement();
     }
-
-
-    /**
-     * 内部函数式接口，用于写入 BaseMessage
-     */
-    @FunctionalInterface
-    private interface IPacketWriter {
-        void write(BaseMessage message);
-    }
-
-
-
-
-
 }

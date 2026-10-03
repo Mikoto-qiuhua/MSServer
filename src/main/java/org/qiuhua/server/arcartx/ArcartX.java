@@ -1,7 +1,5 @@
 package org.qiuhua.server.arcartx;
 
-import net.minestom.server.MinecraftServer;
-import net.minestom.server.entity.Player;
 import org.qiuhua.server.arcartx.core.config.Setting;
 import org.qiuhua.server.arcartx.core.config.animation.ControllerFolder;
 import org.qiuhua.server.arcartx.core.config.bossbar.BossBarFolder;
@@ -21,7 +19,8 @@ import org.qiuhua.server.arcartx.core.config.ui.folder.TipFolder;
 import org.qiuhua.server.arcartx.core.config.waypoint.WaypointFolder;
 import org.qiuhua.server.arcartx.core.keybind.ArcartXKeyBindRegistry;
 import org.qiuhua.server.arcartx.network.NetWorkManager;
-import org.qiuhua.server.arcartx.network.packet.NetworkMessageSender;
+import org.qiuhua.server.arcartx.network.NetworkMessageSender;
+import org.qiuhua.server.arcartx.network.OutgoingPacketDispatcher;
 import org.qiuhua.server.arcartx.listener.ArcartXListener;
 import org.qiuhua.server.arcartx.util.collections.KeyCallBack;
 import org.qiuhua.server.base.config.ConfigManager;
@@ -76,6 +75,8 @@ public class ArcartX {
 
     }
 
-
-
+    /** 关闭 ArcartX 的出站消息处理资源。 */
+    public static void shutdown() {
+        OutgoingPacketDispatcher.shutdown();
+    }
 }

@@ -3,9 +3,7 @@ package org.qiuhua.server.arcartx.listener;
 import net.minestom.server.MinecraftServer;
 import net.minestom.server.entity.Entity;
 import net.minestom.server.entity.Player;
-import net.minestom.server.event.entity.EntityDamageEvent;
 import net.minestom.server.event.player.PlayerDisconnectEvent;
-import net.minestom.server.event.player.PlayerEntityInteractEvent;
 import net.minestom.server.event.player.PlayerSpawnEvent;
 import org.qiuhua.server.arcartx.core.config.Setting;
 import org.qiuhua.server.arcartx.core.entity.IArcartXEntity;
@@ -13,13 +11,11 @@ import org.qiuhua.server.arcartx.core.entity.data.ArcartXPlayer;
 import org.qiuhua.server.arcartx.event.client.ClientChannelEvent;
 import org.qiuhua.server.arcartx.event.client.ClientEntityJoinEvent;
 import org.qiuhua.server.arcartx.event.client.ClientInitializedEvent;
-import org.qiuhua.server.arcartx.network.packet.NetworkMessageSender;
+import org.qiuhua.server.arcartx.network.OutgoingPacketDispatcher;
+import org.qiuhua.server.arcartx.network.NetworkMessageSender;
 import org.qiuhua.server.module.login.event.JoinServerEvent;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.module.player.event.PlayerJumpEvent;
-import org.qiuhua.server.utils.logger.MSLogger;
-
-import java.util.UUID;
 
 public class ArcartXListener {
 
@@ -96,6 +92,7 @@ public class ArcartXListener {
      */
     public void onPlayerDisconnectEvent(PlayerDisconnectEvent event){
         Player player = event.getPlayer();
+        OutgoingPacketDispatcher.disconnect(player.getUuid(), player.getPlayerConnection());
         //对能看到该玩家的所有玩家执行操作
         player.getViewers().forEach(viewer -> {
             //向其他玩家发送控制器设置消息

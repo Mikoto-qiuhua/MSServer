@@ -386,10 +386,10 @@ public class ProjectileMechanic extends AbstractSkillMechanic<ISelector> impleme
     /**
      * 碰撞检测的范围
      */
-    @ConfigField(value = "queryMargin", defaultValue = "32")
+    @ConfigField(value = "queryMargin", defaultValue = "16")
     @Getter @Setter
     @Accessors(chain=true)
-    private String queryMargin = "32";
+    private String queryMargin = "16";
 
 
     private PlaceholderInt intervalPlaceholder;
@@ -645,8 +645,7 @@ public class ProjectileMechanic extends AbstractSkillMechanic<ISelector> impleme
             }
 
             /**
-             * 坐标原点为当前位置
-             * 其他继承
+             * 命中结束时以命中点为原点，其他情况使用当前位置。
              */
             @Override
             protected void onEnd() {
@@ -659,7 +658,7 @@ public class ProjectileMechanic extends AbstractSkillMechanic<ISelector> impleme
                     MSLogger.warn("projectile 回调 onEnd 引用了不存在的技能组: {}", onEnd);
                     return;
                 }
-                skillGroup.execute(new SkillMetadata(skillMetadata).setOriginPos(getPosition()));
+                skillGroup.execute(new SkillMetadata(skillMetadata).setOriginPos(getCollisionPoint()));
             }
 
             /**
@@ -682,8 +681,7 @@ public class ProjectileMechanic extends AbstractSkillMechanic<ISelector> impleme
 
 
             /**
-             * 坐标原点为当前位置
-             * 其他继承
+             * 坐标原点为路径上的方块命中点。
              */
             @Override
             protected void onHitBlock(Block hitBlock) {
@@ -696,13 +694,11 @@ public class ProjectileMechanic extends AbstractSkillMechanic<ISelector> impleme
                     MSLogger.warn("projectile 回调 onHitBlock 引用了不存在的技能组: {}", onHitBlock);
                     return;
                 }
-                skillGroup.execute(new SkillMetadata(skillMetadata).setOriginPos(getPosition()));
+                skillGroup.execute(new SkillMetadata(skillMetadata).setOriginPos(getCollisionPoint()));
             }
 
             /**
-             * 坐标原点为当前位置
-             * 目标未当前命中目标
-             * 其他继承
+             * 坐标原点为路径上的实体命中点，目标为当前命中实体。
              */
             @Override
             protected void onHitEntity(Entity hitEntity) {
@@ -716,7 +712,7 @@ public class ProjectileMechanic extends AbstractSkillMechanic<ISelector> impleme
                     MSLogger.warn("projectile 回调 onHitEntity 引用了不存在的技能组: {}", onHitEntity);
                     return;
                 }
-                skillGroup.execute(new SkillMetadata(skillMetadata).setOriginPos(getPosition()).setTargets(List.of(hitEntity)));
+                skillGroup.execute(new SkillMetadata(skillMetadata).setOriginPos(getCollisionPoint()).setTargets(List.of(hitEntity)));
             }
 
             @Override

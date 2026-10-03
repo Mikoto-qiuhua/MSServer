@@ -8,7 +8,7 @@ import org.qiuhua.server.arcartx.core.entity.data.ArcartXPlayer;
 import org.qiuhua.server.arcartx.network.encryptor.AESEncryptor;
 import org.qiuhua.server.arcartx.network.encryptor.Base64Encryptor;
 import org.qiuhua.server.arcartx.network.encryptor.DHEncryptor;
-import org.qiuhua.server.arcartx.network.packet.NetworkMessageSender;
+import org.qiuhua.server.arcartx.network.NetworkMessageSender;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.logger.MSLogger;
 

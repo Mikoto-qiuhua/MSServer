@@ -2,7 +2,6 @@ package org.qiuhua.server.module.player.ui;
 
 import net.minestom.server.entity.GameMode;
 import net.minestom.server.entity.Player;
-import net.minestom.server.event.player.PlayerGameModeChangeEvent;
 import org.qiuhua.server.arcartx.core.ui.ArcartXUIRegistry;
 import org.qiuhua.server.arcartx.core.ui.adapter.ArcartXUI;
 import org.qiuhua.server.arcartx.core.ui.adapter.BasePacket;
@@ -14,7 +13,7 @@ import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.module.player.event.PlayerEquipEvent;
 import org.qiuhua.server.module.player.event.PlayerMagicEvent;
 import org.qiuhua.server.module.player.slot.SkillSlot;
-import org.qiuhua.server.module.skill.event.CastSkillEvent;
+import org.qiuhua.server.module.skill.SkillManager;
 import org.qiuhua.server.module.skill.event.SkillCooldownChangedEvent;
 import org.qiuhua.server.utils.FileUtils;
 import org.qiuhua.server.utils.logger.MSLogger;
@@ -44,16 +43,11 @@ public class PlayerMainHUD implements IConfig {
         EventListenerRegistry.MONITOR.addListener(PlayerMagicEvent.Changed.class, event -> {
             event.getPlayer().requestMagicHudUpdate();
         });
-//        //玩家游戏模式切换时发送游戏模式改变的数据包
-//        EventListenerRegistry.MONITOR.addListener(PlayerGameModeChangeEvent.class, event -> {
-//            if(event.isCancelled()) return;
-//            sendGameModeChangePacket((RPGPlayer) event.getPlayer(), event.getNewGameMode());
-//        });
         //玩家更新技能槽位时发送技能槽位信息包
         EventListenerRegistry.MONITOR.addListener(PlayerEquipEvent.Changed.class, event -> {
             sendSkillSlotDataPacket(event.getPlayer());
         });
-        //监听技能释放 给玩家发送技能冷却
+        //监听技能冷却事件 给玩家发送技能冷却
         EventListenerRegistry.MONITOR.addListener(SkillCooldownChangedEvent.class, event -> {
             if(event.getEntity() instanceof RPGPlayer rpgPlayer) {
                 sendSkillCoolDownsPacket(rpgPlayer, event.getSkillGroup().getSkillId(), event.getSkillCoolDown());
@@ -163,16 +157,6 @@ public class PlayerMainHUD implements IConfig {
     }
 
 
-    /**
-     * 发送玩家游戏模式改变的包
-     * @param rpgPlayer
-     * @param gameMode
-     */
-    public static void sendGameModeChangePacket(RPGPlayer rpgPlayer, GameMode gameMode){
-        Map<String, Object> packet = new HashMap<>();
-        packet.put("mode", gameMode);
-        arcartXUI.sendPacket(rpgPlayer, new BasePacket(200, "GameModeChangePacket", packet));
-    }
 
     /**
      * 玩家的全部技能槽位数据包
@@ -193,8 +177,11 @@ public class PlayerMainHUD implements IConfig {
                    data.put("skillId", "");
                    data.put("meta", Map.of());
                }else {
-                   data.put("skillId", skillSlot.getSkillData().getSkillId());
+                   String skillId = skillSlot.getSkillData().getSkillId();
+                   data.put("skillId", skillId);
                    data.put("meta", skillSlot.getSkillData().getMeta());
+                   //顺带重新发送技能冷却包
+                   sendSkillCoolDownsPacket(rpgPlayer, skillId, SkillManager.getCooldowns(skillId, rpgPlayer));
                }
                packet.put(skillSlot.getSlotDefinition().getSlotId(), data);
            }
