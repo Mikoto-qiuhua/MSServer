@@ -54,7 +54,7 @@ public class SPackSettings implements ServerPacket{
      * 字体图标
      */
     @SerializedName(value="fontIconSetting")
-    private final Map<Integer, FontIcon> fontIconSetting = FontIconFolder.fontIcons;
+    private final Map<String, FontIcon> fontIconSetting = FontIconFolder.fontIcons;
 
     /**
      * 客户端按键

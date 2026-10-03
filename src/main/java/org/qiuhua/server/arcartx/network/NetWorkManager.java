@@ -82,14 +82,19 @@ public class NetWorkManager {
         this.registerPacket(MessageID.Client.CUSTOM, CPackCustomPacket.class);
         this.registerPacket(MessageID.Client.SCREEN_DO, CPackDoWithScreen.class);
         this.registerPacket(MessageID.Client.ENTITY_JOIN, CPackEntityJoin.class);
+        this.registerPacket(MessageID.Client.PAPI, CPackRequestPlaceholder.class);
         this.registerPacket(MessageID.Client.INITIALIZE, CPackInitialized.class);
+        this.registerPacket(MessageID.Client.CLICK_SLOT, CPackClickSlot.class);
+        this.registerPacket(MessageID.Client.GET_SLOT, CPackRequestSlot.class);
         this.registerPacket(MessageID.Client.SIZE_DATE, CPackSizeUpdate.class);
         this.registerPacket(MessageID.Client.BONE_HIT, CPackHitBone.class);
         this.registerPacket(MessageID.Client.KEY_PRESS, CPackClientKey.class);
         this.registerPacket(MessageID.Client.DONE, CPackResourceLoaded.class);
         this.registerPacket(MessageID.Client.BLOCK_MODEL, CPackEntityBlockJoin.class);
         this.registerPacket(MessageID.Client.MOUSE_CLICK, CPacketMouseClick.class);
+        this.registerPacket(MessageID.Client.UI_DATA, CPackUIData.class);
         this.registerPacket(MessageID.Client.MOVE_BREAK, CPackMoveBreak.class);
+        this.registerPacket(MessageID.Client.CONTAINER_CLICK, CPackContainerClick.class);
 
         //注册插件消息监听器
         MinecraftServer.getGlobalEventHandler().addListener(PlayerPluginMessageEvent.class, this::onPlayerPluginMessageEvent);

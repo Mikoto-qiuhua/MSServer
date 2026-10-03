@@ -1,0 +1,8 @@
+root:
+  示例:
+    # 目标模型 ID（要导入动作的模型）
+    targetModelID: "my_model"
+    # 要导入的动作来源模型 ID 列表
+    import:
+      - "shared_animations_model"
+      - "another_model"

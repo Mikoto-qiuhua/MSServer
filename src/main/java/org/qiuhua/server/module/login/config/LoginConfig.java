@@ -20,12 +20,6 @@ import java.util.List;
 import java.util.Map;
 
 public class LoginConfig implements IConfig {
-
-    /**
-     * 是否启用登入功能
-     */
-    public static boolean enable = true;
-
     /**
      * 密码最小长度
      */
@@ -102,10 +96,6 @@ public class LoginConfig implements IConfig {
             FileUtils.saveResource("login/config.yml", false);
         }
         YamlConfiguration config = FileUtils.loadFile("login/config.yml");
-        enable = config.getBoolean("Enable", true);
-        if(!enable){
-            MSLogger.warn("登入功能未启用");
-        }
         security_min_password_length = config.getInt("Security.min_password_length", 4);
         security_max_password_length = config.getInt("Security.max_password_length", 16);
         security_allowed_password_chars = config.getString("Security.allowed_password_chars", "^[a-zA-Z0-9_]+$");

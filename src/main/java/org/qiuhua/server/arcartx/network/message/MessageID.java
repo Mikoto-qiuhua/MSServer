@@ -28,21 +28,19 @@ public interface MessageID {
         PAPI(3),
         /** 实体加入 */
         ENTITY_JOIN(4),
-        /** 获取槽位信息 */
+        /** 获取槽位信息 在当前项目不进行支持 */
         GET_SLOT(5),
         /** 屏幕操作 */
         SCREEN_DO(6),
         /** 自定义消息 */
         CUSTOM(7),
-        /** 点击槽位 */
+        /** 点击槽位 在当前项目不进行支持 */
         CLICK_SLOT(8),
         /** 初始化 */
         INITIALIZE(9),
-        /** 状态改变 */
-        STATE_CHANGE(10),
-        /** 尺寸数据 */
+        /** 尺寸数据 在当前项目不进行支持 */
         SIZE_DATE(11),
-        /** 骨骼点击 */
+        /** 骨骼点击 在当前项目不进行支持 */
         BONE_HIT(12),
         /** 按键按下 */
         KEY_PRESS(13),
@@ -52,11 +50,11 @@ public interface MessageID {
         BLOCK_MODEL(15),
         /** 鼠标点击 */
         MOUSE_CLICK(16),
-        /** UI数据 */
+        /** UI数据 在当前项目不进行支持 */
         UI_DATA(19),
         /** 移动停止 */
         MOVE_BREAK(20),
-        /** 容器点击 */
+        /** 容器点击 在当前项目不进行支持 */
         CONTAINER_CLICK(21);
         private final int id;
 
@@ -168,15 +166,13 @@ public interface MessageID {
         SLOT_DEBUG(48),
         /** 移除变量 */
         REMOVE_VARIABLE(49),
-        /** 玩家替换模型 */
-        PLAYER_SUBSTITUTION_MODEL(50),
         /** 世界纹理 */
         WORLD_TEXTURE(51),
         /** 移除世界纹理 */
         WORLD_TEXTURE_REMOVE(52),
-        /** 打开编辑器 */
+        /** 打开编辑器 在当前项目不进行支持 */
         OPEN_EDITOR(53),
-        /** 文件列表 */
+        /** 文件列表 在当前项目不进行支持 */
         FILE_LIST(54),
         /** 隐藏命中框 */
         HIDE_HIT_BOX(55),
@@ -203,8 +199,9 @@ public interface MessageID {
         /** 变体 */
         PLAYER_VARIANT(66),
         /** 动画包 */
-        ANIMATION_PACK(67);
-
+        ANIMATION_PACK(67),
+        /** 单张聊天卡片模板注册/重载/注销 */
+        CHAT_CARD_CONFIG(68);
         private final int id;
 
         Server(int id) {

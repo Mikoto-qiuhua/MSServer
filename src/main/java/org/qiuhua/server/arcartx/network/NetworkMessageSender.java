@@ -9,6 +9,8 @@ import net.minestom.server.thread.Acquirable;
 import org.qiuhua.server.arcartx.core.config.camera.CameraElement;
 import org.qiuhua.server.arcartx.core.config.camera.SceneCamera;
 import org.qiuhua.server.arcartx.core.config.camera.SceneCameraFolder;
+import org.qiuhua.server.arcartx.core.config.Setting;
+import org.qiuhua.server.arcartx.core.config.card.ChatCard;
 import org.qiuhua.server.arcartx.core.config.ui.type.UI;
 import org.qiuhua.server.arcartx.core.effect.data.EffectPosition;
 import org.qiuhua.server.arcartx.core.effect.data.WorldTextureBuilder;
@@ -32,6 +34,17 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class NetworkMessageSender {
 
     private static final AtomicInteger idCounter = new AtomicInteger(0);
+
+
+    /**
+     * 将一个实体标记为ady实体发送给客户端
+     *
+     * @param rpgPlayer
+     * @param uuid
+     */
+    public static void sendAdyeshachJoin(RPGPlayer rpgPlayer, UUID uuid){
+        sendPacketSync(rpgPlayer, MessageID.Server.ADYESHACH_JOIN, DecodeType.NORMAL, new SPackAdyeshachJoin(uuid));
+    }
 
     /**
      * 发送玩家加入包 这里会获取通讯解密用的秘钥
@@ -61,6 +74,7 @@ public class NetworkMessageSender {
      * @param rpgPlayer 目标玩家
      * @param files 文件名 -> 下载链接或 "delete"
      */
+    //TODO
     public static void sendResourceReload(RPGPlayer rpgPlayer, Map<String, String> files) {
         MSLogger.warn("sendResourceReload 方法暂未实现");
         //MinecraftServer.getGlobalEventHandler().call(new ClientInitializedEvent.Start(rpgPlayer));
@@ -482,9 +496,24 @@ public class NetworkMessageSender {
      * @param state     状态名称
      * @param speed     动画速度
      * @param moveBreak 移动中断时间
+     * @param moveBreakFresh 是否要求"新的"移动输入（取消窗口开启后先松开再按）才触发移动取消 false=按住即取消
+     */
+    public static void sendState(RPGPlayer rpgPlayer, UUID target, String controller, String state, double speed, long moveBreak, boolean moveBreakFresh) {
+        sendPacketSync(rpgPlayer, MessageID.Server.STATE_CHANGE, DecodeType.NORMAL, new SPackSetState(target, controller, state, speed, moveBreak, moveBreakFresh));
+    }
+
+    /**
+     * 发送玩家状态
+     *
+     * @param rpgPlayer 目标玩家
+     * @param target    目标实体 UUID
+     * @param controller 控制器名称
+     * @param state     状态名称
+     * @param speed     动画速度
+     * @param moveBreak 移动中断时间
      */
     public static void sendState(RPGPlayer rpgPlayer, UUID target, String controller, String state, double speed, long moveBreak) {
-        sendPacketSync(rpgPlayer, MessageID.Server.STATE_CHANGE, DecodeType.NORMAL, new SPackSetState(target, controller, state, speed, moveBreak));
+        sendState(rpgPlayer, target, controller, state, speed, moveBreak, false);
     }
 
     /**
@@ -627,9 +656,10 @@ public class NetworkMessageSender {
      *
      * @param rpgPlayer 目标玩家 目标玩家
      * @param yaw 偏航角
+     * @param strength 相机平滑跟随强度（每 1/60s 向目标闭合比例 0-1，仅纯自由相机模式生效）；0=玩家转向但相机不跟随
      */
-    public static void sendPlayerLook(RPGPlayer rpgPlayer, float yaw) {
-        sendPacketSync(rpgPlayer, MessageID.Server.PLAYER_LOOK, DecodeType.NORMAL, new SPackPlayerLook(yaw));
+    public static void sendPlayerLook(RPGPlayer rpgPlayer, float yaw, float strength) {
+        sendPacketSync(rpgPlayer, MessageID.Server.PLAYER_LOOK, DecodeType.NORMAL, new SPackPlayerLook(yaw, strength));
     }
 
     /**
@@ -797,6 +827,26 @@ public class NetworkMessageSender {
      */
     public static void sendCardMessage(RPGPlayer rpgPlayer, String cardID, Map<String, String> cardData) {
         sendPacketSync(rpgPlayer, MessageID.Server.CARD_MESSAGE, DecodeType.NORMAL, new SPackCardMessage(cardID, cardData));
+    }
+
+    /**
+     * 更新一个卡片内容
+     *
+     * @param rpgPlayer 目标玩家
+     * @param chatCard 卡片数据
+     */
+    public static void sendChatCardConfig(RPGPlayer rpgPlayer, ChatCard chatCard) {
+        sendPacketSync(rpgPlayer, MessageID.Server.CHAT_CARD_CONFIG, DecodeType.NORMAL, new SPackChatCardConfig.update(chatCard));
+    }
+
+    /**
+     * 移除一个卡片内容
+     *
+     * @param rpgPlayer 目标玩家
+     * @param cardId 卡片id
+     */
+    public static void sendChatCardConfigRemove(RPGPlayer rpgPlayer, String cardId) {
+        sendPacketSync(rpgPlayer, MessageID.Server.CHAT_CARD_CONFIG, DecodeType.NORMAL, new SPackChatCardConfig.remove(cardId));
     }
 
     /**

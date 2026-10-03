@@ -26,8 +26,7 @@ public class CPackHitBone implements ClientPacket {
      */
     @Override
     public void handle(RPGPlayer rpgPlayer) {
-        MSLogger.warn("CPackHitBone 数据包功能未实现");
-
+        //MSLogger.warn("CPackHitBone 数据包功能未实现");
     }
 
     /**

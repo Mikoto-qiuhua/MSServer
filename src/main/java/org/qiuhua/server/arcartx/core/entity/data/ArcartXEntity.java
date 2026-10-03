@@ -7,6 +7,7 @@ import net.minestom.server.entity.Entity;
 import net.minestom.server.entity.Player;
 import org.jetbrains.annotations.Nullable;
 import org.qiuhua.server.arcartx.network.NetworkMessageSender;
+import org.qiuhua.server.module.monster.entity.NPCEntity;
 import org.qiuhua.server.module.player.RPGPlayer;
 
 import java.util.*;
@@ -366,6 +367,11 @@ public class ArcartXEntity {
         //隐藏碰撞箱
         if(this.hideHitBox){
             NetworkMessageSender.setEntityHitBoxHide(target, uuid, true);
+        }
+
+        //如果是npc实体 则发送ady实体加入包
+        if(entity instanceof NPCEntity){
+            NetworkMessageSender.sendAdyeshachJoin(target, uuid);
         }
     }
 

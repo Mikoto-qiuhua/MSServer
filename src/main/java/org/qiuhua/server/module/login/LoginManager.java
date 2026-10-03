@@ -104,8 +104,6 @@ public class LoginManager {
      * @return
      */
     public static boolean register(RPGPlayer rpgPlayer, String password){
-        if(!LoginConfig.enable) return false;
-
         LoginData loginData = rpgPlayer.getLoginData();
         if(loginData.getPassword() != null || loginData.isLoginSuccessful()) return false;
         if(checkPasswordChars(password) && checkPasswordLength(password)){
@@ -128,7 +126,6 @@ public class LoginManager {
      * @return
      */
     public static boolean login(RPGPlayer rpgPlayer, String password){
-        if(!LoginConfig.enable) return false;
         LoginData loginData = rpgPlayer.getLoginData();
         if(loginData.getPassword() == null || loginData.isLoginSuccessful()) return false;
         //如果密码符合
@@ -140,7 +137,7 @@ public class LoginManager {
             kickTime.remove(rpgPlayer.getUuid());
 
             // 异步保存登录数据，避免卡线程
-            ((AbstractDataModule<LoginData>) (Object) DatabaseManager.getModule("LOGIN")).saveData(rpgPlayer, loginData);
+            ((AbstractDataModule<LoginData>) DatabaseManager.getModule("LOGIN")).saveData(rpgPlayer, loginData);
 
             LoginMainUi.close(rpgPlayer);
             if(rpgPlayer.isAdmin()){

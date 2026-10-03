@@ -3,8 +3,10 @@ package org.qiuhua.server.arcartx.listener;
 import net.minestom.server.MinecraftServer;
 import net.minestom.server.entity.Entity;
 import net.minestom.server.entity.Player;
+import net.minestom.server.event.entity.EntitySpawnEvent;
 import net.minestom.server.event.player.PlayerDisconnectEvent;
 import net.minestom.server.event.player.PlayerSpawnEvent;
+import net.minestom.server.timer.TaskSchedule;
 import org.qiuhua.server.arcartx.core.config.Setting;
 import org.qiuhua.server.arcartx.core.entity.IArcartXEntity;
 import org.qiuhua.server.arcartx.core.entity.data.ArcartXPlayer;
@@ -14,6 +16,7 @@ import org.qiuhua.server.arcartx.event.client.ClientInitializedEvent;
 import org.qiuhua.server.arcartx.network.OutgoingPacketDispatcher;
 import org.qiuhua.server.arcartx.network.NetworkMessageSender;
 import org.qiuhua.server.module.login.event.JoinServerEvent;
+import org.qiuhua.server.module.monster.entity.NPCEntity;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.module.player.event.PlayerJumpEvent;
 
@@ -29,20 +32,28 @@ public class ArcartXListener {
         MinecraftServer.getGlobalEventHandler().addListener(PlayerSpawnEvent.class, this::onPlayerSpawnEvent);
         MinecraftServer.getGlobalEventHandler().addListener(PlayerJumpEvent.class, this::onPlayerJumpEvent);
         MinecraftServer.getGlobalEventHandler().addListener(ClientEntityJoinEvent.class, this::onClientEntityJoinEvent);
+        MinecraftServer.getGlobalEventHandler().addListener(PlayerSpawnEvent.class, this::onPlayerFirstSpawnEvent);
     }
 
 
 
     /**
      * 向加入的玩家客户端发送秘钥
-     * 2026-6-18 这里修改到登入功能 只有加载好登入数据了才允许发送秘钥开始加载
      * @param event
      */
-    public void onJoinServerEvent(JoinServerEvent event){
-        if(event.isCancelled()) return;
-        RPGPlayer player = event.getPlayer();
-        MinecraftServer.getGlobalEventHandler().call(new ClientChannelEvent(player));
-        NetworkMessageSender.sendPlayerJoinPacket(player);
+    public void onPlayerFirstSpawnEvent(PlayerSpawnEvent event){
+        RPGPlayer player = (RPGPlayer) event.getPlayer();
+        if(event.isFirstSpawn()){
+            MinecraftServer.getGlobalEventHandler().call(new ClientChannelEvent(player));
+            NetworkMessageSender.sendPlayerJoinPacket(player);
+            //这里创建一个定时任务用于在指定时间后检查玩家是否已经成功连接客户端mod
+            player.scheduler().buildTask(()->{
+                if(!player.getArcartXEntity().isSentResource()){
+                    player.kick("请安装并启用 ArcartX 客户端模组后重新进入服务器");
+                }
+            }).delay(TaskSchedule.seconds(Math.max(1, Setting.connectionTimeoutSeconds))).schedule();
+        }
+
     }
 
     /**
@@ -56,7 +67,7 @@ public class ArcartXListener {
     }
 
     /**
-     * 客户端初始化完成
+     * 客户端初始化完成 call玩家进入服务器包
      * 若启用默认玩家模型且玩家未设置模型，则设置为默认模型 "__default_player__"
      *
      * @param event
@@ -64,10 +75,11 @@ public class ArcartXListener {
     public void onClientInitializedEnd(ClientInitializedEvent.End event) {
         ArcartXPlayer arcartXPlayer = event.getPlayer().getArcartXEntity();
         if(arcartXPlayer == null) return;
-        if(!Setting.playerDefaultModelEnabled) return;
         if(arcartXPlayer.getPlayerModel().isEmpty()){
             arcartXPlayer.setModel("__default_player__", 1.0);
         }
+        JoinServerEvent joinServerEvent = new JoinServerEvent(event.getPlayer());
+        MinecraftServer.getGlobalEventHandler().call(joinServerEvent);
     }
 
     /**

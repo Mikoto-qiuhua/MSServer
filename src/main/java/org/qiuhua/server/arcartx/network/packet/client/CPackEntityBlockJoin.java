@@ -42,7 +42,7 @@ public class CPackEntityBlockJoin implements ClientPacket {
      */
     @Override
     public void handle(RPGPlayer rpgPlayer) {
-        MSLogger.warn("CPackEntityBlockJoin 数据包功能未实现");
+        //MSLogger.warn("CPackEntityBlockJoin 数据包功能未实现");
     }
 
     /**

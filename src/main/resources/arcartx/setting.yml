@@ -20,3 +20,8 @@ crc64:
 # 是否启用玩家默认模型
 # 开启后:没有显式模型的玩家入服自动渲染内置默认模型;关闭则不给玩家装默认模型,回退原版渲染
 playerDefaultModelEnabled: true
+
+# 是否要求玩家使用 ArcartX 客户端模组
+requireClientMod: true
+# 等待客户端完成 ArcartX 握手的超时时间，单位秒
+ConnectionTimeout: 15

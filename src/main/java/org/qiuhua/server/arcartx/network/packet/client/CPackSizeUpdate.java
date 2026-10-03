@@ -5,6 +5,7 @@ import lombok.Getter;
 import net.minestom.server.entity.Entity;
 import org.qiuhua.server.arcartx.core.entity.IArcartXEntity;
 import org.qiuhua.server.module.player.RPGPlayer;
+import org.qiuhua.server.utils.logger.MSLogger;
 
 import java.util.UUID;
 
@@ -35,14 +36,7 @@ public class CPackSizeUpdate implements ClientPacket {
      */
     @Override
     public void handle(RPGPlayer rpgPlayer) {
-//        if(target == null){
-//            return;
-//        }
-//        //获取目标实体
-//        Entity entity = rpgPlayer.getInstance().getEntityByUuid(target);
-//        if(entity instanceof IArcartXEntity arcartXEntity){
-//            arcartXEntity.getArcartXEntity().syncSize();
-//        }
+        //MSLogger.warn("CPackSizeUpdate 数据包功能未实现");
     }
 
     /**

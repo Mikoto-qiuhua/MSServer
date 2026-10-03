@@ -43,7 +43,11 @@ public class Setting implements IConfig {
      */
     public static List<Long> crc64_list = new ArrayList<>();
 
-    public static boolean playerDefaultModelEnabled = true;
+    /** 是否要求玩家完成 ArcartX 客户端握手。 */
+    public static boolean requireClientMod = true;
+
+    /** 等待客户端完成握手的超时时间，单位为秒。 */
+    public static int connectionTimeoutSeconds = 15;
 
     /**
      *
@@ -81,8 +85,8 @@ public class Setting implements IConfig {
         crc64_list.addAll(config.getLongList("crc64.list"));
         crc64_enable = config.getBoolean("crc64.enable", false);
         crc64_allowPartial = config.getBoolean("crc64.allowPartial", false);
-
-        playerDefaultModelEnabled = config.getBoolean("playerDefaultModelEnabled", true);
+        requireClientMod = config.getBoolean("requireClientMod", true);
+        connectionTimeoutSeconds = Math.max(1, config.getInt("ConnectionTimeout", 5));
 
     }
 

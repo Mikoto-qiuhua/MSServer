@@ -39,4 +39,13 @@ public class ChatCardFolder implements IConfig {
         });
         MSLogger.info("加载 {} 个聊天卡片模板", chatCardData.size());
     }
+
+
+    public static void register(String cardId, ChatCard chatCard) {
+        chatCardData.put(cardId, chatCard);
+
+    }
+
+
+
 }

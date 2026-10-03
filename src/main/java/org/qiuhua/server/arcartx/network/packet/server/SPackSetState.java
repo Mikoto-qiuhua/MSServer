@@ -21,11 +21,15 @@ public class SPackSetState implements ServerPacket {
     @SerializedName(value="moveBreak")
     private final long moveBreak;
 
-    public SPackSetState(UUID uuid, String controller, String state, double speed, long moveBreak) {
+    @SerializedName(value="moveBreakFresh")
+    private final boolean moveBreakFresh;
+
+    public SPackSetState(UUID uuid, String controller, String state, double speed, long moveBreak, boolean moveBreakFresh) {
         this.uuid = uuid;
         this.controller = controller;
         this.state = state;
         this.speed = speed;
         this.moveBreak = moveBreak;
+        this.moveBreakFresh = moveBreakFresh;
     }
 }

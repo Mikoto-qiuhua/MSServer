@@ -13,7 +13,7 @@ import java.util.Map;
 public class FontIconFolder implements IConfig {
 
 
-    public static final HashMap<Integer, FontIcon> fontIcons = new HashMap<>();
+    public static final HashMap<String, FontIcon> fontIcons = new HashMap<>();
 
     /**
      * 重载配置
@@ -38,7 +38,7 @@ public class FontIconFolder implements IConfig {
                 int id = config.getInt(key + ".id");
                 String path = config.getString(key + ".path");
                 double proportion = config.getDouble(key + ".proportion", 0.8);
-                fontIcons.put(id, new FontIcon(id, proportion, path));
+                fontIcons.put(key, new FontIcon(id, proportion, path));
             }
         });
         MSLogger.info("加载 {} 个字体图标", fontIcons.size());
