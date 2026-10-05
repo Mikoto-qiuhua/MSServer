@@ -33,7 +33,7 @@ public class ArmorStandModelEntity extends AbstractNoAiEntity {
         axBaseModelData = new AxBaseModelData(model, scale, displayBoxWidth, displayBoxHeight);
 
         armorStandMeta = (ArmorStandMeta) getEntityMeta();
-        armorStandMeta.setInvisible(false);
+        armorStandMeta.setInvisible(true);
         armorStandMeta.setMarker(false);
         armorStandMeta.setHasNoGravity(true);
         armorStandMeta.setSmall(true);
@@ -44,7 +44,7 @@ public class ArmorStandModelEntity extends AbstractNoAiEntity {
         axBaseModelData = new AxBaseModelData(model, scale, displayBoxWidth, displayBoxHeight);
 
         armorStandMeta = (ArmorStandMeta) getEntityMeta();
-        armorStandMeta.setInvisible(false);
+        armorStandMeta.setInvisible(true);
         armorStandMeta.setMarker(false);
         armorStandMeta.setHasNoGravity(true);
         armorStandMeta.setSmall(true);
@@ -53,7 +53,7 @@ public class ArmorStandModelEntity extends AbstractNoAiEntity {
     public ArmorStandModelEntity(){
         super(EntityType.ARMOR_STAND);
         armorStandMeta = (ArmorStandMeta) getEntityMeta();
-        armorStandMeta.setInvisible(false);
+        armorStandMeta.setInvisible(true);
         armorStandMeta.setMarker(false);
         armorStandMeta.setHasNoGravity(true);
         armorStandMeta.setSmall(true);
@@ -72,6 +72,7 @@ public class ArmorStandModelEntity extends AbstractNoAiEntity {
     public @NotNull CompletableFuture<Void> setInstance(@NotNull Instance instance, @NotNull Pos spawnPosition) {
         return super.setInstance(instance, spawnPosition).thenRun(() -> {
             if(axBaseModelData != null){
+                armorStandMeta.setInvisible(false);
                 arcartXEntity.setModel(axBaseModelData.getId(), axBaseModelData.getScale());
                 arcartXEntity.playAnimation("spawn", 1, -1, -1);
                 if(axBaseModelData.getDisplayBoxWidth() > 0 && axBaseModelData.getDisplayBoxHeight() > 0){

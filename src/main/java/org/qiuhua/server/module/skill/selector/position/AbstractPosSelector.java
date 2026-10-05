@@ -29,6 +29,12 @@ abstract class AbstractPosSelector implements IPosSelector {
     @ConfigField(value = "ou", defaultValue = "0.0")
     private String upOffset = "0.0";
 
+    /**
+     * 为 true 时，将最终坐标的 Y 轴向上取整到整数边界；整数值保持不变。
+     */
+    @ConfigField(value = "ceil", defaultValue = "false")
+    private boolean snapYToSurface = false;
+
     private PlaceholderDouble forwardOffsetPlaceholder;
     private PlaceholderDouble lookOffsetPlaceholder;
     private PlaceholderDouble sideOffsetPlaceholder;
@@ -58,7 +64,11 @@ abstract class AbstractPosSelector implements IPosSelector {
             Vec direction = getDirectionVector(offsetPos.yaw(), offsetPos.pitch()).normalize().mul(lookOffsetValue);
             offsetPos = offsetPos.add(direction.x(), direction.y(), direction.z());
         }
-        return offsetPos.add(0.0, upOffsetPlaceholder.get(metadata, null), 0.0);
+        Pos finalPos = offsetPos.add(0.0, upOffsetPlaceholder.get(metadata, null), 0.0);
+        if (snapYToSurface) {
+            finalPos = finalPos.add(0.0, Math.ceil(finalPos.y()) - finalPos.y(), 0.0);
+        }
+        return finalPos;
     }
 
     /**

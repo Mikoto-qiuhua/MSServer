@@ -152,11 +152,7 @@ public class SkillGroup {
         Entity casterEntity = skillMetadata.getCaster();
         if(casterEntity.isRemoved() || (casterEntity instanceof LivingEntity livingEntity && livingEntity.isDead())) return false;
 
-        CastSkillEvent.Pre castSkillPreEvent = new CastSkillEvent.Pre(this, casterEntity, skillMetadata);
-        MinecraftServer.getGlobalEventHandler().call(castSkillPreEvent);
-        if(castSkillPreEvent.isCancelled()) return false;
-
-        //启用了全局冷却 并且才冷却才触发
+        //启用了全局冷却 并且未冷却才触发
         if(offGCd && isGlobalCooldown(casterEntity)){
             double globalCooldown = getGlobalCooldown(casterEntity);
             setFailure(skillMetadata, SkillFailureType.GLOBAL_COOLDOWN, Map.of("cooldown", globalCooldown, "cooldown_remaining", globalCooldown));
@@ -169,6 +165,13 @@ public class SkillGroup {
             setFailure(skillMetadata, SkillFailureType.COOLDOWN, Map.of("cooldown", skillCooldown, "cooldown_remaining", skillCooldown));
             executeFailMechanics(skillMetadata);
             return false;
+        }
+
+        //根技能才能触发事件
+        if(!skillMetadata.isChildSkill()){
+            CastSkillEvent.Pre castSkillPreEvent = new CastSkillEvent.Pre(this, casterEntity, skillMetadata);
+            MinecraftServer.getGlobalEventHandler().call(castSkillPreEvent);
+            if(castSkillPreEvent.isCancelled()) return false;
         }
 
         if(conditionExpression != null && !conditionExpression.evaluate(skillMetadata.getCaster(), skillMetadata)) {
@@ -221,8 +224,10 @@ public class SkillGroup {
         }
         skillExecution.start();
 
-        CastSkillEvent.Post castSkillPostEvent = new CastSkillEvent.Post(this, casterEntity, skillMetadata);
-        MinecraftServer.getGlobalEventHandler().call(castSkillPostEvent);
+        if(!skillMetadata.isChildSkill()){
+            CastSkillEvent.Post castSkillPostEvent = new CastSkillEvent.Post(this, casterEntity, skillMetadata);
+            MinecraftServer.getGlobalEventHandler().call(castSkillPostEvent);
+        }
         return true;
     }
 

@@ -56,7 +56,7 @@ public class RedisCacheImpl implements CacheManager {
             });
             redisEnabled = true;
         }catch(RuntimeException exception){
-            MSLogger.error("Redis 初始化失败，已降级到 SQL", exception);
+            MSLogger.error("Redis 初始化失败，Redis 未启用", exception);
             closeRedisResources();
         }
     }
@@ -161,11 +161,38 @@ public class RedisCacheImpl implements CacheManager {
     }
 
     private void handleRedisFailure(String operation, String key, Throwable exception) {
-        MSLogger.error("{} Redis 缓存失败，key: {}，已降级到 SQL", exception, operation, key);
+        RedisClient failedClient;
+        RuntimeException schedulingException = null;
         synchronized(this){
             if(!redisEnabled) return;
             redisEnabled = false;
-            closeRedisResources();
+            failedClient = client;
+            if(failedClient != null && asyncExecutor != null){
+                try{
+                    asyncExecutor.execute(() -> {
+                        try{
+                            failedClient.shutdown();
+                        }catch(RuntimeException closeException){
+                            MSLogger.error("Redis 资源关闭失败", closeException);
+                        }
+                    });
+                    pubSubConnection = null;
+                    connection = null;
+                    commands = null;
+                    client = null;
+                }catch(RuntimeException rejectedException){
+                    schedulingException = rejectedException;
+                }
+            }else if(failedClient == null){
+                pubSubConnection = null;
+                connection = null;
+                commands = null;
+            }else{
+                schedulingException = new IllegalStateException("Redis 异步执行器未初始化");
+            }
         }
+        MSLogger.error("{} Redis 缓存失败，key: {}，Redis 已禁用", exception, operation, key);
+        if(schedulingException != null)
+            MSLogger.error("Redis 资源关闭任务提交失败", schedulingException);
     }
 }

@@ -112,7 +112,7 @@ public class DungeonRecordRepository extends AbstractDataModule<DungeonStats> {
                         if(data != null) return data;
                     }
                 }catch(Exception exception){
-                    MSLogger.debug("地牢记录 {} Redis 读取失败，回退到 SQL: {}", runId, exception.toString());
+                    MSLogger.debug("地牢记录 {} Redis 读取失败: {}", runId, exception.toString());
                 }
             }
             try(Connection connection = sqlDataSource.getConnection();

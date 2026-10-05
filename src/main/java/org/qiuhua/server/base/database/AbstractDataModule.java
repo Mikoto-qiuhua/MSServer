@@ -146,7 +146,7 @@ public abstract class AbstractDataModule<T> {
                     }
                 }
             }catch(Exception e){
-                MSLogger.debug(player, "模块 {} Redis 读取失败，回退到 SQL", getModuleId(), e);
+                MSLogger.debug(player, "模块 {} Redis 读取失败", getModuleId(), e);
             }
         }
         if(redisEnabled) REDIS_MISSES.incrementAndGet();

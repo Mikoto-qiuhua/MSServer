@@ -3,11 +3,11 @@ package org.qiuhua.server.module.skill;
 import net.minestom.server.entity.Entity;
 import net.minestom.server.item.ItemStack;
 import org.qiuhua.server.base.config.ConfigManager;
+import org.qiuhua.server.base.trigger.TriggerRegistry;
 import org.qiuhua.server.module.skill.command.SkillCommand;
 import org.qiuhua.server.module.skill.skills.SkillGroup;
 import org.qiuhua.server.module.skill.config.SkillFileConfig;
 import org.qiuhua.server.module.skill.skills.SkillMetadata;
-import org.qiuhua.server.module.skill.trigger.listener.TriggerSkillListener;
 
 import java.util.HashMap;
 import java.util.List;
@@ -22,7 +22,6 @@ public class SkillManager {
     public static void init(){
         ConfigManager.loadConfig("skill", "skills", new SkillFileConfig());
         new SkillCommand();
-        new TriggerSkillListener();
     }
 
 

@@ -415,3 +415,12 @@
   Magic: 0
   Skills:
     - projectile{spd=2;dur=20} @move{d=5}
+
+# 测试25：将坐标选择器结果的 Y 轴向上取整到整数边界
+# 测试方式：在施法者处于小数高度时释放
+# 预期：粒子坐标的 X/Z 保持原值，Y 取不小于原值的最近整数
+坐标选择器_方块表面:
+  Cooldown: 0
+  Magic: 0
+  Skills:
+    - particles{p=flame} @forward{d=5;ceil=true}

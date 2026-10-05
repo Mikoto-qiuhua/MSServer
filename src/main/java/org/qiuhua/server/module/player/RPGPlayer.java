@@ -26,6 +26,10 @@ import org.qiuhua.server.arcartx.core.ui.adapter.BasePacket;
 import org.qiuhua.server.base.attribute.IAttribute;
 import org.qiuhua.server.base.buff.AbstractBuffEffect;
 import org.qiuhua.server.base.buff.IBuffEffect;
+import org.qiuhua.server.base.trigger.ITriggerProfile;
+import org.qiuhua.server.base.trigger.TriggerProfile;
+import org.qiuhua.server.base.trigger.TriggerRegistry;
+import org.qiuhua.server.base.trigger.TriggerType;
 import org.qiuhua.server.module.dungeon.DungeonManager;
 import org.qiuhua.server.module.player.event.PlayerMagicEvent;
 import org.qiuhua.server.module.player.level.LevelData;
@@ -59,7 +63,7 @@ import org.qiuhua.server.utils.yaml.ConfigurationSection;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
-public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEntity, IBuffEffect {
+public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEntity, IBuffEffect, ITriggerProfile {
 
     @Getter
     private final ArcartXPlayer arcartXEntity = new ArcartXPlayer(this);
@@ -643,6 +647,12 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
     @Getter
     private final Map<String, Object> meta = new HashMap<>();
 
+
+    private final TriggerProfile triggerProfile = new TriggerProfile();
+    @Override
+    public TriggerProfile getTriggerProfile() {
+        return triggerProfile;
+    }
 }
 
 

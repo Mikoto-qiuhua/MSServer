@@ -17,7 +17,9 @@ import org.qiuhua.server.arcartx.util.AxBaseModelData;
 import org.qiuhua.server.base.buff.IBuffEffect;
 import org.qiuhua.server.base.entity.AbstractAiEntity;
 import org.qiuhua.server.base.meta.IMeta;
-import org.qiuhua.server.base.skill.trigger.ITriggerSkill;
+import org.qiuhua.server.base.trigger.ITriggerProfile;
+import org.qiuhua.server.base.trigger.TriggerProfile;
+import org.qiuhua.server.base.trigger.TriggerRegistry;
 import org.qiuhua.server.module.skill.trigger.TriggerSkillData;
 import org.qiuhua.server.module.attribute.AttributeCompileGroup;
 import org.qiuhua.server.module.attribute.AttributeManager;
@@ -26,14 +28,14 @@ import org.qiuhua.server.module.combat.event.CombatDamageCalculateEvent;
 import org.qiuhua.server.module.monster.ai.AIFactory;
 import org.qiuhua.server.module.monster.config.MonsterConfig;
 import org.qiuhua.server.module.monster.settings.IMonsterSettings;
-import org.qiuhua.server.module.skill.trigger.TriggerType;
+import org.qiuhua.server.module.skill.config.TriggerSkillConfig;
 import org.qiuhua.server.utils.TimeUtils;
 import org.qiuhua.server.utils.script.evalex.EvalExContext;
 
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 
-public abstract class AbstractMonsterEntity<T extends IMonsterSettings> extends AbstractAiEntity implements IMeta, ITriggerSkill, IBuffEffect {
+public abstract class AbstractMonsterEntity<T extends IMonsterSettings> extends AbstractAiEntity implements IMeta, IBuffEffect, ITriggerProfile {
 
     /**
      * 怪物ID
@@ -116,18 +118,14 @@ public abstract class AbstractMonsterEntity<T extends IMonsterSettings> extends 
         });
 
         // 处理触发器技能
-        monsterConfig.getTriggerSkillConfigList().forEach(triggerSkillConfig -> {
-            TriggerType triggerType = triggerSkillConfig.getTriggerType();
-            TriggerSkillData skillData = new TriggerSkillData(this, triggerSkillConfig);
-
-            switch (triggerType) {
-                case ON_DAMAGE -> ON_DAMAGETrigger.add(skillData);
-                case ON_DEATH -> ON_DEATHTrigger.add(skillData);
-                case ON_KILL -> ON_KILLTrigger.add(skillData);
-                case ON_SPAWN -> ON_SPAWNTrigger.add(skillData);
-                case ON_TICK -> ON_TICKTrigger.add(skillData);
+        List<TriggerSkillConfig> triggerSkillConfigs = monsterConfig.getTriggerSkillConfigList();
+        for (int index = 0; index < triggerSkillConfigs.size(); index++) {
+            TriggerSkillData skillData = new TriggerSkillData(this, triggerSkillConfigs.get(index), index);
+            TriggerRegistry.TriggerTemplate<?> triggerTemplate = skillData.getTriggerTemplate();
+            if (triggerTemplate != null) {
+                triggerProfile.register(triggerTemplate);
             }
-        });
+        }
     }
 
     public AbstractMonsterEntity(Class<T> settingsCls, EntityType entityType, String monsterId, MonsterConfig monsterConfig) {
@@ -247,40 +245,17 @@ public abstract class AbstractMonsterEntity<T extends IMonsterSettings> extends 
     }
 
 
-    /**
-     * 受伤触发
-     */
-    @Getter
-    private final List<TriggerSkillData> ON_DAMAGETrigger = new ArrayList<>();
+
+    private final TriggerProfile triggerProfile = new TriggerProfile();
 
     /**
-     * 死亡触发
+     * 获取实体持有的触发器档案。
+     *
+     * @return 实体触发器档案
      */
-    @Getter
-    private final List<TriggerSkillData> ON_DEATHTrigger = new ArrayList<>();
-
-    /**
-     * 击杀实体触发
-     */
-    @Getter
-    private final List<TriggerSkillData> ON_KILLTrigger = new ArrayList<>();
-
-    /**
-     * 实体生成时触发
-     */
-    @Getter
-    private final List<TriggerSkillData> ON_SPAWNTrigger = new ArrayList<>();
-
-    /**
-     * 每tick触发
-     */
-    @Getter
-    private final List<TriggerSkillData> ON_TICKTrigger = new ArrayList<>();
-
-    /**
-     * 生命值降低时触发
-     */
-    @Getter
-    private final List<TriggerSkillData> ON_LOW_HEALTHTrigger = new ArrayList<>();
+    @Override
+    public TriggerProfile getTriggerProfile() {
+        return triggerProfile;
+    }
 
 }

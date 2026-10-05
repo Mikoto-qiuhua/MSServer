@@ -22,6 +22,13 @@ import java.util.concurrent.ConcurrentHashMap;
 @ToString
 public class SkillMetadata implements IMeta{
 
+
+    /**
+     * 是否是子技能
+     */
+    @Getter @Setter
+    private boolean childSkill = false;
+
     /**
      * 技能的施法者
      */
@@ -128,6 +135,7 @@ public class SkillMetadata implements IMeta{
         this.event = other.event;
         this.failureType = other.failureType;
         this.aura = other.aura;
+        this.childSkill = true;
     }
 
 }

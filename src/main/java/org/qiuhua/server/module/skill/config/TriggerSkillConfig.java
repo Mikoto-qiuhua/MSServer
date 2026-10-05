@@ -1,9 +1,7 @@
 package org.qiuhua.server.module.skill.config;
 
 import lombok.Getter;
-import org.qiuhua.server.module.skill.trigger.TriggerType;
-
-import java.util.Map;
+import org.qiuhua.server.base.trigger.TriggerType;
 
 /**
  * 技能触发器的静态配置。
