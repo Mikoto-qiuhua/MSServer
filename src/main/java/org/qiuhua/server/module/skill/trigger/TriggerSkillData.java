@@ -75,7 +75,7 @@ public class TriggerSkillData {
             return;
         }
         this.triggerTemplate = new TriggerRegistry.TriggerTemplate<>(
-                "entity_skill_" + UUID.randomUUID(),
+                "skill:" + UUID.randomUUID(),
                 config.getTriggerType(),
                 weight,
                 this::executeTrigger

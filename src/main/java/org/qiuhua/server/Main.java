@@ -16,6 +16,7 @@ import org.qiuhua.server.base.trigger.TriggerType;
 import org.qiuhua.server.module.buff.BuffManager;
 import org.qiuhua.server.module.dungeon.DungeonManager;
 import org.qiuhua.server.module.combat.CombatManager;
+import org.qiuhua.server.module.enchantment.EnchantmentManager;
 import org.qiuhua.server.module.furniture.FurnitureManager;
 import org.qiuhua.server.module.itemlib.ItemManager;
 import org.qiuhua.server.module.monster.MonsterManager;
@@ -78,6 +79,7 @@ public class Main {
 
         SchedulerManager.init();
         AttributeManager.init();
+        EnchantmentManager.init();
         ItemManager.init();
         CombatManager.init();
         LoginManager.init();

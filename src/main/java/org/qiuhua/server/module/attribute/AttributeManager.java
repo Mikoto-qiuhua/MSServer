@@ -71,28 +71,6 @@ public class AttributeManager {
     }
 
 
-    /**
-     * 将属性数据写入物品构建器。
-     *
-     * <p>列表为空时不写入任何标签。UUID 取自 {@link AttributeNBTData#getUuid()}，
-     * 为空时随机生成并写回，写入结果与 {@code item_data.attribute_default_values} 中的记录保持一致，
-     * 避免刷新时被误判为外部属性。</p>
-     *
-     * @param builder 物品构建器
-     * @param attributes 属性数据列表
-     */
-    public static void writeAttributeData(ItemStack.Builder builder, List<AttributeNBTData> attributes) {
-        if (builder == null || attributes == null || attributes.isEmpty()) {
-            return;
-        }
-        List<BinaryTag> tags = new ArrayList<>(attributes.size());
-        for (AttributeNBTData attributeData : attributes) {
-            tags.add(encodeAttribute(attributeData));
-        }
-        builder.setTag(ATTRIBUTE_DATA, ListBinaryTag.listBinaryTag(BinaryTagTypes.COMPOUND, tags));
-    }
-
-
     private static final Pattern PLACEHOLDER_PATTERN = Pattern.compile("\\{([^}]*)}");
 
     /**
@@ -232,7 +210,7 @@ public class AttributeManager {
      * @return AttributeNBTData 对象,如果解析失败则返回 null
      */
     @Nullable
-    public static AttributeNBTData parseAttributeTag(CompoundBinaryTag attributeTag) {
+    private static AttributeNBTData parseAttributeTag(CompoundBinaryTag attributeTag) {
         // 根据你的自定义结构读取字段
         String attributeKey = attributeTag.getString("attribute_key", "");
         String attributeName = attributeTag.getString("attribute_name", "");
@@ -498,6 +476,28 @@ public class AttributeManager {
 
         return itemStack.withTag(ATTRIBUTE_DATA, ListBinaryTag.listBinaryTag(BinaryTagTypes.COMPOUND, tags));
     }
+
+    /**
+     * 将属性数据写入物品构建器。
+     *
+     * <p>列表为空时不写入任何标签。UUID 取自 {@link AttributeNBTData#getUuid()}，
+     * 为空时随机生成并写回，写入结果与 {@code item_data.attribute_default_values} 中的记录保持一致，
+     * 避免刷新时被误判为外部属性。</p>
+     *
+     * @param builder 物品构建器
+     * @param attributes 属性数据列表
+     */
+    public static void writeAttributeData(ItemStack.Builder builder, List<AttributeNBTData> attributes) {
+        if (builder == null || attributes == null || attributes.isEmpty()) {
+            return;
+        }
+        List<BinaryTag> tags = new ArrayList<>(attributes.size());
+        for (AttributeNBTData attributeData : attributes) {
+            tags.add(encodeAttribute(attributeData));
+        }
+        builder.setTag(ATTRIBUTE_DATA, ListBinaryTag.listBinaryTag(BinaryTagTypes.COMPOUND, tags));
+    }
+
 
 
     /**

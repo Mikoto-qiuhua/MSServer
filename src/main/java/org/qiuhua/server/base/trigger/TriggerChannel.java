@@ -1,6 +1,8 @@
 package org.qiuhua.server.base.trigger;
 
 import lombok.Getter;
+import org.qiuhua.server.base.trigger.listener.TriggerListener;
+import org.qiuhua.server.utils.logger.MSLogger;
 
 import java.util.Arrays;
 import java.util.Comparator;
@@ -24,6 +26,12 @@ import java.util.function.Consumer;
  * @param <T> 事件上下文类型，例如 DamageTakenContext
  */
 public class TriggerChannel<T> {
+
+    static {
+        new TriggerListener();
+    }
+
+
 
     /** 事件名称，例如 "damage_taken"，用于调试和日志 */
     @Getter

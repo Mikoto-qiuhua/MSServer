@@ -585,7 +585,7 @@ public class ItemManager {
                 skillMetaCurrent == null ? itemData.getSkillMetaCurrentValues() : skillMetaCurrent,
                 itemData.getNbtDefaultValues(),
                 nbtCurrent == null ? itemData.getNbtCurrentValues() : nbtCurrent,
-                itemData.getAttributeDefaultValues(), itemData.getCreatedAt());
+                itemData.getAttributeDefaultValues(), itemData.getEnchantmentDefaultValues(), itemData.getCreatedAt());
     }
 
     private static NodeResolutionContext createNodeContext(ItemBuildContext buildContext) {

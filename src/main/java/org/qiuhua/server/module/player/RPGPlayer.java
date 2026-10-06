@@ -26,11 +26,14 @@ import org.qiuhua.server.arcartx.core.ui.adapter.BasePacket;
 import org.qiuhua.server.base.attribute.IAttribute;
 import org.qiuhua.server.base.buff.AbstractBuffEffect;
 import org.qiuhua.server.base.buff.IBuffEffect;
+import org.qiuhua.server.base.enchantment.IEnchantment;
 import org.qiuhua.server.base.trigger.ITriggerProfile;
 import org.qiuhua.server.base.trigger.TriggerProfile;
 import org.qiuhua.server.base.trigger.TriggerRegistry;
 import org.qiuhua.server.base.trigger.TriggerType;
 import org.qiuhua.server.module.dungeon.DungeonManager;
+import org.qiuhua.server.module.enchantment.EnchantmentManager;
+import org.qiuhua.server.module.enchantment.EnchantmentNBTData;
 import org.qiuhua.server.module.player.event.PlayerMagicEvent;
 import org.qiuhua.server.module.player.level.LevelData;
 import org.qiuhua.server.module.player.config.LevelConfig;
@@ -63,7 +66,7 @@ import org.qiuhua.server.utils.yaml.ConfigurationSection;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
-public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEntity, IBuffEffect, ITriggerProfile {
+public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEntity, IBuffEffect, ITriggerProfile, IEnchantment {
 
     @Getter
     private final ArcartXPlayer arcartXEntity = new ArcartXPlayer(this);
@@ -155,6 +158,12 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
      */
     @Getter
     private final ConcurrentHashMap<String, AbstractBuffEffect> buffEffects = new ConcurrentHashMap<>();
+
+    /**
+     * 玩家当前有效的附魔列表
+     */
+    @Getter
+    private final ConcurrentHashMap<String, Integer> enchantmentMap = new ConcurrentHashMap<>();
 
     /**
      * 玩家当前的队伍
@@ -653,6 +662,29 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
     public TriggerProfile getTriggerProfile() {
         return triggerProfile;
     }
+
+
+    /**
+     * 玩家的附魔要重新再装备上获取信息
+     */
+    @Override
+    public void updateEnchantment(){
+        EnchantmentManager.clearEntityEnchantment(this);
+        List<EnchantmentNBTData> enchantments = new ArrayList<>();
+        //获取物品的附魔信息
+        slotDataMap.values().forEach(slotData -> {
+            ItemStack itemStack = slotData.getItemStack();
+            if(itemStack != ItemStack.AIR){
+                enchantments.addAll(EnchantmentManager.getItemEnchantmentNBTData(itemStack));
+            }
+        });
+
+        enchantments.forEach(enchantment -> {
+            enchantmentMap.merge(enchantment.getEnchantmentId(), enchantment.getLevel(), Integer::sum);
+        });
+        IEnchantment.super.updateEnchantment();
+    }
+
 }
 
 

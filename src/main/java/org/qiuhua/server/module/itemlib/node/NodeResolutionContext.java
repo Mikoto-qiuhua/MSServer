@@ -102,6 +102,7 @@ public class NodeResolutionContext {
         private Map<String, Object> nbtDefaultValues = new LinkedHashMap<>();
         private Map<String, Object> nbtCurrentValues = new LinkedHashMap<>();
         private Map<String, Object> attributeDefaultValues = new LinkedHashMap<>();
+        private Map<String, Object> enchantmentDefaultValues = new LinkedHashMap<>();
 
         /**
          * 获取技能 meta 默认值。
@@ -191,6 +192,24 @@ public class NodeResolutionContext {
          */
         public void setAttributeDefaultValues(Map<String, Object> attributeDefaultValues) {
             this.attributeDefaultValues = attributeDefaultValues == null ? Map.of() : attributeDefaultValues;
+        }
+
+        /**
+         * 获取附魔默认值。
+         *
+         * @return 附魔默认值
+         */
+        public Map<String, Object> getEnchantmentDefaultValues() {
+            return enchantmentDefaultValues;
+        }
+
+        /**
+         * 设置附魔默认值。
+         *
+         * @param enchantmentDefaultValues 附魔默认值
+         */
+        public void setEnchantmentDefaultValues(Map<String, Object> enchantmentDefaultValues) {
+            this.enchantmentDefaultValues = enchantmentDefaultValues == null ? Map.of() : enchantmentDefaultValues;
         }
     }
 

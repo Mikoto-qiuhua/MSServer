@@ -11,6 +11,7 @@ import net.minestom.server.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 import org.qiuhua.server.module.itemlib.config.ItemConfig;
 import org.qiuhua.server.module.itemlib.node.NodeDefinition;
+import org.qiuhua.server.module.enchantment.EnchantmentComponent;
 import org.qiuhua.server.module.furniture.FurnitureComponent;
 import org.qiuhua.server.module.skill.SkillComponent;
 import org.qiuhua.server.utils.yaml.ConfigurationSection;
@@ -119,6 +120,12 @@ public class ItemDefinition {
     private final SkillComponent skill;
 
     /**
+     * 可选附魔组件。
+     */
+    @Getter
+    private final EnchantmentComponent enchantment;
+
+    /**
      * 物品私有节点定义。
      */
     @Getter
@@ -180,6 +187,8 @@ public class ItemDefinition {
         this.furniture = furniture == null ? null : new FurnitureComponent(id, furniture);
         ConfigurationSection skill = config.getConfigurationSection("skill");
         this.skill = skill == null ? null : new SkillComponent(skill);
+        this.enchantment = config.contains("enchantment")
+                ? new EnchantmentComponent(config.getStringList("enchantment")) : null;
         this.sections = compileNodes(sections);
         this.globalSections = config.getStringList("global_sections");
         this.recordCreatedAt = config.getBoolean("record_created_at", false);
@@ -230,6 +239,7 @@ public class ItemDefinition {
         this.nbt = Map.copyOf(nbt);
         this.furniture = null;
         this.skill = null;
+        this.enchantment = null;
         this.sections = Map.copyOf(sections);
         this.globalSections = List.copyOf(globalSections);
         this.requiresNodeResolution = requiresNodeResolution;
@@ -326,6 +336,7 @@ public class ItemDefinition {
         }
         if (configuration.getStringList("lore").stream().anyMatch(this::containsNodeReference)
                 || getAttributeTemplates(configuration).stream().anyMatch(this::containsNodeReference)
+                || configuration.getStringList("enchantment").stream().anyMatch(this::containsNodeReference)
                 || containsNodeReference(configuration.getConfigurationSection("nbt"))) {
             return true;
         }

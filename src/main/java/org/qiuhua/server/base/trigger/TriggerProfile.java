@@ -27,7 +27,6 @@ public final class TriggerProfile {
     public void register(TriggerRegistry.TriggerTemplate<?> template) {
         TriggerChannel<?> channel = channels.get(template.triggerType());
         if (channel == null) {
-            // 明确报错，别静默吞掉
             throw new IllegalStateException("未定义的 TriggerChannels: " + template.triggerType());
         }
         doRegister(channel, template);
@@ -37,5 +36,14 @@ public final class TriggerProfile {
     private static void doRegister(TriggerChannel channel, TriggerRegistry.TriggerTemplate<?> triggerTemplate) {
         channel.register(triggerTemplate.id(), triggerTemplate.listener(), triggerTemplate.weight());
     }
+
+    public void unregister(TriggerRegistry.TriggerTemplate<?> template) {
+        TriggerChannel<?> channel = channels.get(template.triggerType());
+        if (channel == null) {
+            throw new IllegalStateException("未定义的 TriggerChannels: " + template.triggerType());
+        }
+        channel.unregister(template.id());
+    }
+
 
 }

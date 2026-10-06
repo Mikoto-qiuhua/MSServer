@@ -150,3 +150,16 @@ example_item:
       max: 21
       fixed: 0
     技能消息: "释放物品技能"
+
+
+测试附魔物品:
+  material: PAPER
+  name: "测试附魔物品"
+  max_stack_size: 1
+  update: PRESERVE_DATA
+  record_created_at: true
+  lore:
+    - "测试使用的附魔物品"
+  enchantment:
+    - 示例附魔::1
+    - 示例附魔::3

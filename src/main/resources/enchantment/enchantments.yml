@@ -1,7 +1,11 @@
+#附魔的id
 示例附魔:
   icon: "示例附魔.png"
-  levelMax: 5
-  describe:
+  maxLevel: 5
+  parameters:
+    基础效果: 20
+    成长值: 5
+  description:
     - "这是一个示例附魔"
     - "基础效果20%,每级增加5%"
   script: "示例附魔脚本"

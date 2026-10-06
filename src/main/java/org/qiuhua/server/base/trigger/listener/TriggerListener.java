@@ -17,7 +17,9 @@ import org.qiuhua.server.base.listener.EventPriority;
 import org.qiuhua.server.base.trigger.ITriggerProfile;
 import org.qiuhua.server.base.trigger.TriggerType;
 import org.qiuhua.server.module.combat.event.CombatDamageCalculateEvent;
+import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.module.skill.event.CastSkillEvent;
+import org.qiuhua.server.utils.logger.MSLogger;
 
 /**
  * 将技能、伤害和实体生命周期事件分发到实体触发器档案。

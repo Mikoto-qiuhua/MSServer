@@ -13,9 +13,13 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class JavaScript {
 
@@ -30,10 +34,11 @@ public class JavaScript {
     private static final ConcurrentHashMap<String, Source> sourceCache = new ConcurrentHashMap<>();
     private static final ConcurrentHashMap<String, Source> fileSourceCache = new ConcurrentHashMap<>();
 
+    private static final Pattern ANNOTATED_FUNCTION_PATTERN =
+            Pattern.compile("^\\s*function\\s+([A-Za-z_$][A-Za-z0-9_$]*)\\s*\\(");
 
     private static final AtomicLong totalExecutions = new AtomicLong(0);
     private static final AtomicLong totalCompileTime = new AtomicLong(0);
-
 
     /**
      * 执行单行/多行 JavaScript 字符串（如从 YAML 读取的 {@code js: |- ...}）。
@@ -75,18 +80,18 @@ public class JavaScript {
     /**
      * 从指定路径读取 JS 文件并执行（路径相对于数据目录）。
      *
-     * @param filePath        JS 文件路径（相对于数据目录）
+     * @param scriptPath        JS 文件路径（相对于数据目录）
      * @param contextBinding  执行时注入的上下文对象
      * @return 执行结果
      * @throws RuntimeException 如果文件不存在、读取失败或脚本执行错误
      */
     @Nullable
-    public static Value executeFile(String filePath, Map<String, Object> contextBinding) {
-        if(filePath == null || filePath.isEmpty()) return null;
+    public static Value executeFile(String scriptPath, Map<String, Object> contextBinding) {
+        if(scriptPath == null || scriptPath.isEmpty()) return null;
         long start = System.nanoTime();
         totalExecutions.incrementAndGet();
 
-        Source source = getOrCompileFileSource(filePath);
+        Source source = getOrCompileFileSource(scriptPath);
 
         try (Context ctx = createContext(contextBinding)) {
             Value result = ctx.eval(source);
@@ -96,9 +101,9 @@ public class JavaScript {
 
             return result;
         } catch (PolyglotException e) {
-            throw new RuntimeException("JS文件执行失败 [" + filePath + "]: " + e.getMessage(), e);
+            throw new RuntimeException("JS文件执行失败 [" + scriptPath + "]: " + e.getMessage(), e);
         } catch (Exception e) {
-            throw new RuntimeException("JS文件执行过程中出现意外错误 [" + filePath + "]", e);
+            throw new RuntimeException("JS文件执行过程中出现意外错误 [" + scriptPath + "]", e);
         }
     }
 
@@ -117,16 +122,16 @@ public class JavaScript {
     /**
      * 获取或编译文件 Source，使用路径哈希值作为缓存 key。
      */
-    private static Source getOrCompileFileSource(String filePath) {
-        File file = new File(FileUtils.getDataFolder(), filePath);
+    private static Source getOrCompileFileSource(String scriptPath) {
+        File file = new File(FileUtils.getDataFolder(), scriptPath);
         if (!file.exists()) {
             throw new RuntimeException("JS文件不存在: " + file.getAbsolutePath());
         }
-        String cacheKey = sha256(filePath);
+        String cacheKey = sha256(scriptPath);
         return fileSourceCache.compute(cacheKey, (k, existingSource) -> {
             try {
                 String content = Files.readString(file.toPath(), StandardCharsets.UTF_8);
-                return Source.newBuilder("js", content, "file:" + filePath)
+                return Source.newBuilder("js", content, "file:" + scriptPath)
                         .cached(true)
                         .build();
             } catch (IOException e) {
@@ -167,6 +172,58 @@ public class JavaScript {
         }
     }
 
+
+
+
+    /**
+     * JS 文件指定注解入口的解析结果。
+     *
+     * @param annotationValue 注解匹配规则第一个捕获组的值
+     * @param functionName 注解下一行声明的函数名
+     */
+    public record AnnotatedParseResult(@NotNull String annotationValue, @NotNull String functionName) {
+    }
+
+    /**
+     * 解析指定入口的结果
+     * @param source
+     * @param annotationPattern
+     * @return
+     */
+    public static List<AnnotatedParseResult> parseEntryPoint(Source source, Pattern annotationPattern){
+        List<AnnotatedParseResult> entries = new ArrayList<>();
+        String[] lines = source.getCharacters().toString().split("\\R", -1);
+        for(int index = 0; index < lines.length; index++){
+            Matcher annotationMatcher = annotationPattern.matcher(lines[index]);
+            if(!annotationMatcher.matches()) continue;
+
+            String annotationValue;
+            String functionName;
+
+            String matchedValue = annotationMatcher.group(1);
+            if(matchedValue == null || matchedValue.isBlank()){
+                MSLogger.error("JS 文件 {} 第 {} 行匹配到的注解值为空: {}", source.getPath(), index + 1, annotationPattern.pattern());
+                continue;
+            }
+            annotationValue = matchedValue.trim();
+            if(index + 1 >= lines.length){
+                MSLogger.error("JS 文件 {} 第 {} 行的注解缺少紧邻函数声明: {}", source.getPath(), index + 1, annotationPattern.pattern());
+                continue;
+            }
+
+            Matcher functionMatcher = ANNOTATED_FUNCTION_PATTERN.matcher(lines[index + 1]);
+            if(!functionMatcher.find()){
+                MSLogger.error("JS 文件 {} 第 {} 行的注解必须紧邻 function 声明: {}", source.getPath(), index + 1, annotationPattern.pattern());
+                continue;
+            }
+            functionName = functionMatcher.group(1);
+            entries.add(new AnnotatedParseResult(annotationValue, functionName));
+        }
+        return entries;
+    }
+
+
+
     /**
      * 创建不进入通用脚本缓存的内联 JavaScript 源码定义。
      * <p>调用方负责持有返回的 {@link Source}。适用于由业务模块自行管理生命周期和缓存的脚本，
@@ -180,7 +237,7 @@ public class JavaScript {
     public static Source createInlineSource(@NotNull String sourceCode, @NotNull String sourceName){
         try{
             return Source.newBuilder("js", sourceCode, sourceName)
-                    .cached(false)
+                    .cached(true)
                     .build();
         }catch(IOException exception){
             throw new IllegalArgumentException("创建 JS 源码失败: " + sourceName, exception);
@@ -192,18 +249,18 @@ public class JavaScript {
      * <p>该方法只读取并构造 {@link Source}，不会预热、执行源码或写入本类缓存。调用方负责持有返回的对象，
      * 适用于由业务模块自行管理脚本生命周期的文件脚本。</p>
      *
-     * @param filePath JavaScript 文件路径，相对于数据目录
+     * @param scriptPath JavaScript 文件路径，相对于数据目录
      * @return 未缓存的 JavaScript 文件源码定义
      */
     @NotNull
-    public static Source createFileSource(@NotNull String filePath){
-        File file = new File(FileUtils.getDataFolder(), filePath);
+    public static Source createFileSource(@NotNull String scriptPath){
+        File file = new File(FileUtils.getDataFolder(), scriptPath);
         if(!file.isFile()) throw new IllegalArgumentException("JS文件不存在: " + file.getAbsolutePath());
         try{
             return Source.newBuilder("js", file)
                     .encoding(StandardCharsets.UTF_8)
-                    .name("file:" + filePath)
-                    .cached(false)
+                    .name("file:" + scriptPath)
+                    .cached(true)
                     .build();
         }catch(IOException exception){
             throw new IllegalArgumentException("读取 JS 文件失败: " + file.getAbsolutePath(), exception);

@@ -29,6 +29,7 @@ public class ItemDataCodec {
     private static final String NBT_DEFAULT_VALUES = "nbt_default_values";
     private static final String NBT_CURRENT_VALUES = "nbt_current_values";
     private static final String ATTRIBUTE_DEFAULT_VALUES = "attribute_default_values";
+    private static final String ENCHANTMENT_DEFAULT_VALUES = "enchantment_default_values";
     private static final String CREATED_AT = "created_at";
 
     /**
@@ -51,7 +52,8 @@ public class ItemDataCodec {
                 .put(SKILL_META_CURRENT_VALUES, encodeStructuredMap(itemData.getSkillMetaCurrentValues()))
                 .put(NBT_DEFAULT_VALUES, encodeStructuredMap(itemData.getNbtDefaultValues()))
                 .put(NBT_CURRENT_VALUES, encodeStructuredMap(itemData.getNbtCurrentValues()))
-                .put(ATTRIBUTE_DEFAULT_VALUES, encodeAttributeDefaults(itemData.getAttributeDefaultValues()));
+                .put(ATTRIBUTE_DEFAULT_VALUES, encodeUuidDefaults(itemData.getAttributeDefaultValues()))
+                .put(ENCHANTMENT_DEFAULT_VALUES, encodeUuidDefaults(itemData.getEnchantmentDefaultValues()));
         if (itemData.getCreatedAt() != null) {
             builder.putString(CREATED_AT, itemData.getCreatedAt().toString());
         }
@@ -79,7 +81,8 @@ public class ItemDataCodec {
                     decodeStructuredMap(tag.getCompound(SKILL_META_CURRENT_VALUES, CompoundBinaryTag.empty())),
                     decodeStructuredMap(tag.getCompound(NBT_DEFAULT_VALUES, CompoundBinaryTag.empty())),
                     decodeStructuredMap(tag.getCompound(NBT_CURRENT_VALUES, CompoundBinaryTag.empty())),
-                    decodeAttributeDefaults(tag.get(ATTRIBUTE_DEFAULT_VALUES)),
+                    decodeUuidDefaults(tag.get(ATTRIBUTE_DEFAULT_VALUES)),
+                    decodeUuidDefaults(tag.get(ENCHANTMENT_DEFAULT_VALUES)),
                     decodeCreatedAt(tag));
         } catch (RuntimeException ignored) {
             return null;
@@ -154,14 +157,12 @@ public class ItemDataCodec {
     }
 
     /**
-     * 将属性默认值映射编码为按顺序存储的列表标签。
+     * 将按 UUID 标识的默认值映射编码为有序列表标签，保持重复配置项的顺序。
      *
-     * <p>每个列表元素为 {@code {uuid, attribute_key, ...}} 复合标签，保证刷新时默认值的键序稳定。</p>
-     *
-     * @param values UUID 到属性字段映射的顺序表
-     * @return 属性默认值列表标签
+     * @param values UUID 到字段映射的顺序表
+     * @return UUID 默认值列表标签
      */
-    private static ListBinaryTag encodeAttributeDefaults(Map<String, Object> values) {
+    private static ListBinaryTag encodeUuidDefaults(Map<String, Object> values) {
         List<BinaryTag> tags = new ArrayList<>();
         if (values != null) {
             values.forEach((uuid, value) -> {
@@ -181,14 +182,12 @@ public class ItemDataCodec {
     }
 
     /**
-     * 从标签解码属性默认值映射（保持键序）。
+     * 从标签解码 UUID 默认值映射（保持键序）
      *
-     * <p>新格式为列表标签 {@code [{uuid, ...}]}；旧格式为复合标签 {@code {uuid: {...}}}，兼容读取。</p>
-     *
-     * @param tag 属性默认值标签
-     * @return 属性默认值映射
+     * @param tag UUID 默认值标签
+     * @return UUID 默认值映射
      */
-    private static Map<String, Object> decodeAttributeDefaults(BinaryTag tag) {
+    private static Map<String, Object> decodeUuidDefaults(BinaryTag tag) {
         Map<String, Object> result = new LinkedHashMap<>();
         if (tag instanceof ListBinaryTag listTag) {
             for (BinaryTag element : listTag) {
@@ -202,8 +201,6 @@ public class ItemDataCodec {
                     result.put(uuid, fields);
                 }
             }
-        } else if (tag instanceof CompoundBinaryTag compoundTag) {
-            result.putAll(TagMapToNbtConverter.convertNbtToTagMap(compoundTag));
         }
         return result;
     }

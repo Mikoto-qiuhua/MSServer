@@ -39,6 +39,7 @@ public class EquipSlot extends AbstractSlotData {
     @Override
     public void onPut() {
         rpgPlayer.updateAttribute();
+        rpgPlayer.updateEnchantment();
         refreshMapping();
         refreshState();
     }
@@ -49,6 +50,7 @@ public class EquipSlot extends AbstractSlotData {
     @Override
     public void onTake() {
         rpgPlayer.updateAttribute();
+        rpgPlayer.updateEnchantment();
         refreshMapping();
         refreshState();
     }

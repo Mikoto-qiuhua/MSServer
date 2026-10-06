@@ -31,6 +31,9 @@ public class ItemRenderer {
     /** 属性渲染器。 */
     private final ItemAttributeRenderer itemAttributeRenderer;
 
+    /** 附魔组件渲染器。 */
+    private final EnchantmentComponentRenderer enchantmentComponentRenderer;
+
     /**
      * 创建物品渲染器。
      */
@@ -40,6 +43,7 @@ public class ItemRenderer {
         this.furnitureComponentRenderer = new FurnitureComponentRenderer();
         this.skillComponentRenderer = new SkillComponentRenderer();
         this.itemAttributeRenderer = new ItemAttributeRenderer();
+        this.enchantmentComponentRenderer = new EnchantmentComponentRenderer();
     }
 
     /**
@@ -80,6 +84,7 @@ public class ItemRenderer {
         result = furnitureComponentRenderer.render(result, definition, context);
         result = skillComponentRenderer.render(result, definition, context, nodeEngine);
         result = itemAttributeRenderer.render(result, definition, context, nodeEngine);
+        result = enchantmentComponentRenderer.render(result, definition, context, nodeEngine);
         result = itemComponentRenderer.render(result, definition, context, nodeEngine);
         if (context.getParseMode() == NodeResolutionContext.ParseMode.REFRESH
                 && context.getRefreshMode() == ItemUpdatePolicy.DISPLAY_ONLY) {
@@ -95,6 +100,7 @@ public class ItemRenderer {
         furnitureComponentRenderer.render(builder, definition);
         skillComponentRenderer.render(builder, definition, context, nodeEngine);
         itemAttributeRenderer.render(builder, definition, context, nodeEngine);
+        enchantmentComponentRenderer.render(builder, definition, context, nodeEngine);
         itemComponentRenderer.render(builder, definition, context, nodeEngine);
         ItemDataCodec.write(builder, createItemData(definition, buildContext, context));
         return builder.build();
@@ -108,7 +114,7 @@ public class ItemRenderer {
                 definition.getUpdatePolicy().name(), context.getDefaultValues(), context.getCurrentValues(),
                 refreshResult.getSkillMetaDefaultValues(), refreshResult.getSkillMetaCurrentValues(),
                 refreshResult.getNbtDefaultValues(), refreshResult.getNbtCurrentValues(),
-                refreshResult.getAttributeDefaultValues(),
+                refreshResult.getAttributeDefaultValues(), refreshResult.getEnchantmentDefaultValues(),
                 previous == null ? (definition.isRecordCreatedAt()
                 && context.getParseMode() != NodeResolutionContext.ParseMode.PACK ? System.currentTimeMillis() : null)
                         : previous.getCreatedAt());
