@@ -96,13 +96,11 @@ public class DungeonScriptLoader {
             for(Path scriptPath : scriptPaths){
                 String filePath = FileUtils.getDataFolder().toPath().relativize(scriptPath).toString().replace('\\', '/');
                 try{
-                    // 使用数据目录相对路径创建脚本源码，便于错误信息定位和运行时复用。
-                    Source source = JavaScript.createFileSource(filePath);
-                    // 只进行语法解析，不执行脚本顶层代码；顶层代码由每局运行时执行。
-                    JavaScript.parse(source);
-                    List<DungeonScriptFunction> functions = parseFunctions(filePath, Files.readAllLines(scriptPath), worldConfigData, functionNames);
+                    // 加载时预热并校验源码；顶层代码仍由每局运行时执行。
+                    Source source = JavaScript.precompileFile(filePath);
+                    List<DungeonScriptFunction> functions = parseFunctions(filePath, source.getCharacters().toString().lines().toList(), worldConfigData, functionNames);
                     files.add(new DungeonScriptFile(filePath, source, List.copyOf(functions)));
-                }catch(RuntimeException | IOException exception){
+                }catch(RuntimeException exception){
                     MSLogger.error("地牢模板 {} 脚本 {} 加载失败,跳过该文件", exception, templateId, filePath);
                 }
             }

@@ -6,6 +6,7 @@ import org.graalvm.polyglot.Context;
 import org.graalvm.polyglot.Source;
 import org.graalvm.polyglot.Value;
 import org.jetbrains.annotations.Nullable;
+import org.qiuhua.server.base.enchantment.IEnchantment;
 import org.qiuhua.server.base.trigger.TriggerRegistry;
 import org.qiuhua.server.base.trigger.TriggerType;
 import org.qiuhua.server.module.player.RPGPlayer;
@@ -13,10 +14,9 @@ import org.qiuhua.server.utils.logger.MSLogger;
 import org.qiuhua.server.utils.script.JavaScript;
 import org.qiuhua.server.utils.yaml.ConfigurationSection;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.*;
 import java.util.regex.Pattern;
 
 public class EnchantmentDefinition {
@@ -24,6 +24,12 @@ public class EnchantmentDefinition {
     /** 匹配 TriggerType(触发器[, 权重]) 并捕获全部注解参数。 */
     private static final Pattern TRIGGER_ANNOTATION_PATTERN =
             Pattern.compile("^\\s*//\\s*@TriggerType\\(([^)]+)\\)\\s*$");
+
+
+    /** 脚本根目录，用于路径安全校验。 */
+    private static final Path SCRIPT_BASE =
+            Paths.get("enchantment/script").toAbsolutePath().normalize();
+
 
     /**
      * 附魔的Id
@@ -61,6 +67,7 @@ public class EnchantmentDefinition {
     private final Map<String, Object> parameters = new HashMap<>();
 
     /** 脚本中解析出的全部附魔触发器模板。 */
+    @Getter
     private final List<TriggerRegistry.TriggerTemplate<EntityEvent>> triggerTemplates = new ArrayList<>();
 
     public EnchantmentDefinition(String enchantmentId, ConfigurationSection config) {
@@ -73,39 +80,92 @@ public class EnchantmentDefinition {
         if(section != null) {
             parameters.putAll(section.toMap());
         }
-        if(script == null || script.isEmpty()) {
+        initTriggerTemplates();
+
+    }
+
+
+    /**
+     * 初始化脚本触发器模板。
+     */
+    private void initTriggerTemplates() {
+        String trimmedScript = script == null ? "" : script.trim();
+        if (trimmedScript.isEmpty()) {
             MSLogger.warn("附魔 {} 未指定实现脚本", enchantmentId);
-        }else {
-            String fileName = script.trim().replace('\\', '/');
-            if (!fileName.endsWith(".js")) fileName += ".js";
-            Source source = JavaScript.createFileSource("enchantment/script/" + fileName);
-            List<JavaScript.AnnotatedParseResult> annotatedEntries = JavaScript.parseEntryPoint(source, TRIGGER_ANNOTATION_PATTERN);
-            for (JavaScript.AnnotatedParseResult entry : annotatedEntries) {
-                ParsedTriggerAnnotation annotation = parseTriggerAnnotation(entry.annotationValue(), fileName);
-                if (annotation == null) {
-                    continue;
-                }
-                String functionName = entry.functionName();
-                String templateId = "enchantment:" + enchantmentId + ":" + functionName;
-                triggerTemplates.add(new TriggerRegistry.TriggerTemplate<>(templateId, annotation.triggerType(), annotation.weight(), event -> {
-                    Integer level = null;
-                    if (event.getEntity() instanceof RPGPlayer rpgPlayer) {
-                        level = rpgPlayer.getEnchantmentMap().get(enchantmentId);
-                        if (level != null) {
-                            level = Math.min(level, maxLevel);
-                        }
-                    }
-                    try (Context context = JavaScript.createContext(null)) {
-                        context.eval(source);
-                        Value main = context.getBindings("js").getMember(functionName);
-                        if (main != null && main.canExecute()) {
-                            main.execute(event, enchantmentId, level, getParameters());
-                        }
-                    }
-                }));
+            return;
+        }
+
+        String fileName = trimmedScript.replace('\\', '/');
+        if (!fileName.toLowerCase(Locale.ROOT).endsWith(".js")) {
+            fileName += ".js";
+        }
+
+        Path target = SCRIPT_BASE.resolve(fileName).toAbsolutePath().normalize();
+        if (!target.startsWith(SCRIPT_BASE)) {
+            MSLogger.warn("附魔 {} 脚本路径非法: {}", enchantmentId, fileName);
+            return;
+        }
+
+        Source source = JavaScript.precompileFile("enchantment/script/" + fileName);
+        if (source == null) {
+            MSLogger.warn("附魔 {} 脚本预编译失败: {}", enchantmentId, fileName);
+            return;
+        }
+
+        List<JavaScript.AnnotatedParseResult> annotatedEntries = JavaScript.parseEntryPoint(source, TRIGGER_ANNOTATION_PATTERN);
+        if (annotatedEntries.isEmpty()) {
+            return;
+        }
+
+        for (JavaScript.AnnotatedParseResult entry : annotatedEntries) {
+            ParsedTriggerAnnotation annotation =
+                    parseTriggerAnnotation(entry.annotationValue(), fileName);
+            if (annotation == null) {
+                continue;
             }
+
+            String functionName = entry.functionName();
+            String templateId = "enchantment:" + enchantmentId + ":" + functionName;
+
+            triggerTemplates.add(new TriggerRegistry.TriggerTemplate<>(
+                    templateId,
+                    annotation.triggerType(),
+                    annotation.weight(),
+                    event -> executeScriptFunction(source, functionName, event)
+            ));
         }
     }
+
+
+    /**
+     * 每次事件触发时执行脚本函数。
+     * <p>由于多线程下 {@link Context} 不可复用，这里每次新建 Context，
+     * 因此必须重新 {@code eval(source)} 把函数注入到新 Context 中。</p>
+     */
+    private void executeScriptFunction(Source source, String functionName, EntityEvent event) {
+        Integer level = null;
+        if (event.getEntity() instanceof IEnchantment enchantment) {
+            Integer value = enchantment.getEnchantmentMap().get(enchantmentId);
+            if (value != null) {
+                level = Math.min(value, maxLevel);
+            }
+        }
+
+        try (Context context = JavaScript.createContext(null)) {
+            context.eval(source);
+
+            Value function = context.getBindings("js").getMember(functionName);
+            if (function == null || !function.canExecute()) {
+                MSLogger.warn("附魔 {} 脚本函数 {} 不存在或不可执行", enchantmentId, functionName);
+                return;
+            }
+
+            function.execute(event, enchantmentId, level, parameters);
+        } catch (Exception exception) {
+            MSLogger.error("执行附魔 {} 脚本函数 {} 失败", enchantmentId, functionName, exception);
+        }
+    }
+
 
     /**
      * 解析注解参数；旧版单参数写法继续使用默认权重 0。
@@ -140,21 +200,6 @@ public class EnchantmentDefinition {
     }
 
     private record ParsedTriggerAnnotation(TriggerType triggerType, int weight) {
-    }
-
-    /**
-     * 获取所有可注册的附魔触发器模板。
-     */
-    public List<TriggerRegistry.TriggerTemplate<EntityEvent>> getTriggerTemplates() {
-        return List.copyOf(triggerTemplates);
-    }
-
-    /**
-     * 保留旧单触发器 API，返回脚本中第一个有效模板。
-     */
-    @Nullable
-    public TriggerRegistry.TriggerTemplate<EntityEvent> getTriggerTemplate() {
-        return triggerTemplates.isEmpty() ? null : triggerTemplates.get(0);
     }
 
     public Map<String, Object> getParameters() {

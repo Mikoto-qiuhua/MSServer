@@ -1,5 +1,6 @@
 package org.qiuhua.server.module.enchantment.config;
 
+import net.minestom.server.MinecraftServer;
 import org.qiuhua.server.base.config.IConfig;
 import org.qiuhua.server.module.enchantment.EnchantmentDefinition;
 import org.qiuhua.server.module.enchantment.EnchantmentManager;
@@ -17,7 +18,9 @@ public class EnchantmentsConfig implements IConfig {
      */
     @Override
     public void reload() {
+        MinecraftServer.getConnectionManager().getOnlinePlayers().forEach(EnchantmentManager::updateEnchantment);
         load();
+        MinecraftServer.getConnectionManager().getOnlinePlayers().forEach(EnchantmentManager::updateEnchantment);
     }
 
     /**

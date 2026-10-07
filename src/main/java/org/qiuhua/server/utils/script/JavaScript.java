@@ -54,123 +54,155 @@ public class JavaScript {
         long start = System.nanoTime();
         totalExecutions.incrementAndGet();
 
-        //获取或编译 Source（线程安全，不可变）
         Source source = getOrCompileSource(jsCode);
 
-        //新建 Context（每次独立，彻底隔离）
         try (Context ctx = createContext(contextBinding)) {
 
-            //执行
             Value result = ctx.eval(source);
 
-            //统计编译耗时（仅记录本次）
             long compileNanos = System.nanoTime() - start;
             totalCompileTime.addAndGet(compileNanos);
 
             return result;
 
         } catch (PolyglotException e) {
-            throw new RuntimeException("JS执行失败: " + e.getMessage(), e);
+            MSLogger.error("JS执行失败 [{}]: {}", e, jsCode, e.getMessage());
+            return null;
         } catch (Exception e) {
-            throw new RuntimeException("JS执行过程中出现意外错误", e);
+            MSLogger.error("JS执行过程中出现意外错误 [{}]: {}", e, jsCode, e.getMessage());
+            return null;
         }
     }
 
 
     /**
-     * 从指定路径读取 JS 文件并执行（路径相对于数据目录）。
+     * 执行数据目录下 JS 文件中的指定全局函数。
      *
-     * @param scriptPath        JS 文件路径（相对于数据目录）
-     * @param contextBinding  执行时注入的上下文对象
-     * @return 执行结果
-     * @throws RuntimeException 如果文件不存在、读取失败或脚本执行错误
+     * @param scriptPath JS 文件路径（相对于数据目录）
+     * @param functionName 要调用的全局函数名称
+     * @param functionArguments 传递给 JS 函数的参数
+     * @return 执行结果；参数无效、脚本加载或执行失败时返回 {@code null}
      */
     @Nullable
-    public static Value executeFile(String scriptPath, Map<String, Object> contextBinding) {
-        if(scriptPath == null || scriptPath.isEmpty()) return null;
+    public static Value executeFile(String scriptPath, String functionName, Object... functionArguments) {
+        if(scriptPath == null || scriptPath.isBlank()) {
+            MSLogger.error("JS文件路径不能为空");
+            return null;
+        }
+        if(functionName == null || functionName.isBlank()) {
+            MSLogger.error("JS文件 {} 的入口函数名不能为空", scriptPath);
+            return null;
+        }
         long start = System.nanoTime();
         totalExecutions.incrementAndGet();
 
-        Source source = getOrCompileFileSource(scriptPath);
-
-        try (Context ctx = createContext(contextBinding)) {
-            Value result = ctx.eval(source);
-
-            long compileNanos = System.nanoTime() - start;
-            totalCompileTime.addAndGet(compileNanos);
-
-            return result;
-        } catch (PolyglotException e) {
-            throw new RuntimeException("JS文件执行失败 [" + scriptPath + "]: " + e.getMessage(), e);
-        } catch (Exception e) {
-            throw new RuntimeException("JS文件执行过程中出现意外错误 [" + scriptPath + "]", e);
-        }
-    }
-
-    /**
-     * 预热指定的 JS 文件列表，将文件内容编译为 Source 并缓存。
-     * 如果文件已存在于缓存中，会覆盖原有缓存。
-     *
-     * @param filePath JS 文件路径（相对于数据目录）
-     * @throws RuntimeException 如果文件不存在或读取失败
-     */
-    public static void preloadFile(String filePath) {
-        getOrCompileFileSource(filePath);
-    }
-
-
-    /**
-     * 获取或编译文件 Source，使用路径哈希值作为缓存 key。
-     */
-    private static Source getOrCompileFileSource(String scriptPath) {
-        File file = new File(FileUtils.getDataFolder(), scriptPath);
-        if (!file.exists()) {
-            throw new RuntimeException("JS文件不存在: " + file.getAbsolutePath());
-        }
-        String cacheKey = sha256(scriptPath);
-        return fileSourceCache.compute(cacheKey, (k, existingSource) -> {
-            try {
-                String content = Files.readString(file.toPath(), StandardCharsets.UTF_8);
-                return Source.newBuilder("js", content, "file:" + scriptPath)
-                        .cached(true)
-                        .build();
-            } catch (IOException e) {
-                throw new RuntimeException("读取 JS 文件失败: " + file.getAbsolutePath(), e);
+        try {
+            Source source = getOrCompileFileSource(scriptPath);
+            if(source == null) {
+                MSLogger.error("JS文件无法加载或预热失败: {}", scriptPath);
+                return null;
             }
-        });
+
+            try (Context ctx = createContext(Map.of())) {
+                ctx.eval(source);
+                Value function = ctx.getBindings("js").getMember(functionName);
+                if(function == null || !function.canExecute()) {
+                    MSLogger.error("JS文件 {} 中不存在可执行入口: {}", scriptPath, functionName);
+                    return null;
+                }
+                Value result = function.execute(functionArguments == null ? new Object[0] : functionArguments);
+                long compileNanos = System.nanoTime() - start;
+                totalCompileTime.addAndGet(compileNanos);
+
+                return result;
+            }
+        } catch (PolyglotException e) {
+            MSLogger.error("JS文件执行失败 [{}]: {}", e, scriptPath, e.getMessage());
+            return null;
+        } catch (Exception e) {
+            MSLogger.error("JS文件执行过程中出现意外错误 [{}]: {}", e, scriptPath, e.getMessage());
+            return null;
+        }
     }
 
 
     /**
-     * 预编译一段 JavaScript 代码，将其解析并编译为机器码，缓存到 Engine 中。
-     * 后续执行时无需再次编译，直接执行已缓存的机器码。
-     * 适用于服务器启动时预热所有脚本。
-     *
-     * @param jsCode JavaScript 源码
-     * @return 预编译的 Source 对象（可用于后续执行）
+     * 预编译一段JS代码，每次执行都会覆盖之前相同的代码结果
+     * @param jsCode JS代码
+     * @return 已预热的结果
      */
-    public static void precompile(String jsCode) {
-        if(jsCode == null || jsCode.isEmpty()) return;
-        Source source = getOrCompileSource(jsCode);
-        try (Context ctx = createContext(null)) {
-            ctx.eval(source);
-        } catch (Exception ignored) {
+    @Nullable
+    public static Source precompile(String jsCode) {
+        if (jsCode == null || jsCode.isEmpty()) return null;
 
+        String hash = sha256(jsCode);
+        String key = hash + ":" + jsCode.length();
+
+        try {
+            Source source = Source.newBuilder("js", jsCode, "inline:" + key)
+                    .cached(true)
+                    .build();
+            try (Context ctx = createContext(null)) {
+                ctx.parse(source);
+            }
+            sourceCache.put(key, source);
+            return source;
+        } catch (IOException e) {
+            MSLogger.error("解析 JS 代码失败: {}", e, jsCode);
+            return null;
+        } catch (PolyglotException e) {
+            MSLogger.error("JS 代码预编译失败: {}", e, jsCode);
+            return null;
         }
     }
+
 
     /**
-     * 使用与通用脚本执行完全一致的权限和导入配置解析脚本源码。
-     * <p>该方法只执行 GraalJS 的语法解析，不会执行任何脚本顶层代码。</p>
-     *
-     * @param source 已构造的 JavaScript 源码
-     * @throws PolyglotException 脚本无法完成语法解析时抛出
+     *  预编译一个JS文件，每次执行都会覆盖之前相同的路径结果
+     * @param scriptPath JS文件路径
+     * @return 已预热的结果
      */
-    public static void parse(@NotNull Source source){
-        try(Context context = createContext(null)){
-            context.parse(source);
+    @Nullable
+    public static Source precompileFile(String scriptPath) {
+        if(scriptPath == null || scriptPath.isBlank()){
+            return null;
+        }
+
+        File file = new File(FileUtils.getDataFolder(), scriptPath);
+        if(!file.exists()){
+            MSLogger.warn("JS 文件不存在: {}", scriptPath);
+            return null;
+        }
+
+        String content;
+        try {
+            content = Files.readString(file.toPath(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            MSLogger.error("读取 JS 文件失败: {}", e, scriptPath);
+            return null;
+        }
+
+        String hash = sha256(scriptPath);
+        String key = hash + ":" + scriptPath.length();
+
+        try {
+            Source source = Source.newBuilder("js", content, "file:" + key)
+                    .cached(true)
+                    .build();
+            try (Context ctx = createContext(null)) {
+                ctx.parse(source);
+            }
+            fileSourceCache.put(key, source);
+            return source;
+        } catch (IOException e) {
+            MSLogger.error("解析 JS 文件失败: {}", e, scriptPath);
+            return null;
+        } catch (PolyglotException e) {
+            MSLogger.error("JS 文件预编译失败: {}", e, scriptPath);
+            return null;
         }
     }
+
 
 
 
@@ -223,50 +255,6 @@ public class JavaScript {
     }
 
 
-
-    /**
-     * 创建不进入通用脚本缓存的内联 JavaScript 源码定义。
-     * <p>调用方负责持有返回的 {@link Source}。适用于由业务模块自行管理生命周期和缓存的脚本，
-     * 例如地牢模板脚本；该方法不会预热、执行源码或写入本类缓存。</p>
-     *
-     * @param sourceCode JavaScript 源码
-     * @param sourceName 用于异常信息和调试定位的源码名称
-     * @return 未缓存的 JavaScript 源码定义
-     */
-    @NotNull
-    public static Source createInlineSource(@NotNull String sourceCode, @NotNull String sourceName){
-        try{
-            return Source.newBuilder("js", sourceCode, sourceName)
-                    .cached(true)
-                    .build();
-        }catch(IOException exception){
-            throw new IllegalArgumentException("创建 JS 源码失败: " + sourceName, exception);
-        }
-    }
-
-    /**
-     * 从数据目录相对路径创建不进入通用脚本缓存的 JavaScript 文件源码定义。
-     * <p>该方法只读取并构造 {@link Source}，不会预热、执行源码或写入本类缓存。调用方负责持有返回的对象，
-     * 适用于由业务模块自行管理脚本生命周期的文件脚本。</p>
-     *
-     * @param scriptPath JavaScript 文件路径，相对于数据目录
-     * @return 未缓存的 JavaScript 文件源码定义
-     */
-    @NotNull
-    public static Source createFileSource(@NotNull String scriptPath){
-        File file = new File(FileUtils.getDataFolder(), scriptPath);
-        if(!file.isFile()) throw new IllegalArgumentException("JS文件不存在: " + file.getAbsolutePath());
-        try{
-            return Source.newBuilder("js", file)
-                    .encoding(StandardCharsets.UTF_8)
-                    .name("file:" + scriptPath)
-                    .cached(true)
-                    .build();
-        }catch(IOException exception){
-            throw new IllegalArgumentException("读取 JS 文件失败: " + file.getAbsolutePath(), exception);
-        }
-    }
-
     /**
      * 创建具有通用脚本完整权限的独立 JavaScript 执行上下文。
      * <p>上下文已注入 {@link ServerConfig#JSImports} 和传入绑定对象，允许通过 {@code Java.type} 访问内部类。
@@ -284,22 +272,23 @@ public class JavaScript {
     }
 
 
+    public static Source getOrCompileFileSource(String scriptPath) {
+        String hash = sha256(scriptPath);
+        String key = hash + ":" + scriptPath.length();
+        if(fileSourceCache.containsKey(key)) {
+            return fileSourceCache.get(key);
+        }
+        return precompileFile(scriptPath);
+    }
 
-    /**
-     * 获取或编译 Source（缓存 key 为 "sha256:length"，彻底避免哈希碰撞）。
-     */
-    private static Source getOrCompileSource(String jsCode) {
+
+    public static Source getOrCompileSource(String jsCode) {
         String hash = sha256(jsCode);
-        String key = hash + ":" + jsCode.length(); // 加长度，即使碰撞也能区分
-        return sourceCache.computeIfAbsent(key, k -> {
-            try {
-                return Source.newBuilder("js", jsCode, "inline:" + hash.substring(0, 12))
-                        .cached(true)
-                        .build();
-            } catch (IOException e) {
-                throw new RuntimeException("解析 JS 源文件失败", e);
-            }
-        });
+        String key = hash + ":" + jsCode.length();
+        if(sourceCache.containsKey(key)) {
+            return sourceCache.get(key);
+        }
+        return precompile(jsCode);
     }
 
     /**
@@ -308,7 +297,6 @@ public class JavaScript {
     private static Context buildContext() {
         Context.Builder builder = Context.newBuilder("js")
                 .engine(engine)
-
                 .allowHostAccess(HostAccess.ALL)
                 .allowHostClassLookup(className -> true)
                 .allowNativeAccess(false)
@@ -376,16 +364,6 @@ public class JavaScript {
 
 
 
-    /**
-     * 获取执行统计信息。
-     */
-    public Map<String, Object> getStats() {
-        return Map.of(
-                "total_executions", totalExecutions.get(),
-                "total_compile_nanos", totalCompileTime.get(),
-                "source_cache_size", sourceCache.size()
-        );
-    }
 
     public static void shutdown() {
         engine.close();
