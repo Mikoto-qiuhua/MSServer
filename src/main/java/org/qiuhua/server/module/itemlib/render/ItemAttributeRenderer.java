@@ -76,7 +76,7 @@ public class ItemAttributeRenderer {
                 || context.getRefreshMode() == ItemUpdatePolicy.REBUILD) {
             for (AttributeNBTData attr : newAttrs) {
                 result.attributes.put(attr.getUuid(), attr);
-                result.internalUuids.add(attr.getUuid());
+                result.defaultAttributes.put(attr.getUuid(), attr);
             }
             updateAttributeDisplay(result.attributes, definition, context);
             return result;
@@ -91,18 +91,22 @@ public class ItemAttributeRenderer {
             String matchedUuid = findMatchedUuid(defaultUuids, matchedUuids, oldDefaults, newAttr);
             if (matchedUuid == null) {
                 result.attributes.put(newAttr.getUuid(), newAttr);
-                result.internalUuids.add(newAttr.getUuid());
+                result.defaultAttributes.put(newAttr.getUuid(), newAttr);
                 continue;
             }
             matchedUuids.add(matchedUuid);
             Map<String, Object> defaultMap = asDefaultMap(oldDefaults.get(matchedUuid));
             AttributeNBTData actualAttr = actual.get(matchedUuid);
+            // 配置默认值与实际属性沿用同一 UUID，外部修改不能成为新的配置默认值。
+            AttributeNBTData newDefault = new AttributeNBTData(newAttr.getAttributeKey(),
+                    newAttr.getAttributeName(), newAttr.getReadPattern(), newAttr.getAmount(),
+                    newAttr.getEnchantmentCount(), matchedUuid);
             if (actualAttr == null || reset || sameAsDefault(actualAttr, defaultMap)) {
-                result.attributes.put(matchedUuid, newAttr);
+                result.attributes.put(matchedUuid, newDefault);
             }else {
                 result.attributes.put(matchedUuid, actualAttr);
             }
-            result.internalUuids.add(matchedUuid);
+            result.defaultAttributes.put(matchedUuid, newDefault);
         }
         if (!reset) {
             for (String uuid : actual.keySet()) {
@@ -146,7 +150,9 @@ public class ItemAttributeRenderer {
     }
 
     private boolean sameAsDefault(AttributeNBTData actual, Map<String, Object> defaultMap) {
-        if (!String.valueOf(defaultMap.get("attribute_name")).equals(actual.getAttributeName())) {
+        if (!String.valueOf(defaultMap.get("attribute_key")).equals(actual.getAttributeKey())
+                || !String.valueOf(defaultMap.get("read_pattern")).equals(actual.getReadPattern().toString())
+                || !String.valueOf(defaultMap.get("attribute_name")).equals(actual.getAttributeName())) {
             return false;
         }
         double defaultAmount = defaultMap.get("amount") instanceof Number number ? number.doubleValue() : 0.0;
@@ -198,8 +204,9 @@ public class ItemAttributeRenderer {
 
     private Map<String, Object> toDefaultValues(AttributeResolveResult result) {
         Map<String, Object> defaults = new LinkedHashMap<>();
-        for (String uuid : result.internalUuids) {
-            AttributeNBTData data = result.attributes.get(uuid);
+        for (Map.Entry<String, AttributeNBTData> entry : result.defaultAttributes.entrySet()) {
+            String uuid = entry.getKey();
+            AttributeNBTData data = entry.getValue();
             if (data != null) {
                 Map<String, Object> map = new LinkedHashMap<>();
                 map.put("attribute_key", data.getAttributeKey());
@@ -260,7 +267,7 @@ public class ItemAttributeRenderer {
     private static class AttributeResolveResult {
 
         private final Map<String, AttributeNBTData> attributes = new LinkedHashMap<>();
-        private final Set<String> internalUuids = new LinkedHashSet<>();
+        private final Map<String, AttributeNBTData> defaultAttributes = new LinkedHashMap<>();
 
         /**
          * 按插入顺序输出属性数据列表。

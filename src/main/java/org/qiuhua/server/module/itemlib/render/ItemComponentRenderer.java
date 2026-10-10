@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import net.kyori.adventure.text.Component;
+import net.minestom.server.component.DataComponents;
 import net.minestom.server.item.ItemStack;
 import org.qiuhua.server.module.itemlib.ItemDefinition;
 import org.qiuhua.server.module.itemlib.node.NodeEngine;
@@ -30,6 +31,8 @@ public class ItemComponentRenderer {
         if (!definition.getName().isEmpty()) {
             result = result.withCustomName(StringUtils.stringToComponent(
                     nodeEngine.resolveText(definition.getName(), definition, context)));
+        } else {
+            result = result.without(DataComponents.CUSTOM_NAME);
         }
         List<Component> lore = new ArrayList<>();
         for (String line : definition.getLore()) {
@@ -38,7 +41,7 @@ public class ItemComponentRenderer {
                 lore.add(StringUtils.stringToComponent(expandedLine));
             }
         }
-        return lore.isEmpty() ? result : result.withLore(lore);
+        return lore.isEmpty() ? result.without(DataComponents.LORE) : result.withLore(lore);
     }
 
     /**
@@ -54,6 +57,8 @@ public class ItemComponentRenderer {
         if (!definition.getName().isEmpty()) {
             builder.customName(StringUtils.stringToComponent(
                     nodeEngine.resolveText(definition.getName(), definition, context)));
+        } else {
+            builder.remove(DataComponents.CUSTOM_NAME);
         }
         List<Component> lore = new ArrayList<>();
         for (String line : definition.getLore()) {
@@ -64,6 +69,8 @@ public class ItemComponentRenderer {
         }
         if(!lore.isEmpty()){
             builder.lore(lore);
+        } else {
+            builder.remove(DataComponents.LORE);
         }
     }
 

@@ -88,7 +88,15 @@ public class ItemRenderer {
         result = itemComponentRenderer.render(result, definition, context, nodeEngine);
         if (context.getParseMode() == NodeResolutionContext.ParseMode.REFRESH
                 && context.getRefreshMode() == ItemUpdatePolicy.DISPLAY_ONLY) {
-            return result;
+            // 仅更新定义哈希，保留原有节点、组件默认值、覆盖值和刷新策略。
+            ItemData previous = buildContext.getItemData();
+            return ItemManager.withItemData(result, new ItemData(previous.getItemId(),
+                    definition.getDefinitionHash(), previous.getUpdatePolicy(),
+                    previous.getDefaultValues(), previous.getCurrentValues(),
+                    previous.getSkillMetaDefaultValues(), previous.getSkillMetaCurrentValues(),
+                    previous.getNbtDefaultValues(), previous.getNbtCurrentValues(),
+                    previous.getAttributeDefaultValues(), previous.getEnchantmentDefaultValues(),
+                    previous.getCreatedAt()));
         }
         return ItemManager.withItemData(result, createItemData(definition, buildContext, context));
     }

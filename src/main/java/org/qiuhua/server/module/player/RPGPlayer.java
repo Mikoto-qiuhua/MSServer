@@ -669,6 +669,7 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
      */
     @Override
     public void updateEnchantment(){
+        Set<String> previouslyActive = new HashSet<>(enchantmentMap.keySet());
         EnchantmentManager.clearEntityEnchantment(this);
         List<EnchantmentNBTData> enchantments = new ArrayList<>();
         //获取物品的附魔信息
@@ -679,12 +680,19 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
             }
         });
 
+        // 候选等级独立合并，生效 Map 只由统一激活入口写入。
+        Map<String, Integer> candidates = new LinkedHashMap<>();
         enchantments.forEach(enchantment -> {
-            enchantmentMap.merge(enchantment.getEnchantmentId(), enchantment.getLevel(), Integer::sum);
+            candidates.merge(enchantment.getEnchantmentId(), enchantment.getLevel(), Integer::sum);
         });
-        IEnchantment.super.updateEnchantment();
+        // 优先恢复仍在装备上的旧生效附魔，再按槽位和物品附魔顺序尝试新增附魔。
+        candidates.forEach((id, level) -> {
+            if(previouslyActive.contains(id)) EnchantmentManager.setEntityEnchantment(id, level, this);
+        });
+        candidates.forEach((id, level) -> {
+            if(!previouslyActive.contains(id)) EnchantmentManager.setEntityEnchantment(id, level, this);
+        });
     }
 
 }
-
 

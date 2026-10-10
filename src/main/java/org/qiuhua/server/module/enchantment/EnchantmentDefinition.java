@@ -53,7 +53,7 @@ public class EnchantmentDefinition {
      * 附魔的描述
      */
     @Getter
-    private final List<String> description = new ArrayList<>();
+    private final List<String> description;
 
     /**
      * 附魔关联的脚本文件名，相对于 enchantment/script 目录，可省略 .js 后缀。
@@ -70,12 +70,20 @@ public class EnchantmentDefinition {
     @Getter
     private final List<TriggerRegistry.TriggerTemplate<EntityEvent>> triggerTemplates = new ArrayList<>();
 
+    /**
+     * 冲突的附魔列表
+     */
+    @Getter
+    private final List<String> conflict;
+
+
     public EnchantmentDefinition(String enchantmentId, ConfigurationSection config) {
         this.enchantmentId = enchantmentId;
         this.maxLevel = config.getInt("maxLevel", 999);
         this.icon = config.getString("icon", "");
-        this.description.addAll(config.getStringList("description"));
+        this.description = config.getStringList("description");
         this.script = config.getString("script", "");
+        this.conflict = config.getStringList("conflict");
         ConfigurationSection section = config.getConfigurationSection("enchantments");
         if(section != null) {
             parameters.putAll(section.toMap());

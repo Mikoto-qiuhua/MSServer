@@ -1,15 +1,12 @@
 package org.qiuhua.server.arcartx.network;
 
 import net.minestom.server.MinecraftServer;
-import net.minestom.server.entity.Player;
 import net.minestom.server.instance.Instance;
 import net.minestom.server.item.ItemStack;
 import net.minestom.server.network.player.PlayerConnection;
-import net.minestom.server.thread.Acquirable;
 import org.qiuhua.server.arcartx.core.config.camera.CameraElement;
 import org.qiuhua.server.arcartx.core.config.camera.SceneCamera;
 import org.qiuhua.server.arcartx.core.config.camera.SceneCameraFolder;
-import org.qiuhua.server.arcartx.core.config.Setting;
 import org.qiuhua.server.arcartx.core.config.card.ChatCard;
 import org.qiuhua.server.arcartx.core.config.ui.type.UI;
 import org.qiuhua.server.arcartx.core.effect.data.EffectPosition;
@@ -1001,7 +998,7 @@ public class NetworkMessageSender {
     }
 
     /**
-     * 在调用线程序列化消息，并在玩家所属 tick 线程捕获密钥和连接快照。
+     * 在当前线程序列化消息并捕获发送所需的密钥和连接。
      * 编码与发送由有界工作池完成。
      *
      * @param rpgPlayer     目标玩家
@@ -1022,9 +1019,11 @@ public class NetworkMessageSender {
      * @param packet     服务端数据包对象
      */
     public static void sendPacketAsync(RPGPlayer rpgPlayer, MessageID messageID, DecodeType decodeType, ServerPacket packet) {
-        SchedulerManager.submitAsync(()->{
+        if (OutgoingPacketDispatcher.isPreparingInitialization(rpgPlayer)) {
             preparePacket(rpgPlayer, messageID, decodeType, packet);
-        });
+            return;
+        }
+        SchedulerManager.submitAsync(() -> preparePacket(rpgPlayer, messageID, decodeType, packet));
     }
 
     /**

@@ -2,6 +2,7 @@ package org.qiuhua.server.module.enchantment;
 
 
 import net.kyori.adventure.nbt.*;
+import net.minestom.server.MinecraftServer;
 import net.minestom.server.entity.Entity;
 import net.minestom.server.event.trait.EntityEvent;
 import net.minestom.server.item.ItemStack;
@@ -12,6 +13,8 @@ import org.qiuhua.server.base.enchantment.IEnchantment;
 import org.qiuhua.server.base.trigger.ITriggerProfile;
 import org.qiuhua.server.base.trigger.TriggerRegistry;
 import org.qiuhua.server.module.enchantment.config.EnchantmentsConfig;
+import org.qiuhua.server.module.enchantment.event.EnchantmentEvent;
+import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.logger.MSLogger;
 
 import java.util.*;
@@ -27,6 +30,7 @@ public class EnchantmentManager {
 
     /**
      * 给实体设置一个附魔 会覆盖同类型的附魔
+     * 派发可取消的添加事件后检查冲突，只有通过检查的附魔才写入生效状态。
      * @param enchantmentId 附魔id
      * @param level 附魔等级
      * @param entity 实体对象
@@ -42,7 +46,22 @@ public class EnchantmentManager {
             MSLogger.warn("附魔 {} 未实现指定js脚本", enchantmentId);
             return;
         }
+
         if(entity instanceof IEnchantment iEnchantment){
+            EnchantmentEvent.Add addEvent = new EnchantmentEvent.Add(entity,
+                    new EnchantmentNBTData(enchantmentId, level));
+            MinecraftServer.getGlobalEventHandler().call(addEvent);
+            if(addEvent.isCancelled()) return;
+
+            String conflictId = checkEnchantmentConflict(iEnchantment, enchantmentId);
+            if(conflictId != null){
+                if(entity instanceof RPGPlayer player){
+                    player.sendTopMessage(5, "附魔「" + enchantmentId + "」与已生效的附魔「"
+                            + conflictId + "」冲突,当前附魔未生效");
+                }
+                return;
+            }
+
             iEnchantment.getEnchantmentMap().put(enchantmentId, level);
             if(entity instanceof ITriggerProfile triggerProfile){
                 for (TriggerRegistry.TriggerTemplate<EntityEvent> triggerTemplate : triggerTemplates) {
@@ -55,49 +74,43 @@ public class EnchantmentManager {
 
     /**
      * 移除实体身上的某一个附魔
+     * 移除事件取消时保留生效等级和触发器。
      * @param enchantmentId
      * @param entity
      */
     public static void removeEntityEnchantment(String enchantmentId, Entity entity) {
+        if(!(entity instanceof IEnchantment iEnchantment)
+                || !iEnchantment.getEnchantmentMap().containsKey(enchantmentId)) return;
+
         EnchantmentDefinition enchantmentDefinition = enchantments.get(enchantmentId);
         if (enchantmentDefinition == null) {
             MSLogger.warn("尝试给实体移除未注册的附魔 {}", enchantmentId);
-            return;
         }
 
-        List<TriggerRegistry.TriggerTemplate<EntityEvent>> triggerTemplates = enchantmentDefinition.getTriggerTemplates();
-        if (triggerTemplates.isEmpty()) {
-            MSLogger.warn("附魔 {} 未实现指定js脚本", enchantmentId);
-            return;
-        }
-        if(entity instanceof IEnchantment iEnchantment){
-            iEnchantment.getEnchantmentMap().remove(enchantmentId);
-            if(entity instanceof ITriggerProfile triggerProfile){
-                for (TriggerRegistry.TriggerTemplate<EntityEvent> triggerTemplate : triggerTemplates) {
-                    triggerProfile.getTriggerProfile().unregister(triggerTemplate);
-                }
+        EnchantmentEvent.Remove removeEvent = new EnchantmentEvent.Remove(entity, enchantmentId);
+        MinecraftServer.getGlobalEventHandler().call(removeEvent);
+        if(removeEvent.isCancelled()) return;
+
+        iEnchantment.getEnchantmentMap().remove(enchantmentId);
+        if(enchantmentDefinition != null && entity instanceof ITriggerProfile triggerProfile){
+            for (TriggerRegistry.TriggerTemplate<EntityEvent> triggerTemplate : enchantmentDefinition.getTriggerTemplates()) {
+                triggerProfile.getTriggerProfile().unregister(triggerTemplate);
             }
-            MSLogger.debug("为实体 {} 移除附魔 {}", entity.getUuid(), enchantmentId);
         }
+        MSLogger.debug("为实体 {} 移除附魔 {}", entity.getUuid(), enchantmentId);
     }
 
     /**
      * 清理玩家身上的全部附魔
+     * 逐项派发移除事件，被取消的附魔继续保留；调用方应在实体所属 tick 线程执行。
      * @param entity
      */
     public static void clearEntityEnchantment(Entity entity) {
         if(entity instanceof IEnchantment enchantment){
-            Set<String> enchantmentIds = enchantment.getEnchantmentMap().keySet();
-            if(entity instanceof ITriggerProfile triggerProfile){
-                for(String enchantmentId : enchantmentIds){
-                    EnchantmentDefinition enchantmentDefinition = enchantments.get(enchantmentId);
-                    if(enchantmentDefinition == null) continue;
-                    for (TriggerRegistry.TriggerTemplate<EntityEvent> triggerTemplate : enchantmentDefinition.getTriggerTemplates()) {
-                        triggerProfile.getTriggerProfile().unregister(triggerTemplate);
-                    }
-                }
+            // 使用快照，避免移除事件及注销操作修改正在遍历的 Map。
+            for(String enchantmentId : new ArrayList<>(enchantment.getEnchantmentMap().keySet())){
+                removeEntityEnchantment(enchantmentId, entity);
             }
-            enchantment.getEnchantmentMap().clear();
         }
     }
 
@@ -111,10 +124,29 @@ public class EnchantmentManager {
     }
 
     /**
+     * 检查当前附魔是否和现有附魔冲突
+     * @param entity
+     * @param enchantmentId
+     * @return 返回冲突的附魔id 如果没有则返回null
+     */
+    @Nullable
+    public static String checkEnchantmentConflict(IEnchantment entity, String enchantmentId){
+        EnchantmentDefinition enchantmentDefinition = enchantments.get(enchantmentId);
+        Set<String> enchantments = entity.getEnchantmentMap().keySet();
+        if(enchantmentDefinition == null) return null;
+        for(String conflict : enchantmentDefinition.getConflict()){
+            // 同类型附魔允许覆盖等级，不把自身当作冲突对象。
+            if(!enchantmentId.equals(conflict) && enchantments.contains(conflict)){
+                return conflict;
+            }
+        }
+        return null;
+    }
+
+    /**
      * 属性附魔 NBT 标签。
      */
     public static final Tag<BinaryTag> ENCHANTMENT_DATA = Tag.NBT("enchantment_data");
-
 
     /**
      * 按列表顺序添加附魔

@@ -7,10 +7,13 @@ import net.minestom.server.MinecraftServer;
 import org.qiuhua.server.arcartx.event.client.ClientEntityJoinEvent;
 import org.qiuhua.server.arcartx.event.client.ClientInitializedEvent;
 import org.qiuhua.server.arcartx.network.NetworkMessageSender;
+import org.qiuhua.server.arcartx.network.OutgoingPacketDispatcher;
 import org.qiuhua.server.module.player.RPGPlayer;
 
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 public class CPackInitialized implements ClientPacket {
 
@@ -40,19 +43,39 @@ public class CPackInitialized implements ClientPacket {
     @Override
     public void handle(RPGPlayer rpgPlayer) {
         if (this.reload) {
-            //客户端重新加载的情况
-            //触发客户端重新加载事件
-            MinecraftServer.getGlobalEventHandler().call(new ClientInitializedEvent.Reload(rpgPlayer));
+            rpgPlayer.scheduleNextTick(entity ->
+                    MinecraftServer.getGlobalEventHandler().call(
+                            new ClientInitializedEvent.Reload((RPGPlayer) entity)));
         } else {
-            //客户端首次初始化的情况
-            //发送世界变更消息给客户端
-            NetworkMessageSender.sendWorldChange(rpgPlayer, rpgPlayer.getInstance());
-            for(UUID entityId : this.entities) {
-                MinecraftServer.getGlobalEventHandler().call(new ClientEntityJoinEvent(rpgPlayer, entityId));
+            OutgoingPacketDispatcher.submitInitialization(
+                    rpgPlayer,
+                    this::createInitializationSteps,
+                    player -> MinecraftServer.getGlobalEventHandler().call(
+                            new ClientInitializedEvent.End(player)));
+        }
+    }
+
+    private Iterator<Consumer<RPGPlayer>> createInitializationSteps() {
+        Iterator<UUID> entityIds = this.entities.iterator();
+        return new Iterator<>() {
+            private boolean worldChangePending = true;
+
+            @Override
+            public boolean hasNext() {
+                return worldChangePending || entityIds.hasNext();
             }
 
-            MinecraftServer.getGlobalEventHandler().call(new ClientInitializedEvent.End(rpgPlayer));
-        }
+            @Override
+            public Consumer<RPGPlayer> next() {
+                if (worldChangePending) {
+                    worldChangePending = false;
+                    return player -> NetworkMessageSender.sendWorldChange(player, player.getInstance());
+                }
+                UUID entityId = entityIds.next();
+                return player -> MinecraftServer.getGlobalEventHandler().call(
+                        new ClientEntityJoinEvent(player, entityId));
+            }
+        };
     }
 
     /**

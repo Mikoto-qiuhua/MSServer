@@ -38,6 +38,7 @@ public class VanillaComponentRenderer {
             result = result.with(DataComponents.TOOLTIP_DISPLAY, new TooltipDisplay(true, Set.of()));
             result = result.withTag(Tag.String("TOOLTIP_DISPLAY"), "true");
         }else {
+            result = result.without(DataComponents.TOOLTIP_DISPLAY);
             result = result.withTag(Tag.String("TOOLTIP_DISPLAY"), "false");
         }
         if (context.getParseMode() == NodeResolutionContext.ParseMode.REFRESH
@@ -81,6 +82,7 @@ public class VanillaComponentRenderer {
             builder.set(DataComponents.TOOLTIP_DISPLAY, new TooltipDisplay(true, Set.of()));
             builder.setTag(Tag.String("TOOLTIP_DISPLAY"), "true");
         }else {
+            builder.remove(DataComponents.TOOLTIP_DISPLAY);
             builder.setTag(Tag.String("TOOLTIP_DISPLAY"), "false");
         }
         Map<String, Object> newDefaults = resolveNbt(definition.getNbt(), definition, context, nodeEngine);
