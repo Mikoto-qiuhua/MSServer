@@ -71,7 +71,7 @@ public class ServerCommand extends AbstractCommand {
             ArgumentString namespaceId = ArgumentType.String("namespaceId");
             namespaceId.setSuggestionCallback((commandSender, commandContext, suggestion) -> {
                 ConfigManager.getAllConfig().keySet().forEach(key -> {
-                    suggestion.addEntry(new SuggestionEntry(key));
+                    suggestion.addEntry(new SuggestionEntry("\"" + key + "\""));
                 });
             });
 

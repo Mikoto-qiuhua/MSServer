@@ -170,7 +170,7 @@ public class Task {
     public void executeCompleteAgent(Map<String, Object> data) {
         if(completeAgent.isEmpty()) return;
         try {
-            JavaScript.executeInline(completeAgent, data);
+            JavaScript.executeInline(completeAgent, data, value -> null);
         }catch(RuntimeException exception){
             MSLogger.error("任务条目 {} 完成 Agent 执行失败", exception, taskId);
         }

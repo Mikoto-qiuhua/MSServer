@@ -13,6 +13,7 @@ import org.qiuhua.server.module.itemlib.node.parser.CheckNodeParser;
 import org.qiuhua.server.module.itemlib.node.parser.GaussianNodeParser;
 import org.qiuhua.server.module.itemlib.node.parser.GradientNodeParser;
 import org.qiuhua.server.module.itemlib.node.parser.AttributesNodeParser;
+import org.qiuhua.server.module.itemlib.node.parser.AffixNodeParser;
 import org.qiuhua.server.module.itemlib.node.parser.JoinNodeParser;
 import org.qiuhua.server.module.itemlib.node.parser.NumberNodeParser;
 import org.qiuhua.server.module.itemlib.node.parser.RepeatNodeParser;
@@ -41,6 +42,7 @@ public class NodeEngine {
      */
     public NodeEngine() {
         this.nodeRegistry = new NodeRegistry();
+        nodeRegistry.register("affix", new AffixNodeParser());
         nodeRegistry.register("attributes", new AttributesNodeParser());
         nodeRegistry.register("skill.description", new SkillDescriptionNodeParser());
         nodeRegistry.register("skill", new SkillNodeParser());
@@ -129,26 +131,53 @@ public class NodeEngine {
             return context.getCurrentValues().get(resolvedNodeId);
         }
         NodeDefinition nodeDefinition = findNodeDefinition(resolvedNodeId, definition, context);
-        if (nodeDefinition != null && !nodeDefinition.isTyped()) {
-            Object value = nodeDefinition.getValues().get("value");
-            if (value instanceof List<?> list) {
-                List<Object> result = new ArrayList<>();
-                for (Object element : list) {
-                    result.add(resolveStructuredElement(element, definition, context));
-                }
-                return List.copyOf(result);
+        if (nodeDefinition == null) {
+            Object derived = resolveStructuredPath(resolvedNodeId, definition, context);
+            if (derived != null) {
+                return derived;
             }
-            if (value instanceof Map<?, ?> map) {
-                Map<String, Object> result = new LinkedHashMap<>();
-                map.forEach((key, nestedValue) -> result.put(String.valueOf(key),
-                        resolveStructuredElement(nestedValue, definition, context)));
-                return Map.copyOf(result);
-            }
+        }
+        if (nodeDefinition != null && ("data".equalsIgnoreCase(nodeDefinition.getType())
+                || !nodeDefinition.isTyped())) {
+            return resolveStructuredObject(nodeDefinition.getValues(), definition, context);
         }
         if (context.getDefaultValues().containsKey(resolvedNodeId)) {
             return context.getDefaultValues().get(resolvedNodeId);
         }
         return null;
+    }
+
+    private Object resolveStructuredPath(String nodeId, ItemDefinition definition, NodeResolutionContext context) {
+        String[] parts = nodeId.split("\\.");
+        if (parts.length < 2) {
+            return null;
+        }
+        for (int split = parts.length - 1; split > 0; split--) {
+            String parentId = String.join(".", java.util.Arrays.copyOf(parts, split));
+            NodeDefinition parent = findNodeDefinition(parentId, definition, context);
+            if (parent == null || !("data".equalsIgnoreCase(parent.getType()) || !parent.isTyped())) {
+                continue;
+            }
+            Object value = parent.getValues();
+            for (int index = split; index < parts.length; index++) {
+                if (!(value instanceof Map<?, ?> map)) {
+                    return null;
+                }
+                value = map.get(parts[index]);
+            }
+            return resolveStructuredElement(value, definition, context);
+        }
+        return null;
+    }
+
+    private Object resolveStructuredObject(Map<String, Object> values, ItemDefinition definition,
+                                           NodeResolutionContext context) {
+        if (values.containsKey("value") && values.size() == 1) {
+            return resolveStructuredElement(values.get("value"), definition, context);
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        values.forEach((key, value) -> result.put(key, resolveStructuredElement(value, definition, context)));
+        return Map.copyOf(result);
     }
 
     private Object resolveStructuredElement(Object element, ItemDefinition definition, NodeResolutionContext context) {
@@ -159,7 +188,7 @@ public class NodeEngine {
                 Object structured = resolveStructuredValue(trimmed.substring(1, trimmed.length() - 1),
                         definition, context);
                 if (structured != null) {
-                    return structured;
+                    return structured instanceof Map<?, ?> || structured instanceof List<?> ? text : structured;
                 }
             }
             return resolveText(text, definition, context);
@@ -199,10 +228,10 @@ public class NodeEngine {
         if (context.getDefaultValues().containsKey(nodeId)) {
             return context.getDefaultValues().get(nodeId);
         }
-        if (resolveDerivedNodeValue(nodeId, definition, context)) {
+        NodeDefinition nodeDefinition = findNodeDefinition(nodeId, definition, context);
+        if (nodeDefinition == null && resolveDerivedNodeValue(nodeId, definition, context)) {
             return context.getDefaultValues().get(nodeId);
         }
-        NodeDefinition nodeDefinition = findNodeDefinition(nodeId, definition, context);
         if (nodeDefinition == null) {
             NodeParser parser = nodeRegistry.getParser(nodeId);
             if (parser != null) {
@@ -220,6 +249,9 @@ public class NodeEngine {
                 }
             }
             return handleUnknownNode(original, definition, context);
+        }
+        if ("data".equalsIgnoreCase(nodeDefinition.getType())) {
+            return nodeId;
         }
         if (!enterNode(nodeId, definition, context)) {
             return handleUnknownNode(original, definition, context);
@@ -279,9 +311,46 @@ public class NodeEngine {
         if (separatorIndex <= 0) {
             return false;
         }
+        String[] parts = nodeId.split("\\.");
+        for (int split = parts.length - 1; split > 0; split--) {
+            String parentId = String.join(".", java.util.Arrays.copyOf(parts, split));
+            NodeDefinition parent = findNodeDefinition(parentId, definition, context);
+            if (parent == null || !"data".equalsIgnoreCase(parent.getType())) {
+                continue;
+            }
+            Object value = parent.getValues();
+            for (int index = split; index < parts.length; index++) {
+                if (!(value instanceof Map<?, ?> map)) {
+                    return false;
+                }
+                value = map.get(parts[index]);
+            }
+            if (value == null || value instanceof Map<?, ?> || value instanceof List<?>) {
+                return false;
+            }
+            String resolved = resolveText(String.valueOf(value), definition, context);
+            context.getDefaultValues().put(nodeId, resolved);
+            return true;
+        }
         String parentNodeId = nodeId.substring(0, separatorIndex);
         NodeDefinition parentDefinition = findNodeDefinition(parentNodeId, definition, context);
-        if (parentDefinition == null || !"weightdeclare".equalsIgnoreCase(parentDefinition.getType())) {
+        if (parentDefinition == null) {
+            return false;
+        }
+        if ("affix".equalsIgnoreCase(parentDefinition.getType())
+                && nodeId.startsWith(parentNodeId + ".affix.")) {
+            context.getDefaultValues().put(nodeId, "");
+            return true;
+        }
+        if ("data".equalsIgnoreCase(parentDefinition.getType())) {
+            Object value = resolveStructuredPath(nodeId, definition, context);
+            if (value == null) {
+                return false;
+            }
+            context.getDefaultValues().put(nodeId, String.valueOf(value));
+            return true;
+        }
+        if (!"weightdeclare".equalsIgnoreCase(parentDefinition.getType())) {
             return false;
         }
         resolveText("<" + parentNodeId + ">", definition, context);

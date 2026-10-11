@@ -38,7 +38,7 @@ public class WorldCommand extends AbstractCommand {
 
             dimensionName.setSuggestionCallback((commandSender, commandContext, suggestion) -> {
                 WorldManager.allWorldInstanceMap.values().forEach(abstractWorldInstance -> {
-                    suggestion.addEntry(new SuggestionEntry(abstractWorldInstance.getDimensionName()));
+                    suggestion.addEntry(new SuggestionEntry("\"" + abstractWorldInstance.getDimensionName() + "\""));
 
                 });
             });
@@ -62,7 +62,7 @@ public class WorldCommand extends AbstractCommand {
             ArgumentString worldConfigId = ArgumentType.String("worldConfigId");
             worldConfigId.setSuggestionCallback((commandSender, commandContext, suggestion) -> {
                 WorldFileConfig.allWorldConfigData.keySet().forEach(key -> {
-                    suggestion.addEntry(new SuggestionEntry(key));
+                    suggestion.addEntry(new SuggestionEntry("\"" + key + "\""));
                 });
             });
             addSyntax((sender, context) -> {
@@ -81,7 +81,7 @@ public class WorldCommand extends AbstractCommand {
 
             dimensionName.setSuggestionCallback((commandSender, commandContext, suggestion) -> {
                 WorldManager.allWorldInstanceMap.values().forEach(abstractWorldInstance -> {
-                    suggestion.addEntry(new SuggestionEntry(abstractWorldInstance.getDimensionName()));
+                    suggestion.addEntry(new SuggestionEntry("\"" + abstractWorldInstance.getDimensionName() + "\""));
 
                 });
             });

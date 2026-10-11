@@ -1,11 +1,23 @@
 package org.qiuhua.server.module.itemlib.command;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.google.gson.JsonParseException;
+import net.minestom.server.MinecraftServer;
+import net.minestom.server.command.CommandSender;
 import net.minestom.server.command.builder.Command;
+import net.minestom.server.command.builder.CommandContext;
+import net.minestom.server.command.builder.arguments.Argument;
 import net.minestom.server.command.builder.arguments.ArgumentString;
+import net.minestom.server.command.builder.arguments.ArgumentStringArray;
 import net.minestom.server.command.builder.arguments.ArgumentType;
 import net.minestom.server.command.builder.arguments.number.ArgumentInteger;
+import net.minestom.server.command.builder.exception.ArgumentSyntaxException;
 import net.minestom.server.command.builder.suggestion.SuggestionEntry;
 import net.minestom.server.item.ItemStack;
 import org.qiuhua.server.base.command.AbstractCommand;
@@ -40,29 +52,61 @@ public class ItemLibCommand extends AbstractCommand {
 
         private Give() {
             super("give");
-            ArgumentString itemId = ArgumentType.String("itemId");
+            // 客户端需要用带引号的字符串解析中文；解析后的物品 ID 仍禁止空白字符。
+            ArgumentString itemId = new ArgumentString("itemId");
             ArgumentInteger amount = ArgumentType.Integer("amount");
             ArgumentString playerName = AbstractCommand.createPlayerNameArgument();
+            ArgumentString data = ArgumentType.String("data");
             amount.setDefaultValue(1);
+            data.setDefaultValue("{}");
             itemId.setSuggestionCallback((sender, context, suggestion)->{
                 ItemManager.items.keySet().forEach(key ->{
-                    suggestion.addEntry(new SuggestionEntry(key));
+                    suggestion.addEntry(new SuggestionEntry("\"" + key + "\""));
                 });
             });
+            amount.setSuggestionCallback((sender, context, suggestion)->{
+                suggestion.addEntry(new SuggestionEntry("1"));
+            });
 
-            addSyntax((sender, context)->{
+            data.setSuggestionCallback((sender, context, suggestion)->{
+                suggestion.addEntry(new SuggestionEntry("\"" + "{}" + "\""));
+            });
+
+
+            addSyntax((sender, context) -> {
                 RPGPlayer targetPlayer = AbstractCommand.resolveTargetPlayer(sender, context, playerName);
                 if (targetPlayer == null) {
                     return;
                 }
-                int count = context.get(amount);
-                String requestedItemId = context.get(itemId);
-                List<ItemStack> itemStacks = ItemManager.create(requestedItemId, count, targetPlayer);
-                if (itemStacks.isEmpty()) {
-                    return;
-                }
+                Map<String, String> nodeData = parseData(context.get(data));
+                List<ItemStack> itemStacks = ItemManager.create(context.get(itemId), context.get(amount), targetPlayer, nodeData);
                 itemStacks.forEach(targetPlayer.getInventory()::addItemStack);
-            }, itemId, amount, playerName);
+            },itemId, amount, playerName, data);
+        }
+
+
+        private static Map<String, String> parseData(String value) {
+            try {
+                JsonElement element = JsonParser.parseString(value);
+                if (!element.isJsonObject()) {
+                    MSLogger.warn("物品库 give 指令的 data 参数必须是 JSON map: {}", value);
+                    return null;
+                }
+                JsonObject object = element.getAsJsonObject();
+                Map<String, String> result = new LinkedHashMap<>();
+                for (Map.Entry<String, JsonElement> entry : object.entrySet()) {
+                    if (!entry.getValue().isJsonPrimitive()
+                            || !entry.getValue().getAsJsonPrimitive().isString()) {
+                        MSLogger.warn("物品库 give 指令的 data 参数值必须是字符串: {}", entry.getKey());
+                        return null;
+                    }
+                    result.put(entry.getKey(), entry.getValue().getAsString());
+                }
+                return result;
+            } catch (JsonParseException | IllegalStateException exception) {
+                MSLogger.warn("物品库 give 指令的 data 参数不是有效 JSON map: {}", value);
+                return null;
+            }
         }
     }
 
@@ -150,6 +194,7 @@ public class ItemLibCommand extends AbstractCommand {
                 "自定义 NBT 默认值：" + itemData.getNbtDefaultValues(),
                 "自定义 NBT 覆盖值：" + itemData.getNbtCurrentValues(),
                 "属性默认值：" + itemData.getAttributeDefaultValues(),
+                "附魔默认值：" + itemData.getEnchantmentDefaultValues(),
                 "创建时间：" + (itemData.getCreatedAt() == null
                         ? "未记录"
                         : TimeUtils.timestampToString(itemData.getCreatedAt()))

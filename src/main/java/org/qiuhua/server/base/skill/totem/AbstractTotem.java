@@ -13,8 +13,6 @@ import net.minestom.server.entity.EntityType;
 import net.minestom.server.entity.Player;
 import net.minestom.server.entity.metadata.other.ArmorStandMeta;
 import net.minestom.server.instance.Chunk;
-import net.minestom.server.instance.Instance;
-import net.minestom.server.instance.block.Block;
 import net.minestom.server.network.packet.server.play.ParticlePacket;
 import net.minestom.server.particle.Particle;
 import net.minestom.server.utils.chunk.ChunkUtils;
@@ -39,8 +37,8 @@ import java.util.function.Consumer;
 /**
  * 图腾基类
  * <p>
- * 固定位置的区域检测实体，每 tick 检测碰撞箱内的实体和方块并触发回调。
- * 支持函数式接口回调（onStart/onEnd/onTick/onHitEntity/onHitBlock/canHitEntity），
+ * 固定位置的区域检测实体，每 tick 检测碰撞箱内的实体并触发回调。
+ * 支持函数式接口回调（onStart/onEnd/onTick/onHitEntity/canHitEntity），
  * 也支持子类重写抽象方法。函数式回调优先级高于抽象方法。
  * 内置 charges 命中次数限制，达到上限后图腾自动移除。
  * </p>
@@ -86,15 +84,6 @@ public abstract class AbstractTotem extends ArmorStandModelEntity {
     protected BiConsumer<Entity, Entity> onHitEntityCallback = null;
 
     /**
-     * 图腾命中方块时的回调，参数为 owner 和被命中的方块
-     */
-    @Setter
-    @Getter
-    @Accessors(chain = true)
-    @Nullable
-    protected BiConsumer<Entity, Block> onHitBlockCallback = null;
-
-    /**
      * 判断实体是否可命中的回调，返回 true=可命中, false=跳过
      */
     @Setter
@@ -120,14 +109,6 @@ public abstract class AbstractTotem extends ArmorStandModelEntity {
     @Setter
     @Accessors(chain = true)
     protected boolean origin = false;
-
-    /**
-     * 是否命中方块
-     */
-    @Getter
-    @Setter
-    @Accessors(chain = true)
-    protected boolean inBlock = false;
 
     /**
      * 是否命中玩家
@@ -162,14 +143,6 @@ public abstract class AbstractTotem extends ArmorStandModelEntity {
     protected boolean stopAtEntity = false;
 
     /**
-     * 命中方块是否停止
-     */
-    @Getter
-    @Setter
-    @Accessors(chain = true)
-    protected boolean stopAtBlock = false;
-
-    /**
      * 开始位置
      */
     @Getter
@@ -178,7 +151,7 @@ public abstract class AbstractTotem extends ArmorStandModelEntity {
     protected Point startPoint;
 
     /**
-     * 同一个实体或方块被命中的延迟（毫秒）
+     * 同一个实体被命中的延迟（毫秒）
      */
     @Getter
     @Setter
@@ -236,11 +209,6 @@ public abstract class AbstractTotem extends ArmorStandModelEntity {
      * 命中的实体缓存
      */
     protected final ConcurrentHashMap<Entity, Long> hitEntityCache = new ConcurrentHashMap<>();
-
-    /**
-     * 命中的方块缓存
-     */
-    protected final ConcurrentHashMap<Block, Long> hitBlockCache = new ConcurrentHashMap<>();
 
     /**
      * 碰撞箱大小
@@ -326,12 +294,6 @@ public abstract class AbstractTotem extends ArmorStandModelEntity {
             renderBoundingBoxOutline();
         }
 
-        // 是否检查方块
-        if (inBlock) {
-            callBlockCollision();
-        }
-        if(!canContinueUpdate()) return;
-
         // 对于实体的命中需要开启其中一个才会进行计算碰撞
         if (inPlayer || inEntity) {
             callEntityCollision();
@@ -374,12 +336,6 @@ public abstract class AbstractTotem extends ArmorStandModelEntity {
      * 开始时执行
      */
     protected abstract void onStart();
-
-    /**
-     * 命中方块
-     * @param hitBlock 被命中的方块
-     */
-    protected abstract void onHitBlock(Block hitBlock);
 
     /**
      * 命中实体
@@ -460,29 +416,6 @@ public abstract class AbstractTotem extends ArmorStandModelEntity {
         }
     }
 
-
-    /**
-     * 方块碰撞检测
-     */
-    private void callBlockCollision() {
-        Instance instance = getInstance();
-        if(!canContinueUpdate()) return;
-        Block block = instance.getBlock(getPosition());
-        if (block.isSolid()) {
-            Long time = TimeUtils.systemTimestamp();
-            // 如果上一次命中小于间隔那就跳过
-            if (hitBlockCache.containsKey(block) && (time - hitBlockCache.get(block)) < hitDelay) {
-                return;
-            }
-            hitBlockCache.put(block, time);
-            onHitBlock(block);
-            // 启用方块碰撞停止的话 在触碰到第一个方块时就结束
-            if (stopAtBlock) {
-                remove();
-                return;
-            }
-        }
-    }
 
     // ==================== 碰撞箱渲染 ====================
 

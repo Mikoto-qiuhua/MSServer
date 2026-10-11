@@ -59,8 +59,8 @@ public class NPCEntitySettings implements IMonsterSettings {
      * @return
      */
     public boolean checkViewableCondition(RPGPlayer rpgPlayer, NPCEntity npcEntity){
-        Value value = JavaScript.executeInline(viewableCondition, Map.of("player", rpgPlayer, "entity", npcEntity));
-        return value == null || value.asBoolean();
+        Boolean value = JavaScript.executeInline(viewableCondition, Map.of("player", rpgPlayer, "entity", npcEntity), Value::asBoolean);
+        return value == null || value;
     }
 
     /**
@@ -69,6 +69,6 @@ public class NPCEntitySettings implements IMonsterSettings {
      * @param npcEntity
      */
     public void runInteractionAction(RPGPlayer rpgPlayer, NPCEntity npcEntity){
-        JavaScript.executeInline(interactionAction, Map.of("player", rpgPlayer, "entity", npcEntity));
+        JavaScript.executeInline(interactionAction, Map.of("player", rpgPlayer, "entity", npcEntity), value -> null);
     }
 }

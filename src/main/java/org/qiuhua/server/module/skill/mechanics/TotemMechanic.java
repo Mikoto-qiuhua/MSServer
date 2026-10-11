@@ -6,7 +6,6 @@ import lombok.experimental.Accessors;
 import net.minestom.server.collision.BoundingBox;
 import net.minestom.server.coordinate.Pos;
 import net.minestom.server.entity.Entity;
-import net.minestom.server.instance.block.Block;
 import org.qiuhua.server.base.config.ConfigField;
 import org.qiuhua.server.base.skill.AbstractSkillMechanic;
 import org.qiuhua.server.base.skill.ITargetedEntitySkill;
@@ -35,7 +34,7 @@ import java.util.List;
  * 图腾技能机制
  * <p>
  * 每次技能执行时构建一个图腾实体。
- * 图腾是固定位置的区域检测实体，每 tick 检测碰撞箱内的实体和方块并触发回调。
+ * 图腾是固定位置的区域检测实体，每 tick 检测碰撞箱内的实体并触发回调。
  * 继承 AbstractSkillMechanic 而非 AbstractTotem，支持对实体和位置两种目标释放。
  * </p>
  */
@@ -76,14 +75,6 @@ public class TotemMechanic extends AbstractSkillMechanic<ISelector> implements I
     private String onHitEntity = "";
 
     /**
-     * 图腾命中方块时的技能
-     */
-    @ConfigField(value = "onHitBlock", defaultValue = "")
-    @Getter @Setter
-    @Accessors(chain = true)
-    private String onHitBlock = "";
-
-    /**
      * 图腾命中实体时的条件
      */
     @ConfigField(value = "hitCond", defaultValue = "")
@@ -99,7 +90,6 @@ public class TotemMechanic extends AbstractSkillMechanic<ISelector> implements I
     private SkillGroup onEndInlineSkillGroup;
     private SkillGroup onTickInlineSkillGroup;
     private SkillGroup onHitEntityInlineSkillGroup;
-    private SkillGroup onHitBlockInlineSkillGroup;
 
     /**
      * 图腾命中实体条件表达式。
@@ -115,14 +105,6 @@ public class TotemMechanic extends AbstractSkillMechanic<ISelector> implements I
     @Getter @Setter
     @Accessors(chain = true)
     private boolean origin = false;
-
-    /**
-     * 是否检测方块碰撞
-     */
-    @ConfigField(value = "hitBlock", defaultValue = "false")
-    @Getter @Setter
-    @Accessors(chain = true)
-    private boolean inBlock = false;
 
     /**
      * 是否命中玩家
@@ -155,14 +137,6 @@ public class TotemMechanic extends AbstractSkillMechanic<ISelector> implements I
     @Getter @Setter
     @Accessors(chain = true)
     private boolean stopAtEntity = false;
-
-    /**
-     * 命中方块是否停止（移除图腾）
-     */
-    @ConfigField(value = "stopBlock", defaultValue = "false")
-    @Getter @Setter
-    @Accessors(chain = true)
-    private boolean stopAtBlock = false;
 
     /**
      * 是否渲染碰撞箱范围
@@ -199,7 +173,7 @@ public class TotemMechanic extends AbstractSkillMechanic<ISelector> implements I
     private String charges = "0";
 
     /**
-     * 同一实体或方块被命中的延迟（毫秒），支持占位符
+     * 同一实体被命中的延迟（毫秒），支持占位符
      */
     @ConfigField(value = "hitCd", defaultValue = "10000")
     @Getter @Setter
@@ -304,7 +278,6 @@ public class TotemMechanic extends AbstractSkillMechanic<ISelector> implements I
         onEndInlineSkillGroup = parseInlineSkillGroup(onEnd, "onEnd", "totem");
         onTickInlineSkillGroup = parseInlineSkillGroup(onTick, "onTick", "totem");
         onHitEntityInlineSkillGroup = parseInlineSkillGroup(onHitEntity, "onHitEntity", "totem");
-        onHitBlockInlineSkillGroup = parseInlineSkillGroup(onHitBlock, "onHitBlock", "totem");
         hitConditionExpression = parseHitConditions(hitConditions);
         queryMarginPlaceholder = PlaceholderDouble.of(queryMargin, 32);
         intervalPlaceholder = PlaceholderInt.of(interval, 1);
@@ -426,24 +399,6 @@ public class TotemMechanic extends AbstractSkillMechanic<ISelector> implements I
 
             /**
              * 坐标原点为当前位置
-             * 其他继承
-             */
-            @Override
-            protected void onHitBlock(Block hitBlock) {
-                if(onHitBlock.isEmpty()) return;
-                SkillGroup skillGroup = onHitBlockInlineSkillGroup;
-                if(skillGroup == null) {
-                    skillGroup = SkillManager.skillGroupMap.get(onHitBlock);
-                }
-                if(skillGroup == null){
-                    MSLogger.warn("totem 回调 onHitBlock 引用了不存在的技能组: {}", onHitBlock);
-                    return;
-                }
-                skillGroup.execute(new SkillMetadata(skillMetadata).setOriginPos(getPosition()));
-            }
-
-            /**
-             * 坐标原点为当前位置
              * 目标未当前命中目标
              * 其他继承
              */
@@ -469,12 +424,10 @@ public class TotemMechanic extends AbstractSkillMechanic<ISelector> implements I
 
         // 设置布尔参数
         totem.setOrigin(this.origin);
-        totem.setInBlock(this.inBlock);
         totem.setInPlayer(this.inPlayer);
         totem.setInOwner(this.inOwner);
         totem.setInEntity(this.inEntity);
         totem.setStopAtEntity(this.stopAtEntity);
-        totem.setStopAtBlock(this.stopAtBlock);
         totem.setHitBoxDisplay(this.hitBoxDisplay);
 
         totem.setQueryMargin(queryMarginPlaceholder.get(skillMetadata, currentTarget));

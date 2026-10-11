@@ -1,7 +1,7 @@
 package org.qiuhua.server.module.conversation;
 
-import lombok.Getter;
 import org.graalvm.polyglot.Value;
+import lombok.Getter;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.script.JavaScript;
 
@@ -46,8 +46,8 @@ public class ConversationReply {
      * @return
      */
     public boolean checkCondition(RPGPlayer rpgPlayer){
-        Value value = JavaScript.executeInline(condition, Map.of("player", rpgPlayer));
-        return value == null || value.asBoolean();
+        Boolean value = JavaScript.executeInline(condition, Map.of("player", rpgPlayer), Value::asBoolean);
+        return value == null || value;
     }
 
     /**
@@ -55,7 +55,7 @@ public class ConversationReply {
      * @param rpgPlayer
      */
     public void runAction(RPGPlayer rpgPlayer){
-        JavaScript.executeInline(action, Map.of("player", rpgPlayer));
+        JavaScript.executeInline(action, Map.of("player", rpgPlayer), value -> null);
     }
 
 

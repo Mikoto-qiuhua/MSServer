@@ -1,6 +1,7 @@
 package org.qiuhua.server.module.dungeon.command;
 
 
+import net.minestom.server.MinecraftServer;
 import net.minestom.server.command.builder.Command;
 import net.minestom.server.command.builder.arguments.ArgumentEnum;
 import net.minestom.server.command.builder.arguments.ArgumentString;
@@ -73,7 +74,7 @@ public class DungeonCommand extends AbstractCommand {
             ArgumentString themeId = ArgumentType.String("themeId");
             themeId.setDefaultValue("");
             themeId.setSuggestionCallback((commandSender, commandContext, suggestion) -> {
-                DungeonManager.themeMap.keySet().forEach(key -> suggestion.addEntry(new SuggestionEntry(key)));
+                DungeonManager.themeMap.keySet().forEach(key -> suggestion.addEntry(new SuggestionEntry("\"" + key + "\"")));
             });
             ArgumentString playerName = AbstractCommand.createPlayerNameArgument();
             addSyntax((sender, context) -> {
@@ -147,12 +148,12 @@ public class DungeonCommand extends AbstractCommand {
 
             themeId.setSuggestionCallback((commandSender, commandContext, suggestion) -> {
                 DungeonManager.themeMap.keySet().forEach(key -> {
-                    suggestion.addEntry(new SuggestionEntry(key));
+                    suggestion.addEntry(new SuggestionEntry("\"" + key + "\""));
                 });
             });
             templateId.setSuggestionCallback((commandSender, commandContext, suggestion) -> {
                 DungeonManager.templateMap.keySet().forEach(key -> {
-                    suggestion.addEntry(new SuggestionEntry(key));
+                    suggestion.addEntry(new SuggestionEntry("\"" + key + "\""));
                 });
             });
             depth.setSuggestionCallback((commandSender, commandContext, suggestion) -> {

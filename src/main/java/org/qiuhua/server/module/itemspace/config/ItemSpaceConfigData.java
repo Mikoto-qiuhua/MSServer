@@ -76,8 +76,8 @@ public class ItemSpaceConfigData {
      * @return
      */
     public boolean checkAutoPickupCondition(RPGPlayer rpgPlayer){
-        Value value = JavaScript.executeInline(autoPickup_condition, Map.of("player", rpgPlayer));
-        return value == null || value.asBoolean();
+        Boolean value = JavaScript.executeInline(autoPickup_condition, Map.of("player", rpgPlayer), Value::asBoolean);
+        return value == null || value;
     }
 
     /**
@@ -90,11 +90,11 @@ public class ItemSpaceConfigData {
     public boolean checkItemCondition(String conditionId, RPGPlayer rpgPlayer, ItemStack itemStack){
         String condition = itemConditionList.get(conditionId);
         if(condition == null) return false;
-        Value value = JavaScript.executeInline(condition, Map.of(
+        Boolean value = JavaScript.executeInline(condition, Map.of(
                 "player", rpgPlayer,
                 "item", itemStack)
-        );
-        return value == null || value.asBoolean();
+        , Value::asBoolean);
+        return value == null || value;
     }
 
 

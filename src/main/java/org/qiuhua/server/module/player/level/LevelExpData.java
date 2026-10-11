@@ -53,7 +53,8 @@ public class LevelExpData {
      */
     public Boolean checkCondition(RPGPlayer rpgPlayer) {
         if(condition.isEmpty()) return true;
-        return JavaScript.executeInline(condition, Map.of("player", rpgPlayer)).asBoolean();
+        Boolean result = JavaScript.executeInline(condition, Map.of("player", rpgPlayer), Value::asBoolean);
+        return result != null && result;
     }
 
     /**
@@ -61,7 +62,7 @@ public class LevelExpData {
      * @param rpgPlayer
      */
     public void runActions(RPGPlayer rpgPlayer){
-        JavaScript.executeInline(action, Map.of("player", rpgPlayer));
+        JavaScript.executeInline(action, Map.of("player", rpgPlayer), value -> null);
     }
 
 }

@@ -16,6 +16,7 @@ import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Matcher;
@@ -45,11 +46,11 @@ public class JavaScript {
      *
      * @param jsCode          JavaScript 源代码
      * @param contextBinding  执行时注入的上下文对象（Key 为变量名，Value 为 Java 对象）
-     * @return 执行结果（可通过 {@link Value#asInt()}, {@link Value#asString()} 等转换）
-     * @throws RuntimeException 如果脚本语法错误、超时或沙箱拒绝执行
+     * @param converter 在 Context 关闭前将脚本结果转换为业务值
+     * @return 转换后的执行结果
      */
     @Nullable
-    public static Value executeInline(String jsCode, Map<String, Object> contextBinding) {
+    public static <T> T executeInline(String jsCode, Map<String, Object> contextBinding, Function<Value, T> converter) {
         if(jsCode == null || jsCode.isEmpty()) return null;
         long start = System.nanoTime();
         totalExecutions.incrementAndGet();
@@ -63,7 +64,7 @@ public class JavaScript {
             long compileNanos = System.nanoTime() - start;
             totalCompileTime.addAndGet(compileNanos);
 
-            return result;
+            return result == null ? null : converter.apply(result);
 
         } catch (PolyglotException e) {
             MSLogger.error("JS执行失败 [{}]: {}", e, jsCode, e.getMessage());
@@ -81,10 +82,11 @@ public class JavaScript {
      * @param scriptPath JS 文件路径（相对于数据目录）
      * @param functionName 要调用的全局函数名称
      * @param functionArguments 传递给 JS 函数的参数
-     * @return 执行结果；参数无效、脚本加载或执行失败时返回 {@code null}
+     * @param converter 在 Context 关闭前将函数结果转换为业务值
+     * @return 转换后的执行结果；参数无效、脚本加载或执行失败时返回 {@code null}
      */
     @Nullable
-    public static Value executeFile(String scriptPath, String functionName, Object... functionArguments) {
+    public static <T> T executeFile(String scriptPath, String functionName, Function<Value, T> converter, Object... functionArguments) {
         if(scriptPath == null || scriptPath.isBlank()) {
             MSLogger.error("JS文件路径不能为空");
             return null;
@@ -114,7 +116,7 @@ public class JavaScript {
                 long compileNanos = System.nanoTime() - start;
                 totalCompileTime.addAndGet(compileNanos);
 
-                return result;
+                return result == null ? null : converter.apply(result);
             }
         } catch (PolyglotException e) {
             MSLogger.error("JS文件执行失败 [{}]: {}", e, scriptPath, e.getMessage());

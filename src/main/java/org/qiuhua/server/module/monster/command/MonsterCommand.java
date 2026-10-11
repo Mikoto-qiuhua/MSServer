@@ -30,7 +30,7 @@ public class MonsterCommand extends AbstractCommand {
             ArgumentString monsterId = ArgumentType.String("monsterId");
             monsterId.setSuggestionCallback((commandSender, commandContext, suggestion) -> {
                 MonsterFileConfig.monsterConfigTemplates.keySet().forEach(key -> {
-                    suggestion.addEntry(new SuggestionEntry(key));
+                    suggestion.addEntry(new SuggestionEntry("\"" + key + "\""));
                 });
             });
 

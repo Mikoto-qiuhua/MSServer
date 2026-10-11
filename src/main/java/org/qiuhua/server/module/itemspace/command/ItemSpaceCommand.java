@@ -1,6 +1,7 @@
 package org.qiuhua.server.module.itemspace.command;
 
 
+import net.minestom.server.MinecraftServer;
 import net.minestom.server.command.builder.Command;
 import net.minestom.server.command.builder.arguments.ArgumentString;
 import net.minestom.server.command.builder.arguments.ArgumentType;
@@ -32,6 +33,7 @@ public class ItemSpaceCommand extends AbstractCommand {
                 }
             });
             ArgumentString playerName = AbstractCommand.createPlayerNameArgument();
+
             addSyntax((sender, context) -> {
                 if(sender instanceof RPGPlayer rpgPlayer){
                     RPGPlayer targetPlayer = AbstractCommand.resolveTargetPlayer(sender, context, playerName);
@@ -52,8 +54,8 @@ public class ItemSpaceCommand extends AbstractCommand {
             ArgumentString playerName = AbstractCommand.createPlayerNameArgument();
 
             configName.setSuggestionCallback((commandSender, commandContext, suggestion) -> {
-                ItemSpaceFileConfig.allItemSpaceConfig.keySet().forEach(config -> {
-                    suggestion.addEntry(new SuggestionEntry(config));
+                ItemSpaceFileConfig.allItemSpaceConfig.keySet().forEach(key -> {
+                    suggestion.addEntry(new SuggestionEntry("\"" + key + "\""));
                 });
             });
 

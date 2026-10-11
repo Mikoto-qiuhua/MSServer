@@ -151,7 +151,7 @@ public class QuestTemplate {
         questRecord.resetAndInitializeTasks(taskMap.values());
         rpgPlayer.getQuestMap().put(questTemplateId, quest);
 
-        JavaScript.executeInline(agentMap.get("accepted"), Map.of("player", rpgPlayer));
+        JavaScript.executeInline(agentMap.get("accepted"), Map.of("player", rpgPlayer), value -> null);
 
         MSLogger.debug(rpgPlayer, "成功接取 {} 任务", questTemplateId);
         return true;
@@ -198,8 +198,8 @@ public class QuestTemplate {
         String condition = agentMap.get("acceptCondition");
         if(condition != null && !condition.isEmpty()) {
             try {
-                Value result = JavaScript.executeInline(condition, Map.of("player", rpgPlayer));
-                if(result == null || !result.isBoolean() || !result.asBoolean()) return false;
+                Boolean result = JavaScript.executeInline(condition, Map.of("player", rpgPlayer), Value::asBoolean);
+                if(result == null || !result) return false;
             }catch(RuntimeException exception) {
                 MSLogger.error("任务 {} 自动接取条件执行失败", exception, questTemplateId);
                 return false;

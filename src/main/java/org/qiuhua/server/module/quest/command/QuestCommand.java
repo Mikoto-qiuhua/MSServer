@@ -33,8 +33,8 @@ public class QuestCommand extends AbstractCommand {
             ArgumentString playerName = AbstractCommand.createPlayerNameArgument();
 
             questId.setSuggestionCallback((commandSender, commandContext, suggestion) -> {
-                QuestManager.questTemplate.keySet().forEach(id -> {
-                    suggestion.addEntry(new SuggestionEntry(id));
+                QuestManager.questTemplate.keySet().forEach(key -> {
+                    suggestion.addEntry(new SuggestionEntry("\"" + key + "\""));
                 });
             });
 
@@ -55,8 +55,8 @@ public class QuestCommand extends AbstractCommand {
             ArgumentString playerName = AbstractCommand.createPlayerNameArgument();
 
             questId.setSuggestionCallback((commandSender, commandContext, suggestion) -> {
-                QuestManager.questTemplate.keySet().forEach(id -> {
-                    suggestion.addEntry(new SuggestionEntry(id));
+                QuestManager.questTemplate.keySet().forEach(key -> {
+                    suggestion.addEntry(new SuggestionEntry("\"" + key + "\""));
                 });
             });
 
@@ -77,8 +77,8 @@ public class QuestCommand extends AbstractCommand {
             ArgumentString playerName = AbstractCommand.createPlayerNameArgument();
 
             questId.setSuggestionCallback((commandSender, commandContext, suggestion) -> {
-                QuestManager.questTemplate.keySet().forEach(id -> {
-                    suggestion.addEntry(new SuggestionEntry(id));
+                QuestManager.questTemplate.keySet().forEach(key -> {
+                    suggestion.addEntry(new SuggestionEntry("\"" + key + "\""));
                 });
             });
 
@@ -99,8 +99,8 @@ public class QuestCommand extends AbstractCommand {
             ArgumentString playerName = AbstractCommand.createPlayerNameArgument();
 
             questId.setSuggestionCallback((commandSender, commandContext, suggestion) -> {
-                QuestManager.questTemplate.keySet().forEach(id -> {
-                    suggestion.addEntry(new SuggestionEntry(id));
+                QuestManager.questTemplate.keySet().forEach(key -> {
+                    suggestion.addEntry(new SuggestionEntry("\"" + key + "\""));
                 });
             });
 
@@ -121,8 +121,8 @@ public class QuestCommand extends AbstractCommand {
             ArgumentString playerName = AbstractCommand.createPlayerNameArgument();
 
             questId.setSuggestionCallback((commandSender, commandContext, suggestion) -> {
-                QuestManager.questTemplate.keySet().forEach(id -> {
-                    suggestion.addEntry(new SuggestionEntry(id));
+                QuestManager.questTemplate.keySet().forEach(key -> {
+                    suggestion.addEntry(new SuggestionEntry("\"" + key + "\""));
                 });
             });
 
@@ -143,8 +143,8 @@ public class QuestCommand extends AbstractCommand {
             ArgumentString playerName = AbstractCommand.createPlayerNameArgument();
 
             questId.setSuggestionCallback((commandSender, commandContext, suggestion) -> {
-                QuestManager.questTemplate.keySet().forEach(id -> {
-                    suggestion.addEntry(new SuggestionEntry(id));
+                QuestManager.questTemplate.keySet().forEach(key -> {
+                    suggestion.addEntry(new SuggestionEntry("\"" + key + "\""));
                 });
             });
 

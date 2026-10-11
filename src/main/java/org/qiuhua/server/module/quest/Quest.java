@@ -188,7 +188,7 @@ public class Quest {
 
         QuestTemplate questTemplate = getQuestTemplate();
         if(questTemplate != null){
-            JavaScript.executeInline(questTemplate.getAgentMap().get("complete"), Map.of("player", rpgPlayer));
+            JavaScript.executeInline(questTemplate.getAgentMap().get("complete"), Map.of("player", rpgPlayer), value -> null);
         }
         rpgPlayer.getQuestMap().remove(questTemplateId, this);
 
@@ -214,7 +214,7 @@ public class Quest {
 
         QuestTemplate questTemplate = getQuestTemplate();
         if(questTemplate != null){
-            JavaScript.executeInline(questTemplate.getAgentMap().get("fail"), Map.of("player", rpgPlayer));
+            JavaScript.executeInline(questTemplate.getAgentMap().get("fail"), Map.of("player", rpgPlayer), value -> null);
         }
 
         MSLogger.debug(rpgPlayer, "任务 {} 失败", rpgPlayer.getUsername(), questTemplateId);
@@ -239,7 +239,7 @@ public class Quest {
 
         QuestTemplate questTemplate = getQuestTemplate();
         if(questTemplate != null){
-            JavaScript.executeInline(questTemplate.getAgentMap().get("cancelled"), Map.of("player", rpgPlayer));
+            JavaScript.executeInline(questTemplate.getAgentMap().get("cancelled"), Map.of("player", rpgPlayer), value -> null);
         }
 
         MSLogger.debug(rpgPlayer, "取消任务 {}", questTemplateId);
@@ -257,7 +257,7 @@ public class Quest {
         rpgPlayer.getQuestMap().remove(questTemplateId, this);
         QuestTemplate questTemplate = getQuestTemplate();
         if(questTemplate != null) {
-            JavaScript.executeInline(questTemplate.getAgentMap().get("cancelled"), Map.of("player", rpgPlayer));
+            JavaScript.executeInline(questTemplate.getAgentMap().get("cancelled"), Map.of("player", rpgPlayer), value -> null);
         }
         MSLogger.debug(rpgPlayer, "任务 {} 已过期", questTemplateId);
     }
@@ -281,7 +281,7 @@ public class Quest {
 
         QuestTemplate questTemplate = getQuestTemplate();
         if(questTemplate != null){
-            JavaScript.executeInline(questTemplate.getAgentMap().get("restart"), Map.of("player", rpgPlayer));
+            JavaScript.executeInline(questTemplate.getAgentMap().get("restart"), Map.of("player", rpgPlayer), value -> null);
         }
 
         MSLogger.debug(rpgPlayer, "成功重置任务 {}", questTemplateId);

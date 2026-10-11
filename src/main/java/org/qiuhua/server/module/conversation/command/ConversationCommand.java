@@ -1,5 +1,6 @@
 package org.qiuhua.server.module.conversation.command;
 
+import net.minestom.server.MinecraftServer;
 import net.minestom.server.command.builder.Command;
 import net.minestom.server.command.builder.arguments.ArgumentString;
 import net.minestom.server.command.builder.arguments.ArgumentType;
@@ -28,7 +29,7 @@ public class ConversationCommand extends AbstractCommand {
 
             conversationTheme.setSuggestionCallback((commandSender, commandContext, suggestion) -> {
                 ConversationManager.allConversationDataMap.keySet().forEach(key -> {
-                    suggestion.addEntry(new SuggestionEntry(key));
+                    suggestion.addEntry(new SuggestionEntry("\"" + key + "\""));
                 });
             });
 

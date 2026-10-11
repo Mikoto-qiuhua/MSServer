@@ -23,7 +23,7 @@
 - `src/main/resources/itemlib/items/example.yml`
 - `src/main/resources/itemlib/globalsections/example.yml`
 
-`items` 和 `globalsections` 是目录扫描器：同一目录内可以拆分多个 YAML 文件。物品 ID 重复会跳过后续定义；全局节点可以在不同文件中同名，按文件导入时保留各自定义，按节点 ID 在全部文件中查找时使用最后加载的定义。配置文件名应唯一（包括子目录中的文件）。
+`items` 和 `globalsections` 是目录扫描器：同一目录内可以拆分多个 YAML 文件。物品 ID 重复会跳过后续定义；全局节点可以在不同文件中同名，按文件导入时保留各自定义，按节点 ID 在全部文件中查找时使用最后加载的定义。配置文件名应唯一（包括子目录中的文件）。`global_sections` 中只有以 `.yml` 结尾的引用才按文件导入，不带 `.yml` 的引用一律按单个全局节点 ID 处理。
 
 ### 1.2 最小物品
 
@@ -40,10 +40,12 @@ starter_paper:
 
 ### 1.3 创建物品
 
+`give` 指令的物品 ID 不允许包含空白字符。中文 ID 必须用英文双引号包裹，例如 `/itemlib give "测试物品" 1`；物品 ID 补全会自动插入双引号，解析后引号不属于 ID。客户端无法解析裸中文字符串，会将其标红并影响后续参数提示。
+
 项目内置指令为：
 
 ```text
-/itemlib give <物品ID> [数量]
+/itemlib give <物品ID> [数量] [data]
 /itemlib inspect
 /itemlib refresh
 /itemlib reroll
@@ -158,7 +160,7 @@ Node:
 
 ### 4.1 属性组件
 
-属性写在 `attribute.list` 列表中，每项是属性模板；`attribute.format` 定义该物品的属性 Lore 格式（单个字符串）：
+属性写在 `attribute.list` 列表中，每项是属性模板；`attribute.format` 定义该物品的属性 Lore 格式（单个字符串），`attribute.fixed` 定义数值保留的小数位数，默认是 `2`：
 
 ```yaml
 attribute:
@@ -166,9 +168,10 @@ attribute:
     - "物理伤害:<damage>"
     - "暴击率:<critical_chance>%"
   format: "{name}: {value}"
+  fixed: 2
 ```
 
-`attribute.format` 支持占位符 `{icon}`（属性配置中的图标文本）、`{name}`（属性显示名）、`{key}`（属性键）、`{value}`（属性数值，百分比属性自动乘 100 并加 `%`）。属性图标在 `attribute/attributes.yml` 对应属性下通过 `icon` 配置；未配置时替换为空文本。未配置 `format` 时使用默认 `"{name}: {value}"`。
+`attribute.format` 支持占位符 `{icon}`（属性配置中的图标文本）、`{name}`（属性显示名）、`{key}`（属性键）、`{value}`（属性数值，百分比属性自动乘 100 并加 `%`）。`attribute.fixed` 取值范围为 `0` 至 `12`，只控制展示时的数值舍入，不修改实际属性值。属性图标在 `attribute/attributes.yml` 对应属性下通过 `icon` 配置；未配置时替换为空文本。未配置 `format` 时使用默认 `"{name}: {value}"`，未配置 `fixed` 时默认保留 2 位小数（会保留末尾零）。
 
 属性值会参与属性修饰符渲染。普通刷新时，已有实例属性修饰符会被识别并保留，避免刷新展示时丢失实例属性。旧的顶层 `attributes` 写法仍被兼容读取。
 

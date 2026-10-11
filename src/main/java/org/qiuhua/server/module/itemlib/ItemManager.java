@@ -50,7 +50,7 @@ public class ItemManager {
     /**
      * 按物品配置顺序展开全局节点导入，后面的同名节点覆盖前面的定义。
      *
-     * <p>.yml 结尾按文件导入，其余按全局节点 ID 查找；覆盖节点移到最后一次导入的位置。
+     * <p>只有 .yml 结尾按文件导入，其余按全局节点 ID 查找；覆盖节点移到最后一次导入的位置。
      * 未知节点保留空定义以沿用节点引擎的未知节点策略，未知文件单独记录警告。</p>
      *
      * @param definition 物品定义
@@ -60,7 +60,7 @@ public class ItemManager {
         Map<String, NodeDefinition> result = new LinkedHashMap<>();
         for (String reference : definition.getGlobalSections()) {
             if (reference.endsWith(".yml")) {
-                Map<String, NodeDefinition> fileNodes = globalSectionFiles.get(reference);
+                Map<String, NodeDefinition> fileNodes = findGlobalSectionFile(reference);
                 if (fileNodes == null) {
                     MSLogger.warn("物品库物品 {} 的 global_sections 引用文件 itemlib/globalsections/{} 不存在",
                             definition.getId(), reference);
@@ -76,6 +76,23 @@ public class ItemManager {
             }
         }
         return Collections.unmodifiableMap(result);
+    }
+
+    private static Map<String, NodeDefinition> findGlobalSectionFile(String reference) {
+        Map<String, NodeDefinition> exact = globalSectionFiles.get(reference);
+        if (exact != null) {
+            return exact;
+        }
+        String normalized = reference.endsWith(".yml")
+                ? reference.substring(0, reference.length() - 4) : reference;
+        for (Map.Entry<String, Map<String, NodeDefinition>> entry : globalSectionFiles.entrySet()) {
+            String key = entry.getKey().endsWith(".yml")
+                    ? entry.getKey().substring(0, entry.getKey().length() - 4) : entry.getKey();
+            if (key.equalsIgnoreCase(normalized)) {
+                return entry.getValue();
+            }
+        }
+        return null;
     }
 
     /**
@@ -98,8 +115,8 @@ public class ItemManager {
      */
     public static void init() {
         ConfigManager.loadConfig("itemlib", "config", new ItemConfig());
-        ConfigManager.loadConfig("itemlib", "items", new ItemsFileConfig());
         ConfigManager.loadConfig("itemlib", "global-sections", new GlobalSectionsFileConfig());
+        ConfigManager.loadConfig("itemlib", "items", new ItemsFileConfig());
         ConfigManager.loadConfig("itemlib", "ui", new ItemMainUi());
         new ItemLibCommand();
 
@@ -157,6 +174,29 @@ public class ItemManager {
      */
     public static List<ItemStack> create(String itemId, int amount, RPGPlayer rpgPlayer) {
         return create(itemId, new ItemBuildContext(itemId, amount, rpgPlayer, Map.of(), null, null, NodeResolutionContext.ParseMode.CREATE));
+    }
+
+    /**
+     * 按指定节点数据创建物品。
+     *
+     * @param itemId 物品 ID
+     * @param amount 物品数量
+     * @param rpgPlayer 角色玩家
+     * @param data 节点覆盖数据，键为节点 ID，值为节点数据
+     * @return 创建后的物品堆列表
+     */
+    public static List<ItemStack> create(String itemId, int amount, RPGPlayer rpgPlayer,
+                                         Map<String, String> data) {
+        ItemDefinition definition = resolveDefinition(itemId);
+        if (definition == null) {
+            MSLogger.warn("物品库未找到物品 {}", itemId);
+            return List.of();
+        }
+        ItemData itemData = new ItemData(definition.getId(), definition.getDefinitionHash(),
+                definition.getUpdatePolicy().name(), Map.of(), data, Map.of(), Map.of(),
+                Map.of(), Map.of(), Map.of(), Map.of(), null);
+        return create(itemId, new ItemBuildContext(itemId, amount, rpgPlayer, Map.of(), null,
+                itemData, NodeResolutionContext.ParseMode.CREATE));
     }
 
     /**
@@ -652,11 +692,15 @@ public class ItemManager {
     }
 
     private static void resolveNamedNodes(ItemDefinition definition, NodeResolutionContext context) {
-        for (String nodeId : definition.getSections().keySet()) {
-            NODE_ENGINE.resolveText("<" + nodeId + ">", definition, context);
+        for (Map.Entry<String, NodeDefinition> entry : definition.getSections().entrySet()) {
+            if (!"data".equalsIgnoreCase(entry.getValue().getType())) {
+                NODE_ENGINE.resolveText("<" + entry.getKey() + ">", definition, context);
+            }
         }
-        for (String nodeId : context.getImportedGlobalSections(definition).keySet()) {
-            NODE_ENGINE.resolveText("<" + nodeId + ">", definition, context);
+        for (Map.Entry<String, NodeDefinition> entry : context.getImportedGlobalSections(definition).entrySet()) {
+            if (!"data".equalsIgnoreCase(entry.getValue().getType())) {
+                NODE_ENGINE.resolveText("<" + entry.getKey() + ">", definition, context);
+            }
         }
     }
 }

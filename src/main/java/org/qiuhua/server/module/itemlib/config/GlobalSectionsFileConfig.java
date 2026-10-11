@@ -52,27 +52,43 @@ public class GlobalSectionsFileConfig implements IConfig {
                 continue;
             }
             try {
-                NodeDefinition node = compileNodeDefinition(id, configuration.get(id));
-                fileNodes.put(id, node);
-                // 按文件导入保留本文件的定义；按节点 ID 导入使用最后加载的定义。
-                if (ItemManager.globalSections.put(id, node) != null) {
-                    MSLogger.warn("物品库全局节点文件 {}.yml 的节点ID {} 重复,按节点ID导入时保留最后加载的定义",
-                            fileId, id);
-                }
+                loadConfigurationNode(fileId, id, configuration.get(id), fileNodes);
             } catch (RuntimeException exception) {
                 MSLogger.error("物品库全局节点文件 {}.yml 的节点 {} 编译失败: {}", exception,
                         fileId, id, exception.getMessage());
             }
         }
-        ItemManager.globalSectionFiles.put(fileId + ".yml", Collections.unmodifiableMap(fileNodes));
+        Map<String, NodeDefinition> immutableNodes = Collections.unmodifiableMap(fileNodes);
+        String fileKey = fileId.endsWith(".yml") ? fileId : fileId + ".yml";
+        ItemManager.globalSectionFiles.put(fileKey, immutableNodes);
+        ItemManager.globalSectionFiles.putIfAbsent(fileId, immutableNodes);
+    }
+
+    private void loadConfigurationNode(String fileId, String id, Object rawValue,
+                                       Map<String, NodeDefinition> fileNodes) {
+        if (rawValue instanceof ConfigurationSection section
+                && isNamespace(id, section)) {
+            for (String childId : section.getKeys(false)) {
+                loadConfigurationNode(fileId, id + "." + childId, section.get(childId), fileNodes);
+            }
+            return;
+        }
+        NodeDefinition node = compileNodeDefinition(id, rawValue);
+        fileNodes.put(id, node);
+        if (ItemManager.globalSections.put(id, node) != null) {
+            MSLogger.warn("物品库全局节点文件 {}.yml 的节点ID {} 重复,按节点ID导入时保留最后加载的定义",
+                    fileId, id);
+        }
+    }
+
+    private boolean isNamespace(String id, ConfigurationSection section) {
+        return ("quality".equals(id) || "quality_pool".equals(id) || "affix".equals(id)
+                || "profile".equals(id)) && !section.contains("type");
     }
 
     private NodeDefinition compileNodeDefinition(String id, Object value) {
         if (value instanceof ConfigurationSection section) {
-            String type = section.getString("type", null);
-            if (type == null || type.isEmpty()) {
-                throw new IllegalArgumentException("缺少 type");
-            }
+            String type = section.getString("type", "data");
             return new NodeDefinition(id, type, copySection(section));
         }
         return new NodeDefinition(id, null, Map.of("value", copyValue(value)));

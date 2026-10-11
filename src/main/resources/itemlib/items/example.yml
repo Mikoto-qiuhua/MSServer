@@ -165,3 +165,33 @@ example_item:
   enchantment:
     - 示例附魔::1
     - 示例附魔::3
+
+词条节点示例:
+  material: IRON_SWORD
+  name: "<weapon_roll.affix.0.prefix>§f词条铁剑"
+  lore:
+    - "§7品质：<weapon_roll.quality>"
+    - "§8属性：\\n<attributes>"
+  max_stack_size: 1
+  update: PRESERVE_DATA
+  global_sections:
+    - example.yml
+  attribute:
+    list:
+      - "物理伤害:<weapon_damage>"
+      - "<weapon_roll.affix.0>"
+      - "<weapon_roll.affix.1>"
+    format: "§7{name}: §c{value}"
+    fixed: 2
+  sections:
+    weapon_damage:
+      type: number
+      min: 12
+      max: 18
+      fixed: 0
+    weapon_roll:
+      type: affix
+      profile: profile.example_weapon
+      quality: <quality_pool.example_weapon>
+      count: quality
+      shuffle: true

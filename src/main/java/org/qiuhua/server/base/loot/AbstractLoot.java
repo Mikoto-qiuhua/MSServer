@@ -81,8 +81,8 @@ public abstract class AbstractLoot {
      */
     public boolean checkCondition(RPGPlayer rpgPlayer, Map<String, Object> data){
         data.put("player", rpgPlayer);
-        Value value = JavaScript.executeInline(condition, data);
-        return value == null || value.asBoolean();
+        Boolean value = JavaScript.executeInline(condition, data, Value::asBoolean);
+        return value == null || value;
     }
 
 

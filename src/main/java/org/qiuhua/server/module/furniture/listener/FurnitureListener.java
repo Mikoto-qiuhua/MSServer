@@ -92,7 +92,7 @@ public class FurnitureListener extends AbstractListener {
         //触发交互动作
         furnitureModelEntity.setInteractCd(rpgPlayer, furniture.getInteractInterval());
         String action = furniture.getActions().get("interact");
-        JavaScript.executeInline(action, Map.of("player", rpgPlayer, "entity", furnitureModelEntity));
+        JavaScript.executeInline(action, Map.of("player", rpgPlayer, "entity", furnitureModelEntity), value -> null);
         MSLogger.debug(rpgPlayer, "交互了家具 {}", furniture.getId());
 
     }
@@ -132,7 +132,7 @@ public class FurnitureListener extends AbstractListener {
                 furnitureModelEntity.setHitTimes(furnitureModelEntity.getHitTimes() + 1);
 
                 String action = furniture.getActions().get("break");
-                JavaScript.executeInline(action, Map.of("player", rpgPlayer, "entity", furnitureModelEntity));
+                JavaScript.executeInline(action, Map.of("player", rpgPlayer, "entity", furnitureModelEntity), value -> null);
 
                 furnitureModelEntity.remove();
 
@@ -147,7 +147,7 @@ public class FurnitureListener extends AbstractListener {
                 furnitureModelEntity.setHitTimes(furnitureModelEntity.getHitTimes() + 1);
 
                 String action = furniture.getActions().get("hit");
-                JavaScript.executeInline(action, Map.of("player", rpgPlayer, "entity", furnitureModelEntity));
+                JavaScript.executeInline(action, Map.of("player", rpgPlayer, "entity", furnitureModelEntity), value -> null);
 
                 MSLogger.debug(rpgPlayer, "攻击了家具 {}", furniture.getId());
             }

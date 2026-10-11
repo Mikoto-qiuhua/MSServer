@@ -124,19 +124,19 @@ public class CombatData extends Damage implements IMeta {
      * 计算伤害
      */
     public float calculateDamage(){
-        Value result = JavaScript.executeInline(combatConfigData.getScript(), Map.of(
+        Double result = JavaScript.executeInline(combatConfigData.getScript(), Map.of(
                 "self", this,
                 "attacker", attacker,
                 "defender", defender,
                 "skill", skillExecution
-        ));
+        ), Value::asDouble);
         float damage;
         if(result == null){
             damage = 0;
             MSLogger.warn("计算结果错误,战斗机制 {} 的结果必须是数值", combatConfigData.getCombatId());
             return damage;
         }
-        damage = result.asFloat();
+        damage = result.floatValue();
         this.setAmount(damage);
         return damage;
     }

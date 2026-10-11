@@ -160,7 +160,7 @@ public class RegionData {
                 "trigger", callback.regionTrigger(),
                 "triggerType", callback.type().name(),
                 "regionCallback", callback
-        ));
+        ), value -> null);
     }
 
 

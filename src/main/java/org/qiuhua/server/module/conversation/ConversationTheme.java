@@ -70,8 +70,8 @@ public class ConversationTheme {
     public ConversationNode getStartNode(RPGPlayer rpgPlayer){
         for (String key : startConditionMap.keySet()){
             String nodeId = startConditionMap.get(key);
-            Value value = JavaScript.executeInline(key, Map.of("player", rpgPlayer));
-            if(nodeMap.containsKey(nodeId) && (value == null || value.asBoolean())){
+            Boolean value = JavaScript.executeInline(key, Map.of("player", rpgPlayer), Value::asBoolean);
+            if(nodeMap.containsKey(nodeId) && (value == null || value)){
                 return nodeMap.get(nodeId);
             }
         }

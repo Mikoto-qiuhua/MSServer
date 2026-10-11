@@ -1,5 +1,7 @@
 package org.qiuhua.server.module.itemlib.render;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -15,7 +17,6 @@ import org.qiuhua.server.module.attribute.ReadPattern;
 import org.qiuhua.server.module.itemlib.ItemData;
 import org.qiuhua.server.module.itemlib.ItemDefinition;
 import org.qiuhua.server.module.itemlib.ItemUpdatePolicy;
-import org.qiuhua.server.module.itemlib.config.ItemConfig;
 import org.qiuhua.server.module.itemlib.node.NodeEngine;
 import org.qiuhua.server.module.itemlib.node.NodeResolutionContext;
 import org.qiuhua.server.utils.script.evalex.EvalExContext;
@@ -126,7 +127,10 @@ public class ItemAttributeRenderer {
             return List.of();
         }
         List<String> attributes = definition.getAttributes().stream()
-                .map(attribute -> nodeEngine.resolveText(attribute, definition, context)).toList();
+                .map(attribute -> nodeEngine.resolveText(attribute, definition, context))
+                .filter(attribute -> !attribute.isBlank() && !attribute.stripLeading().startsWith(":")
+                        && !attribute.stripTrailing().endsWith(":"))
+                .toList();
         EvalExContext evalExContext = new EvalExContext();
         if(context.getPlayer() != null) {
             evalExContext.addPlayer(context.getPlayer());
@@ -192,7 +196,6 @@ public class ItemAttributeRenderer {
         return null;
     }
 
-    @SuppressWarnings("unchecked")
     private Map<String, Object> asDefaultMap(Object value) {
         if (value instanceof Map<?, ?> map) {
             Map<String, Object> result = new LinkedHashMap<>();
@@ -238,7 +241,15 @@ public class ItemAttributeRenderer {
         }
         String actualFormat = format == null || format.isEmpty() ? "{name}: {value}" : format;
         for (AttributeNBTData attributeData : attributeNBTDataList) {
-            String value = attributeData.getReadPattern() == ReadPattern.DEFAULT ? String.valueOf(attributeData.getAmount()) : attributeData.getAmount() * 100 + "%";
+            double amount = attributeData.getReadPattern() == ReadPattern.DEFAULT
+                    ? attributeData.getAmount() : attributeData.getAmount() * 100;
+            String value = BigDecimal.valueOf(amount)
+                    .setScale(12, RoundingMode.HALF_UP)
+                    .stripTrailingZeros()
+                    .toPlainString();
+            if (attributeData.getReadPattern() == ReadPattern.PERCENT) {
+                value += "%";
+            }
             AttributeDataConfig attributeConfig = AttributeManager.getAttributeDataConfig(attributeData.getAttributeKey());
             String icon = attributeConfig == null ? "" : attributeConfig.getIcon();
             result.add(actualFormat.replace("{icon}", icon).replace("{name}", attributeData.getAttributeName()).replace("{key}", attributeData.getAttributeKey()).replace("{value}", value));

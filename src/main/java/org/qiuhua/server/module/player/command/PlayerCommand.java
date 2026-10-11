@@ -36,7 +36,7 @@ public class PlayerCommand extends AbstractCommand {
 
             levelId.setSuggestionCallback((commandSender, commandContext, suggestion) -> {
                 LevelConfig.definitions.keySet().forEach(key -> {
-                    suggestion.addEntry(new SuggestionEntry(key));
+                    suggestion.addEntry(new SuggestionEntry("\"" + key + "\""));
                 });
             });
 

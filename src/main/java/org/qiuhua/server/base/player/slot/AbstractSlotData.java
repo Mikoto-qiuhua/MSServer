@@ -127,8 +127,8 @@ public abstract class AbstractSlotData{
                 "item", itemStack
         );
 
-        Value value = JavaScript.executeInline(condition, contextBinding);
-        if(value == null || !value.asBoolean()){
+        Boolean value = JavaScript.executeInline(condition, contextBinding, Value::asBoolean);
+        if(value == null || !value){
             String message = PlayerConfig.getMessage("slotCondition", rpgPlayer);
             if(message != null) rpgPlayer.sendTopMessage(5, message);
             return false;

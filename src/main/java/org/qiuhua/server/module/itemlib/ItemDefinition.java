@@ -9,7 +9,6 @@ import lombok.Getter;
 import lombok.Setter;
 import net.minestom.server.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
-import org.qiuhua.server.module.itemlib.config.ItemConfig;
 import org.qiuhua.server.module.itemlib.node.NodeDefinition;
 import org.qiuhua.server.module.enchantment.EnchantmentComponent;
 import org.qiuhua.server.module.furniture.FurnitureComponent;
@@ -96,6 +95,12 @@ public class ItemDefinition {
     private final @Nullable String attributeFormat;
 
     /**
+     * 属性 Lore 数值保留的小数位数。
+     */
+    @Getter
+    private final int attributeFixed;
+
+    /**
      * 是否隐藏物品提示。
      */
     @Getter
@@ -132,7 +137,7 @@ public class ItemDefinition {
     private final Map<String, NodeDefinition> sections;
 
     /**
-     * 全局节点导入列表：.yml 结尾为配置文件名，其余为节点标识。
+     * 全局节点导入列表：只有以 .yml 结尾的引用才是配置文件名，其余一律为单个节点标识。
      */
     @Getter
     private final List<String> globalSections;
@@ -176,10 +181,15 @@ public class ItemDefinition {
             this.attributes = attributeSection.getStringList("list");
             String format = attributeSection.getString("format", "");
             this.attributeFormat = format.isEmpty() ? null : format;
+            this.attributeFixed = attributeSection.getInt("fixed", 2);
         } else {
             // 兼容旧的顶层 attributes 写法
             this.attributes = config.getStringList("attributes");
             this.attributeFormat = null;
+            this.attributeFixed = 2;
+        }
+        if (attributeFixed < 0 || attributeFixed > 12) {
+            throw new IllegalArgumentException("属性展示小数位数必须在 0 至 12 之间");
         }
         this.hideTooltip = config.getBoolean("hide_tooltip", false);
         this.nbt = copySections(config.getConfigurationSection("nbt"));
@@ -235,6 +245,7 @@ public class ItemDefinition {
         this.lore = List.copyOf(lore);
         this.attributes = List.copyOf(attributes);
         this.attributeFormat = attributeFormat;
+        this.attributeFixed = 2;
         this.hideTooltip = hideTooltip;
         this.nbt = Map.copyOf(nbt);
         this.furniture = null;
@@ -398,10 +409,7 @@ public class ItemDefinition {
             Object value = sections.get(id);
             if (value instanceof ConfigurationSection section) {
                 Map<String, Object> values = copySections(section);
-                String type = section.getString("type", null);
-                if (type == null || type.isEmpty()) {
-                    throw new IllegalArgumentException("私有节点 " + id + " 缺少 type");
-                }
+                String type = section.getString("type", "data");
                 result.put(id, new NodeDefinition(id, type, values));
             } else {
                 result.put(id, new NodeDefinition(id, null, Map.of("value", copyValue(value))));

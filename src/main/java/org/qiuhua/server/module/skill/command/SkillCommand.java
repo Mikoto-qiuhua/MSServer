@@ -30,8 +30,8 @@ public class SkillCommand extends AbstractCommand {
             super("cast");
             ArgumentString skillId = ArgumentType.String("skillId");
             skillId.setSuggestionCallback((commandSender, commandContext, suggestion) -> {
-                SkillManager.skillGroupMap.keySet().forEach(s -> {
-                    suggestion.addEntry(new SuggestionEntry(s));
+                SkillManager.skillGroupMap.keySet().forEach(key -> {
+                    suggestion.addEntry(new SuggestionEntry("\"" + key + "\""));
                 });
             });
 

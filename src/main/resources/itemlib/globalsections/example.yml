@@ -7,3 +7,98 @@ global_title:
     - "§b来自 GlobalSections"
 
 global_suffix: "§7全局文本节点"
+
+quality:
+  common:
+    type: data
+    name: "§f普通"
+    default_affix_count: 0
+  magic:
+    type: data
+    name: "§9魔法"
+    default_affix_count: 1
+  rare:
+    type: data
+    name: "§6稀有"
+    default_affix_count: 2
+
+quality_pool:
+  example_weapon:
+    type: weight
+    values:
+      - "70::common"
+      - "25::magic"
+      - "5::rare"
+
+affix:
+  attack_speed:
+    type: data
+    format: "攻击速度: {{value}*100}%"
+    value:
+      common:
+        min: 0.03
+        max: 0.05
+        fixed: 3
+      magic:
+        min: 0.05
+        max: 0.08
+        fixed: 3
+      rare:
+        min: 0.08
+        max: 0.12
+        fixed: 3
+    prefix:
+      common: "迅捷"
+      magic: "迅捷"
+      rare: "疾速"
+  critical_chance:
+    type: data
+    format: "暴击几率: {{value}*100}%"
+    value:
+      common:
+        min: 0.02
+        max: 0.04
+        fixed: 3
+      magic:
+        min: 0.04
+        max: 0.07
+        fixed: 3
+      rare:
+        min: 0.07
+        max: 0.10
+        fixed: 3
+    prefix:
+      common: "精准"
+      magic: "精准"
+      rare: "致命"
+  example_life_steal:
+    type: data
+    format: "生命偷取: {{value}*100}%"
+    value:
+      common:
+        min: 0.01
+        max: 0.02
+        fixed: 3
+      magic:
+        min: 0.02
+        max: 0.04
+        fixed: 3
+      rare:
+        min: 0.04
+        max: 0.06
+        fixed: 3
+    prefix:
+      common: "汲取"
+      magic: "汲取"
+      rare: "噬魂"
+
+profile:
+  example_weapon:
+    type: data
+    kind: weapon
+    allow_duplicate_attributes: false
+    candidates:
+      values:
+        - "28::affix.attack_speed"
+        - "20::affix.critical_chance"
+        - "8::affix.example_life_steal"
