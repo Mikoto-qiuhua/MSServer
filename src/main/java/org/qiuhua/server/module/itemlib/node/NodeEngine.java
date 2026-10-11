@@ -7,7 +7,6 @@ import java.util.Locale;
 import java.util.Map;
 
 import org.qiuhua.server.module.itemlib.ItemDefinition;
-import org.qiuhua.server.module.itemlib.ItemManager;
 import org.qiuhua.server.module.itemlib.config.ItemConfig;
 import org.qiuhua.server.module.itemlib.node.parser.CalculationNodeParser;
 import org.qiuhua.server.module.itemlib.node.parser.CheckNodeParser;
@@ -129,7 +128,7 @@ public class NodeEngine {
         if (context.getCurrentValues().containsKey(resolvedNodeId)) {
             return context.getCurrentValues().get(resolvedNodeId);
         }
-        NodeDefinition nodeDefinition = findNodeDefinition(resolvedNodeId, definition);
+        NodeDefinition nodeDefinition = findNodeDefinition(resolvedNodeId, definition, context);
         if (nodeDefinition != null && !nodeDefinition.isTyped()) {
             Object value = nodeDefinition.getValues().get("value");
             if (value instanceof List<?> list) {
@@ -203,7 +202,7 @@ public class NodeEngine {
         if (resolveDerivedNodeValue(nodeId, definition, context)) {
             return context.getDefaultValues().get(nodeId);
         }
-        NodeDefinition nodeDefinition = findNodeDefinition(nodeId, definition);
+        NodeDefinition nodeDefinition = findNodeDefinition(nodeId, definition, context);
         if (nodeDefinition == null) {
             NodeParser parser = nodeRegistry.getParser(nodeId);
             if (parser != null) {
@@ -267,15 +266,12 @@ public class NodeEngine {
         return nodeValue.getValue();
     }
 
-    private NodeDefinition findNodeDefinition(String nodeId, ItemDefinition definition) {
+    private NodeDefinition findNodeDefinition(String nodeId, ItemDefinition definition, NodeResolutionContext context) {
         NodeDefinition privateNode = definition.getSections().get(nodeId);
         if (privateNode != null) {
             return privateNode;
         }
-        if (!definition.getGlobalSections().contains(nodeId)) {
-            return null;
-        }
-        return ItemManager.globalSections.get(nodeId);
+        return context.getImportedGlobalSections(definition).get(nodeId);
     }
 
     private boolean resolveDerivedNodeValue(String nodeId, ItemDefinition definition, NodeResolutionContext context) {
@@ -284,7 +280,7 @@ public class NodeEngine {
             return false;
         }
         String parentNodeId = nodeId.substring(0, separatorIndex);
-        NodeDefinition parentDefinition = findNodeDefinition(parentNodeId, definition);
+        NodeDefinition parentDefinition = findNodeDefinition(parentNodeId, definition, context);
         if (parentDefinition == null || !"weightdeclare".equalsIgnoreCase(parentDefinition.getType())) {
             return false;
         }

@@ -40,6 +40,8 @@ example_item:
   update: PRESERVE_DATA
   record_created_at: true
   global_sections:
+    # .yml 结尾导入整份文件，其余按节点 ID 导入；同名节点以后面的导入为准。
+    # - example.yml
     - global_title
     - global_suffix
   attribute:

@@ -132,7 +132,7 @@ public class ItemDefinition {
     private final Map<String, NodeDefinition> sections;
 
     /**
-     * 引用的全局节点标识。
+     * 全局节点导入列表：.yml 结尾为配置文件名，其余为节点标识。
      */
     @Getter
     private final List<String> globalSections;
@@ -214,7 +214,7 @@ public class ItemDefinition {
      * @param hideTooltip 是否隐藏物品提示
      * @param nbt 自定义 NBT 配置
      * @param sections 物品私有节点定义
-     * @param globalSections 引用的全局节点标识
+     * @param globalSections 全局节点导入列表（节点标识或 .yml 配置文件名）
      * @param requiresNodeResolution 是否需要在创建时解析节点
      */
     public ItemDefinition(String id, String definitionHash, String uiGroup, String deprecated,

@@ -43,6 +43,42 @@ public class ItemManager {
     public static final Map<String, NodeDefinition> globalSections = new LinkedHashMap<>();
 
     /**
+     * 按文件名（包含 .yml）保存的全局节点，保留文件内部的定义与顺序。
+     */
+    public static final Map<String, Map<String, NodeDefinition>> globalSectionFiles = new LinkedHashMap<>();
+
+    /**
+     * 按物品配置顺序展开全局节点导入，后面的同名节点覆盖前面的定义。
+     *
+     * <p>.yml 结尾按文件导入，其余按全局节点 ID 查找；覆盖节点移到最后一次导入的位置。
+     * 未知节点保留空定义以沿用节点引擎的未知节点策略，未知文件单独记录警告。</p>
+     *
+     * @param definition 物品定义
+     * @return 不可修改且保留导入顺序的节点映射
+     */
+    public static Map<String, NodeDefinition> resolveImportedGlobalSections(ItemDefinition definition) {
+        Map<String, NodeDefinition> result = new LinkedHashMap<>();
+        for (String reference : definition.getGlobalSections()) {
+            if (reference.endsWith(".yml")) {
+                Map<String, NodeDefinition> fileNodes = globalSectionFiles.get(reference);
+                if (fileNodes == null) {
+                    MSLogger.warn("物品库物品 {} 的 global_sections 引用文件 itemlib/globalsections/{} 不存在",
+                            definition.getId(), reference);
+                    continue;
+                }
+                fileNodes.forEach((id, node) -> {
+                    result.remove(id);
+                    result.put(id, node);
+                });
+            } else {
+                result.remove(reference);
+                result.put(reference, globalSections.get(reference));
+            }
+        }
+        return Collections.unmodifiableMap(result);
+    }
+
+    /**
      * 物品节点解析引擎。
      */
     private static final NodeEngine NODE_ENGINE = new NodeEngine();
@@ -619,7 +655,7 @@ public class ItemManager {
         for (String nodeId : definition.getSections().keySet()) {
             NODE_ENGINE.resolveText("<" + nodeId + ">", definition, context);
         }
-        for (String nodeId : definition.getGlobalSections()) {
+        for (String nodeId : context.getImportedGlobalSections(definition).keySet()) {
             NODE_ENGINE.resolveText("<" + nodeId + ">", definition, context);
         }
     }

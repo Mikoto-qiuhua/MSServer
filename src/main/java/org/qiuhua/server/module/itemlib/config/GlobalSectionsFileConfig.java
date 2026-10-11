@@ -1,6 +1,7 @@
 package org.qiuhua.server.module.itemlib.config;
 
 import java.io.File;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -36,6 +37,7 @@ public class GlobalSectionsFileConfig implements IConfig {
             FileUtils.saveResource("itemlib/globalsections/example.yml", false);
         }
         ItemManager.globalSections.clear();
+        ItemManager.globalSectionFiles.clear();
         Map<String, YamlConfiguration> configurations = FileUtils.loadFiles("itemlib/globalsections");
         configurations.forEach(this::loadConfiguration);
         MSLogger.info("物品库全局节点配置加载 {} 个", ItemManager.globalSections.size());
@@ -43,21 +45,26 @@ public class GlobalSectionsFileConfig implements IConfig {
     }
 
     private void loadConfiguration(String fileId, YamlConfiguration configuration) {
+        Map<String, NodeDefinition> fileNodes = new LinkedHashMap<>();
         for (String id : configuration.getKeys(false)) {
             if ("attributes".equals(id) || "skill".equals(id) || id.startsWith("skill.")) {
-                MSLogger.warn("物品库全局节点 {} 为保留节点", id);
-                continue;
-            }
-            if (ItemManager.globalSections.containsKey(id)) {
-                MSLogger.warn("物品库全局节点ID {} 重复", id);
+                MSLogger.warn("物品库全局节点文件 {}.yml 的节点 {} 为保留节点", fileId, id);
                 continue;
             }
             try {
-                ItemManager.globalSections.put(id, compileNodeDefinition(id, configuration.get(id)));
+                NodeDefinition node = compileNodeDefinition(id, configuration.get(id));
+                fileNodes.put(id, node);
+                // 按文件导入保留本文件的定义；按节点 ID 导入使用最后加载的定义。
+                if (ItemManager.globalSections.put(id, node) != null) {
+                    MSLogger.warn("物品库全局节点文件 {}.yml 的节点ID {} 重复,按节点ID导入时保留最后加载的定义",
+                            fileId, id);
+                }
             } catch (RuntimeException exception) {
-                MSLogger.error("物品库全局节点 {} 编译失败", exception, id);
+                MSLogger.error("物品库全局节点文件 {}.yml 的节点 {} 编译失败: {}", exception,
+                        fileId, id, exception.getMessage());
             }
         }
+        ItemManager.globalSectionFiles.put(fileId + ".yml", Collections.unmodifiableMap(fileNodes));
     }
 
     private NodeDefinition compileNodeDefinition(String id, Object value) {

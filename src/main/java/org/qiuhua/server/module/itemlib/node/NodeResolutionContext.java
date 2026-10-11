@@ -2,11 +2,14 @@ package org.qiuhua.server.module.itemlib.node;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.random.RandomGenerator;
 
 import lombok.Getter;
+import org.qiuhua.server.module.itemlib.ItemDefinition;
+import org.qiuhua.server.module.itemlib.ItemManager;
 import org.qiuhua.server.module.itemlib.ItemData;
 import org.qiuhua.server.module.itemlib.ItemUpdatePolicy;
 import org.qiuhua.server.module.player.RPGPlayer;
@@ -15,6 +18,21 @@ import org.qiuhua.server.module.player.RPGPlayer;
  * 单次节点解析上下文。
  */
 public class NodeResolutionContext {
+
+    /**
+     * 单次解析使用的导入快照，避免逐个节点重复展开或在递归中使用不同的覆盖结果。
+     */
+    private final Map<ItemDefinition, Map<String, NodeDefinition>> importedGlobalSections = new IdentityHashMap<>();
+
+    /**
+     * 获取当前物品在本次解析中的全局节点导入快照。
+     *
+     * @param definition 物品定义
+     * @return 按配置顺序合并后的只读节点映射
+     */
+    public Map<String, NodeDefinition> getImportedGlobalSections(ItemDefinition definition) {
+        return importedGlobalSections.computeIfAbsent(definition, ItemManager::resolveImportedGlobalSections);
+    }
 
     /**
      * 节点解析模式。
