@@ -127,7 +127,6 @@ reward:
 ```yaml
 global_sections:
   - 通用节点.yml
-  - 单手剑全局节点.yml
   - global_title
 ```
 
@@ -178,6 +177,8 @@ attribute:
 ### 4.2 附魔组件
 
 附魔写在 `enchantment` 字符串列表中，每项格式为 `附魔ID::等级`。附魔 ID 必须已在 `enchantment/enchantments.yml` 注册，等级必须是正整数；列表顺序和重复 ID 会被保留。附魔 ID 或等级模板可以引用物品库节点。
+
+`weightjoin` 和 `weightdeclare` 的 `amount` 支持节点模板，`allow_repeat` 控制是否放回抽取（默认 `false`）。`weightdeclare` 可通过 `.0`、`.1` 等索引分别提供附魔 ID；越界索引直接返回空字符串且不产生警告，附魔渲染器不会自动跳过空索引；动态抽取数量不能直接通过多写索引实现可变条数附魔。拼接成列表外观的字符串也不会自动展开为 `enchantment` 列表。
 
 ```yaml
 enchantment:

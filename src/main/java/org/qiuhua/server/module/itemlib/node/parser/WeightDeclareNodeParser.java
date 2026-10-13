@@ -32,10 +32,11 @@ public final class WeightDeclareNodeParser implements NodeParser {
         List<WeightedSelectionUtils.Entry> entries = WeightedSelectionUtils.parse(definition.getList("values"),
                 itemDefinition, context, engine);
         List<WeightedSelectionUtils.Entry> selectedEntries = WeightedSelectionUtils.select(entries,
-                definition.getInt("amount", 1), context);
+                WeightedSelectionUtils.resolveAmount(definition, itemDefinition, context, engine),
+                definition.getBoolean("allow_repeat", false), context);
         List<WeightedSelectionUtils.Entry> elseEntries = new ArrayList<>(entries);
         elseEntries.removeAll(selectedEntries);
-        List<String> selected = resolve(selectedEntries, itemDefinition, context, engine);
+        List<String> selected = new ArrayList<>(resolve(selectedEntries, itemDefinition, context, engine));
         List<String> elseValues = resolve(elseEntries, itemDefinition, context, engine);
         if (definition.getBoolean("shuffled", false)) {
             Collections.shuffle(selected, new java.util.Random(context.getRandom().nextLong()));

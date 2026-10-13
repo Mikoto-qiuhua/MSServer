@@ -17,6 +17,7 @@ import org.qiuhua.server.module.itemlib.ItemDefinition;
 import org.qiuhua.server.module.itemlib.ItemUpdatePolicy;
 import org.qiuhua.server.module.itemlib.node.NodeEngine;
 import org.qiuhua.server.module.itemlib.node.NodeResolutionContext;
+import org.qiuhua.server.utils.logger.MSLogger;
 
 /**
  * 将附魔组件写入物品。
@@ -119,36 +120,57 @@ public class EnchantmentComponentRenderer {
             EnchantmentComponent.Entry entry = entries.get(index);
             if (context.getParseMode() == NodeResolutionContext.ParseMode.PACK && entry.hasNodeReference()) {
                 if (!entry.hasDynamicEnchantmentId()) {
-                    requireRegisteredEnchantment(entry.getEnchantmentId(), index);
+                    if (isUnregisteredEnchantment(entry.getEnchantmentId())) {
+                        debugInvalid(definition, index, "未注册附魔: " + entry.getEnchantmentId());
+                    }
                 }
                 continue;
             }
-            String enchantmentId = nodeEngine.resolveText(entry.getEnchantmentId(), definition, context).trim();
-            if (enchantmentId.isEmpty()) {
-                throw new IllegalArgumentException("enchantment[" + (index + 1) + "] 附魔 ID 解析后不能为空");
+            String enchantmentId;
+            try {
+                enchantmentId = nodeEngine.resolveText(entry.getEnchantmentId(), definition, context).trim();
+            } catch (RuntimeException exception) {
+                debugInvalid(definition, index, "附魔 ID 解析失败: " + exception.getMessage());
+                continue;
             }
-            requireRegisteredEnchantment(enchantmentId, index);
-            String levelValue = nodeEngine.resolveText(entry.getLevel(), definition, context).trim();
+            if (enchantmentId.isEmpty()) {
+                debugInvalid(definition, index, "附魔 ID 解析后为空");
+                continue;
+            }
+            if (isUnregisteredEnchantment(enchantmentId)) {
+                debugInvalid(definition, index, "未注册附魔: " + enchantmentId);
+                continue;
+            }
+            String levelValue;
+            try {
+                levelValue = nodeEngine.resolveText(entry.getLevel(), definition, context).trim();
+            } catch (RuntimeException exception) {
+                debugInvalid(definition, index, "附魔等级解析失败: " + exception.getMessage());
+                continue;
+            }
             int level;
             try {
                 level = Integer.parseInt(levelValue);
             } catch (NumberFormatException exception) {
-                throw new IllegalArgumentException("enchantment[" + (index + 1) + "] 附魔等级必须为整数: "
-                        + levelValue, exception);
+                debugInvalid(definition, index, "附魔等级必须为整数: " + levelValue);
+                continue;
             }
             if (level < 1) {
-                throw new IllegalArgumentException("enchantment[" + (index + 1) + "] 附魔等级必须大于 0");
+                debugInvalid(definition, index, "附魔等级必须大于 0: " + levelValue);
+                continue;
             }
             result.add(new EnchantmentNBTData(enchantmentId, level, entry.getUuid()));
         }
         return result;
     }
 
-    private void requireRegisteredEnchantment(String enchantmentId, int index) {
+    private boolean isUnregisteredEnchantment(String enchantmentId) {
         EnchantmentDefinition enchantmentDefinition = EnchantmentManager.enchantments.get(enchantmentId);
-        if (enchantmentDefinition == null) {
-            throw new IllegalArgumentException("enchantment[" + (index + 1) + "] 未注册附魔: " + enchantmentId);
-        }
+        return enchantmentDefinition == null;
+    }
+
+    private void debugInvalid(ItemDefinition definition, int index, String reason) {
+        MSLogger.debug("物品库物品 {} 的 enchantment[{}] 已跳过: {}", definition.getId(), index + 1, reason);
     }
 
     private Map<String, EnchantmentNBTData> readActualEnchantments(ItemStack itemStack) {

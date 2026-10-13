@@ -12,12 +12,12 @@ import org.qiuhua.server.module.itemlib.node.NodeResolutionContext;
 import org.qiuhua.server.module.itemlib.node.NodeValue;
 
 /**
- * 加权不重复拼接节点解析器。
+ * 加权多选拼接节点解析器，默认不重复抽取。
  */
 public final class WeightJoinNodeParser implements NodeParser {
 
     /**
-     * 解析加权不重复拼接节点。
+     * 解析加权多选拼接节点。
      *
      * @param definition 节点定义
      * @param itemDefinition 当前物品定义
@@ -32,7 +32,8 @@ public final class WeightJoinNodeParser implements NodeParser {
         List<WeightedSelectionUtils.Entry> entries = WeightedSelectionUtils.parse(definition.getList("values"),
                 itemDefinition, context, engine);
         List<String> values = new ArrayList<>(WeightedSelectionUtils.select(entries,
-                definition.getInt("amount", 1), context).stream()
+                WeightedSelectionUtils.resolveAmount(definition, itemDefinition, context, engine),
+                definition.getBoolean("allow_repeat", false), context).stream()
                 .map(entry -> engine.resolveText(entry.value(), itemDefinition, context)).toList());
         if (definition.getBoolean("shuffled", false)) {
             Collections.shuffle(values, new java.util.Random(context.getRandom().nextLong()));

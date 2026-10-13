@@ -36,6 +36,7 @@ public class EnchantmentManager {
      * @param entity 实体对象
      */
     public static void setEntityEnchantment(String enchantmentId, int level, Entity entity) {
+        if(enchantmentId.isEmpty()) return;
         EnchantmentDefinition enchantmentDefinition = enchantments.get(enchantmentId);
         if (enchantmentDefinition == null) {
             MSLogger.warn("尝试给实体添加未注册的附魔 {}", enchantmentId);
@@ -79,6 +80,7 @@ public class EnchantmentManager {
      * @param entity
      */
     public static void removeEntityEnchantment(String enchantmentId, Entity entity) {
+        if(enchantmentId.isEmpty()) return;
         if(!(entity instanceof IEnchantment iEnchantment)
                 || !iEnchantment.getEnchantmentMap().containsKey(enchantmentId)) return;
 

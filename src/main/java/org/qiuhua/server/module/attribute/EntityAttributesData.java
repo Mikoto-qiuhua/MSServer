@@ -39,6 +39,13 @@ public class EntityAttributesData {
         return attributeSourceMap.get(source);
     }
 
+    /**
+     * 获取全部属性来源及其属性数据的只读快照。
+     */
+    public Map<String, AttributeCompileGroup> getAttributeSourceMap(){
+        return Map.copyOf(attributeSourceMap);
+    }
+
 
     /**
      * 添加一个属性源

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.qiuhua.server.module.itemlib.ItemDefinition;
+import org.qiuhua.server.module.itemlib.node.NodeDefinition;
 import org.qiuhua.server.module.itemlib.node.NodeEngine;
 import org.qiuhua.server.module.itemlib.node.NodeResolutionContext;
 
@@ -34,7 +35,30 @@ final class WeightedSelectionUtils {
         return entries;
     }
 
+    /** 解析抽取数量模板；无效结果必须报错，避免静默退回一次抽取。 */
+    static int resolveAmount(NodeDefinition definition, ItemDefinition itemDefinition,
+                             NodeResolutionContext context, NodeEngine engine) {
+        String value = engine.resolveText(definition.getString("amount", "1"), itemDefinition, context).trim();
+        int amount;
+        try {
+            amount = Integer.parseInt(value);
+        } catch (NumberFormatException exception) {
+            throw new IllegalArgumentException("物品 " + itemDefinition.getId() + " 节点 " + definition.getId()
+                    + " 的 amount 必须解析为非负整数: " + value, exception);
+        }
+        if (amount < 0) {
+            throw new IllegalArgumentException("物品 " + itemDefinition.getId() + " 节点 " + definition.getId()
+                    + " 的 amount 不能为负: " + value);
+        }
+        return amount;
+    }
+
     static List<Entry> select(List<Entry> entries, int amount, NodeResolutionContext context) {
+        return select(entries, amount, false, context);
+    }
+
+    /** allowRepeat 为 true 时保留已选候选，实现按原权重放回抽取。 */
+    static List<Entry> select(List<Entry> entries, int amount, boolean allowRepeat, NodeResolutionContext context) {
         if (amount < 0) {
             throw new IllegalArgumentException("加权节点 amount 不能为负");
         }
@@ -52,7 +76,9 @@ final class WeightedSelectionUtils {
                 accumulated += entry.weight();
                 if (target < accumulated) {
                     selected.add(entry);
-                    remaining.remove(entryIndex);
+                    if (!allowRepeat) {
+                        remaining.remove(entryIndex);
+                    }
                     break;
                 }
             }

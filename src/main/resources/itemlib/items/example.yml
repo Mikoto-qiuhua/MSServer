@@ -114,13 +114,22 @@ example_item:
       min: 10
       max: 40
       fixed: 1
+    trait_count:
+      type: weight
+      values:
+        - "1::1"
+        - "1::2"
+        - "1::3"
     random_traits:
       type: weightjoin
       values:
         - "40::§a坚韧"
         - "35::§b迅捷"
         - "25::§d狂暴"
-      amount: 2
+      # 数量支持节点模板，结果必须为非负整数。
+      amount: "<trait_count>"
+      # false：不重复抽取；true：按原权重放回抽取。
+      allow_repeat: false
       separator: "§8 + "
     declared_affixes:
       type: weightdeclare
@@ -129,7 +138,8 @@ example_item:
         - "30::§b霜冻"
         - "20::§e雷霆"
         - "5::§5虚空"
-      amount: 2
+      amount: "<trait_count>"
+      allow_repeat: true
       separator: "§8 / "
     gradient_title:
       type: gradient

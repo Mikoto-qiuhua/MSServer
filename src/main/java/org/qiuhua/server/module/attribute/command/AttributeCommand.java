@@ -15,7 +15,10 @@ import net.minestom.server.entity.Entity;
 import org.qiuhua.server.base.attribute.IAttribute;
 import org.qiuhua.server.base.command.AbstractCommand;
 import org.qiuhua.server.module.attribute.AttributeManager;
+import org.qiuhua.server.module.attribute.AttributeCompileGroup;
 import org.qiuhua.server.module.player.RPGPlayer;
+
+import java.util.Map;
 
 public class AttributeCommand extends AbstractCommand {
 
@@ -103,8 +106,23 @@ public class AttributeCommand extends AbstractCommand {
                         .append(Component.text("max: " + strMax))
                         .append(Component.newline())
                         .append(Component.text("min: " + strMin))
+                        .append(createAttributeSources(holder, attributeKey))
                         .color(TextColor.fromHexString("#ffffff"))))
                 .build();
+    }
+
+    private static Component createAttributeSources(IAttribute holder, String attributeKey) {
+        Component sources = Component.empty();
+        for (Map.Entry<String, AttributeCompileGroup> sourceEntry : holder.getEntityAttributesData().getAttributeSourceMap().entrySet()) {
+            AttributeCompileGroup.CompileData sourceData = sourceEntry.getValue().getCompileDataMap().get(attributeKey);
+            if (sourceData == null) {
+                continue;
+            }
+            sources = sources.append(Component.newline())
+                    .append(Component.text(sourceEntry.getKey() + " -> " + attributeKey + ": amount="
+                            + sourceData.getAmount() + ", percent=" + sourceData.getPercent()));
+        }
+        return sources;
     }
 
     private static String getEntityName(Entity entity) {

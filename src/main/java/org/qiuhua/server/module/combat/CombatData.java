@@ -154,8 +154,6 @@ public class CombatData extends Damage implements IMeta {
         if(defender instanceof RPGPlayer rpgPlayer){
             rpgPlayer.getArcartXEntity().addDamageDisplay(combatConfigData.getDamageDisplay(), defender, damage);
         }
-
-
     }
 
 
