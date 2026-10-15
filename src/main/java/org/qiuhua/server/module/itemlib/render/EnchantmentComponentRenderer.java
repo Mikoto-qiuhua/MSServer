@@ -121,7 +121,7 @@ public class EnchantmentComponentRenderer {
             if (context.getParseMode() == NodeResolutionContext.ParseMode.PACK && entry.hasNodeReference()) {
                 if (!entry.hasDynamicEnchantmentId()) {
                     if (isUnregisteredEnchantment(entry.getEnchantmentId())) {
-                        debugInvalid(definition, index, "未注册附魔: " + entry.getEnchantmentId());
+                        warnInvalid(definition, index, "未注册附魔: " + entry.getEnchantmentId());
                     }
                 }
                 continue;
@@ -130,33 +130,31 @@ public class EnchantmentComponentRenderer {
             try {
                 enchantmentId = nodeEngine.resolveText(entry.getEnchantmentId(), definition, context).trim();
             } catch (RuntimeException exception) {
-                debugInvalid(definition, index, "附魔 ID 解析失败: " + exception.getMessage());
+                warnInvalid(definition, index, "附魔 ID 解析失败: " + exception.getMessage());
                 continue;
             }
             if (enchantmentId.isEmpty()) {
-                debugInvalid(definition, index, "附魔 ID 解析后为空");
                 continue;
             }
             if (isUnregisteredEnchantment(enchantmentId)) {
-                debugInvalid(definition, index, "未注册附魔: " + enchantmentId);
+                warnInvalid(definition, index, "未注册附魔: " + enchantmentId);
                 continue;
             }
             String levelValue;
             try {
                 levelValue = nodeEngine.resolveText(entry.getLevel(), definition, context).trim();
             } catch (RuntimeException exception) {
-                debugInvalid(definition, index, "附魔等级解析失败: " + exception.getMessage());
+                warnInvalid(definition, index, "附魔等级解析失败: " + exception.getMessage());
                 continue;
             }
             int level;
             try {
                 level = Integer.parseInt(levelValue);
             } catch (NumberFormatException exception) {
-                debugInvalid(definition, index, "附魔等级必须为整数: " + levelValue);
+                warnInvalid(definition, index, "附魔等级必须为整数: " + levelValue);
                 continue;
             }
             if (level < 1) {
-                debugInvalid(definition, index, "附魔等级必须大于 0: " + levelValue);
                 continue;
             }
             result.add(new EnchantmentNBTData(enchantmentId, level, entry.getUuid()));
@@ -169,8 +167,8 @@ public class EnchantmentComponentRenderer {
         return enchantmentDefinition == null;
     }
 
-    private void debugInvalid(ItemDefinition definition, int index, String reason) {
-        MSLogger.debug("物品库物品 {} 的 enchantment[{}] 已跳过: {}", definition.getId(), index + 1, reason);
+    private void warnInvalid(ItemDefinition definition, int index, String reason) {
+        MSLogger.warn("物品库物品 {} 的 enchantment[{}] 已跳过: {}", definition.getId(), index + 1, reason);
     }
 
     private Map<String, EnchantmentNBTData> readActualEnchantments(ItemStack itemStack) {

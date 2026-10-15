@@ -230,7 +230,7 @@ public class NodeEngine {
         }
         NodeDefinition nodeDefinition = findNodeDefinition(nodeId, definition, context);
         if (nodeDefinition == null && resolveDerivedNodeValue(nodeId, definition, context)) {
-            return context.getDefaultValues().get(nodeId);
+            return context.getDefaultValues().getOrDefault(nodeId, "");
         }
         if (nodeDefinition == null) {
             NodeParser parser = nodeRegistry.getParser(nodeId);
@@ -354,7 +354,18 @@ public class NodeEngine {
             return false;
         }
         resolveText("<" + parentNodeId + ">", definition, context);
-        return context.getDefaultValues().containsKey(nodeId);
+        if (context.getDefaultValues().containsKey(nodeId)) {
+            return true;
+        }
+        String suffix = nodeId.substring(separatorIndex + 1);
+        String lengthKey = parentNodeId + ".length";
+        if (suffix.startsWith("else.")) {
+            suffix = suffix.substring("else.".length());
+            lengthKey = parentNodeId + ".else.length";
+        }
+        // 成功抽取后索引连续；缺失的合法数字索引为空，不补缓存索引或重新抽取。
+        // 仅在数量已写入时兜底，避免掩盖父节点解析失败及错误的派生字段。
+        return suffix.matches("0|[1-9][0-9]*") && context.getDefaultValues().containsKey(lengthKey);
     }
 
     private boolean enterNode(String nodeId, ItemDefinition definition, NodeResolutionContext context) {
