@@ -22,9 +22,7 @@ public class GlobalCooldownMechanic extends AbstractSkillMechanic<ISelector> imp
      * 全局冷却时间，单位为 tick，支持占位符。
      */
     @ConfigField(value = "cd", defaultValue = "0")
-    @Getter
-    @Setter
-    @Accessors(chain = true)
+    @Getter @Setter @Accessors(chain = true)
     private String cd = "0";
 
     private PlaceholderInt cdPlaceholder;

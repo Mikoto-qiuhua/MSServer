@@ -21,7 +21,6 @@ import org.qiuhua.server.module.database.ui.LoadingMainUi;
 import org.qiuhua.server.module.dungeon.*;
 import org.qiuhua.server.module.dungeon.data.DungeonThemePlayerData;
 import org.qiuhua.server.module.dungeon.event.DungeonEvent;
-import org.qiuhua.server.module.dungeon.script.DungeonScriptRuntime;
 import org.qiuhua.server.module.dungeon.template.DungeonSpawnGroup;
 import org.qiuhua.server.module.dungeon.template.DungeonTemplate;
 import org.qiuhua.server.module.dungeon.theme.DungeonDepthInfoTemplate;
@@ -30,14 +29,20 @@ import org.qiuhua.server.module.dungeon.ui.DungeonResultUi;
 import org.qiuhua.server.module.party.PartyData;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.module.quest.QuestRecord;
+import org.qiuhua.server.module.quest.Task;
 import org.qiuhua.server.module.quest.event.DungeonTaskUpdateEvent;
 import org.qiuhua.server.module.world.WorldState;
 import org.qiuhua.server.module.world.config.WorldConfigData;
 import org.qiuhua.server.module.world.region.RegionTriggeredCallback;
 import org.qiuhua.server.utils.logger.MSLogger;
+import org.qiuhua.server.utils.script.ScriptFile;
+import org.qiuhua.server.utils.script.ScriptRuntime;
+import org.qiuhua.server.utils.script.ScriptType;
 import org.qiuhua.server.utils.script.evalex.EvalExContext;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -81,10 +86,6 @@ public class DungeonWorldInstance extends AbstractWorldInstance {
     @Getter
     private DungeonTemplate dungeonTemplate;
 
-    /**
-     * 地牢当前脚本实例
-     */
-    private DungeonScriptRuntime scriptRuntime;
 
     /**
      * 当前地牢结算对象
@@ -109,6 +110,10 @@ public class DungeonWorldInstance extends AbstractWorldInstance {
      */
     private final ConcurrentHashMap.KeySetView<String, Boolean> onceKeySet = ConcurrentHashMap.newKeySet();
 
+    /**
+     * 当前地牢的脚本运行
+     */
+    private ScriptRuntime scriptRuntime;
 
     /**
      * 地牢当前的数据统计
@@ -201,16 +206,19 @@ public class DungeonWorldInstance extends AbstractWorldInstance {
         if(dungeonState != DungeonState.LOADING) return;
         MSLogger.debug("地牢 {} 状态推进 {} -> {}", getDimensionName(), dungeonState, DungeonState.PREPARING);
         this.dungeonState = DungeonState.PREPARING;
-        scriptRuntime = new DungeonScriptRuntime(this, dungeonTemplate.getScriptTemplate());
-        //执行load脚本注解
-        scriptRuntime.onDungeonLoad();
+
+        scriptRuntime = new ScriptRuntime(dungeonTemplate.getScriptLoader(), this, Map.of("dungeon", this));
+
         EvalExContext evalExContext = new EvalExContext().addInstance(this);
         List<CompletableFuture<List<AbstractMonsterEntity<?>>>> futures = dungeonTemplate.getSpawnGroupsMap().values().stream()
                 .filter(DungeonSpawnGroup::isAutoStart)
                 .map(dungeonSpawnGroup -> dungeonSpawnGroup.spawn(evalExContext, this))
                 .toList();
         CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new)).thenRun(() -> {
-            scheduleNextTick(ignored -> startRunning());
+            scriptRuntime.dispatch(ScriptType.DUNGEON_LOAD, function -> true, this);
+            scheduleNextTick(ignored -> {
+                startRunning();
+            });
         });
     }
 
@@ -237,8 +245,8 @@ public class DungeonWorldInstance extends AbstractWorldInstance {
                 .toArray(CompletableFuture[]::new);
         CompletableFuture.allOf(futures).thenRun(() -> {
             Long now = System.currentTimeMillis();
+            scriptRuntime.dispatch(ScriptType.DUNGEON_START, function -> true);
             MSLogger.debug("地牢 {} 玩家已全部入场,本次加载耗时 {}ms", getDimensionName(), now - createTime);
-            scheduleNextTick(ignored -> scriptRuntime.onDungeonStart());
         });
     }
 
@@ -265,9 +273,9 @@ public class DungeonWorldInstance extends AbstractWorldInstance {
         CompletableFuture.supplyAsync(()-> new DungeonSettlement(this, dungeonResult))
                 .thenAccept(settlement -> {
                     this.dungeonSettlement = settlement;
+                    scriptRuntime.dispatch(ScriptType.DUNGEON_FINISH, function -> true);
                     //切到下一个实例tick执行js脚本
                     scheduleNextTick(ignored -> {
-                        scriptRuntime.onDungeonFinish();
                         startFinished();
                     });
                 });
@@ -340,7 +348,19 @@ public class DungeonWorldInstance extends AbstractWorldInstance {
     @Override
     public void onRegionTriggered(@NonNull String regionId, @NonNull RegionTriggeredCallback callback){
         if(scriptRuntime != null) {
-            scheduleNextTick(ignored -> scriptRuntime.onRegionTriggered(regionId, callback));
+            scheduleNextTick(ignored -> {
+                if(callback.type() == RegionTriggeredCallback.Type.ENTERED){
+                    scriptRuntime.dispatch(ScriptType.REGION_ENTER, function -> {
+                        if(!function.params().containsKey("id")) return true;
+                        return function.params().get("id").equals(regionId);
+                    }, callback.player(), regionId);
+                }else if(callback.type() == RegionTriggeredCallback.Type.EXITED){
+                    scriptRuntime.dispatch(ScriptType.REGION_LEAVE, function -> {
+                        if(!function.params().containsKey("id")) return true;
+                        return function.params().get("id").equals(regionId);
+                    }, callback.player(), regionId);
+                }
+            });
         }
         super.onRegionTriggered(regionId, callback);
     }
@@ -350,7 +370,7 @@ public class DungeonWorldInstance extends AbstractWorldInstance {
      *
      * @return 当前模板的通关任务条目
      */
-    public List<org.qiuhua.server.module.quest.Task> getDungeonTasks() {
+    public List<Task> getDungeonTasks() {
         if(dungeonTemplate == null) return List.of();
         return List.copyOf(dungeonTemplate.getTaskMap().values());
     }
@@ -385,7 +405,10 @@ public class DungeonWorldInstance extends AbstractWorldInstance {
         if(entity instanceof AbstractMonsterEntity<?> monster){
             Damage damage = monster.getLastDamageSource();
             if(damage != null && damage.getAttacker() instanceof RPGPlayer rpgPlayer){
-                if(scriptRuntime != null) scriptRuntime.onEntityDeath(monster, rpgPlayer, event);
+                if(scriptRuntime != null) scriptRuntime.dispatch(ScriptType.MONSTER_DEATH, function -> {
+                    if(!function.params().containsKey("id")) return true;
+                    return function.params().get("id").equals(monster.getMonsterId());
+                }, rpgPlayer);
                 dungeonStats.addKill(rpgPlayer, monster.getMonsterId());
                 int score = monster.getTag(Tag.Integer("score").defaultValue(0));
                 if(isAlive() && score > 0 && dungeonStats != null){
@@ -416,7 +439,7 @@ public class DungeonWorldInstance extends AbstractWorldInstance {
             DungeonMainHUD.close(rpgPlayer);
             //在结算阶段时 只剩最后一个玩家的话那就清理地牢
             if(dungeonState == DungeonState.FINISHED && getPlayers().size() == 1){
-                scheduler().scheduleNextTick((this::remove));
+                scheduler().scheduleNextTick(this::remove);
             }
         }
     }
@@ -478,6 +501,9 @@ public class DungeonWorldInstance extends AbstractWorldInstance {
      */
     @Override
     public CompletableFuture<Boolean> remove(){
+        if(scriptRuntime != null){
+            scriptRuntime.close();
+        }
         dungeonTaskHudUpdateScheduled.set(false);
         dungeonQuestRecord = null;
         if(partyData != null){

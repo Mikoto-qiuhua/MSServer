@@ -228,7 +228,7 @@ public class DungeonMainUi implements IConfig {
                                 }
                                 //全部同意了才开始
                                 if(callbackData.isAgreed()){
-                                    DungeonManager.create(themeId, partyData);
+                                    DungeonManager.create(themeId, null, partyData, depth);
                                 };
                             });
                             break;

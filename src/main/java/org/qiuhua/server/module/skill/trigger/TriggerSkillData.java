@@ -109,7 +109,7 @@ public class TriggerSkillData {
 
     private void executeTrigger(Event event) {
         switch (config.getTriggerType()) {
-            case ENTITY_SPAWN -> execute(entity, List.of(entity), event);
+            case ENTITY_SPAWN, ENCHANTMENT_LEVEL_CHANGE -> execute(entity, List.of(entity), event);
             case ENTITY_TICK -> executeTick(event);
             case ENTITY_DEATH -> {
                 Entity deceased = ((EntityDeathEvent) event).getEntity();
@@ -121,6 +121,10 @@ public class TriggerSkillData {
                 execute(deceased, List.of(deceased), event);
             }
             case DAMAGE_CALCULATE_START, DAMAGE_CALCULATE_END -> {
+                Entity defender = ((CombatDamageCalculateEvent) event).getEntity();
+                execute(entity, targets(entity, defender), event);
+            }
+            case DAMAGE_TAKEN_START, DAMAGE_TAKEN_END -> {
                 Entity attacker = ((CombatDamageCalculateEvent) event).getCombatData().getAttacker();
                 execute(attacker, targets(entity, attacker), event);
             }

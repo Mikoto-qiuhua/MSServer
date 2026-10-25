@@ -22,9 +22,6 @@ public class EnchantmentEvent implements EntityEvent, CancellableEvent {
         return cancelled;
     }
 
-
-
-
     public EnchantmentEvent(Entity entity) {
         this.entity = entity;
     }

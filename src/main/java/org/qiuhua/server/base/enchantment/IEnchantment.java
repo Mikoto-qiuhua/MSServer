@@ -19,14 +19,11 @@ public interface IEnchantment {
 
     /**
      * 更新当前的附魔状态
-     * 先清理旧状态，再逐项检查并恢复，避免尚未激活的候选附魔参与冲突检查。
+     * 先清理旧状态，再逐项检查并恢复；等级变化事件只反映同步前后的最终状态。
      */
     default void updateEnchantment(){
         Map<String, Integer> map = new HashMap<>(getEnchantmentMap());
-        EnchantmentManager.clearEntityEnchantment(getEntity());
-        map.forEach((key, value) -> {
-            EnchantmentManager.setEntityEnchantment(key, value, getEntity());
-        });
+        EnchantmentManager.reconcileEntityEnchantments(getEntity(), map);
     }
 
 }

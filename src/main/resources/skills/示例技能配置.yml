@@ -124,7 +124,7 @@
     - look @caster
     - setVar{var=skill.example;val=已写入} @caster
     - setVar{var=skill.exampleNumber;type=INTEGER;val=2 + 3 * 4} @caster
-    - damagesnapshot{snapshot=exampleSnapshot} @caster
+    - combatSnapshot{snapshot=exampleSnapshot} @caster
     - damage{combat=默认伤害组;snapshot=exampleSnapshot} @caster
     - BedrockParticle{effect=example_effect} @caster
     - gcd{cd=40} @caster

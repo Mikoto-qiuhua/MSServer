@@ -14,6 +14,7 @@ import org.qiuhua.server.base.trigger.ITriggerProfile;
 import org.qiuhua.server.base.trigger.TriggerRegistry;
 import org.qiuhua.server.module.enchantment.config.EnchantmentsConfig;
 import org.qiuhua.server.module.enchantment.event.EnchantmentEvent;
+import org.qiuhua.server.module.enchantment.event.EnchantmentLevelChangeEvent;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.logger.MSLogger;
 
@@ -36,7 +37,15 @@ public class EnchantmentManager {
      * @param entity 实体对象
      */
     public static void setEntityEnchantment(String enchantmentId, int level, Entity entity) {
-        if(enchantmentId.isEmpty()) return;
+        setEntityEnchantment(enchantmentId, level, entity, true);
+    }
+
+    private static void setEntityEnchantment(String enchantmentId, int level, Entity entity, boolean dispatchLevelChange) {
+        if(enchantmentId == null || enchantmentId.isEmpty()) return;
+        if(level <= 0){
+            removeEntityEnchantment(enchantmentId, entity, dispatchLevelChange);
+            return;
+        }
         EnchantmentDefinition enchantmentDefinition = enchantments.get(enchantmentId);
         if (enchantmentDefinition == null) {
             MSLogger.warn("尝试给实体添加未注册的附魔 {}", enchantmentId);
@@ -49,8 +58,8 @@ public class EnchantmentManager {
         }
 
         if(entity instanceof IEnchantment iEnchantment){
-            EnchantmentEvent.Add addEvent = new EnchantmentEvent.Add(entity,
-                    new EnchantmentNBTData(enchantmentId, level));
+            int oldLevel = iEnchantment.getEnchantmentMap().getOrDefault(enchantmentId, 0);
+            EnchantmentEvent.Add addEvent = new EnchantmentEvent.Add(entity, new EnchantmentNBTData(enchantmentId, level));
             MinecraftServer.getGlobalEventHandler().call(addEvent);
             if(addEvent.isCancelled()) return;
 
@@ -64,12 +73,11 @@ public class EnchantmentManager {
             }
 
             iEnchantment.getEnchantmentMap().put(enchantmentId, level);
-            if(entity instanceof ITriggerProfile triggerProfile){
-                for (TriggerRegistry.TriggerTemplate<EntityEvent> triggerTemplate : triggerTemplates) {
-                    triggerProfile.getTriggerProfile().register(triggerTemplate);
-                }
-            }
+            registerTriggerTemplates(entity, triggerTemplates);
             MSLogger.debug("为实体 {} 添加附魔 {} | 等级 {}", entity.getUuid(), enchantmentId, level);
+            if(dispatchLevelChange && oldLevel != level){
+                dispatchEnchantmentLevelChange(entity, enchantmentId, oldLevel, level);
+            }
         }
     }
 
@@ -80,13 +88,19 @@ public class EnchantmentManager {
      * @param entity
      */
     public static void removeEntityEnchantment(String enchantmentId, Entity entity) {
-        if(enchantmentId.isEmpty()) return;
+        removeEntityEnchantment(enchantmentId, entity, true);
+    }
+
+    private static void removeEntityEnchantment(String enchantmentId, Entity entity, boolean dispatchLevelChange) {
+        if(enchantmentId == null || enchantmentId.isEmpty()) return;
         if(!(entity instanceof IEnchantment iEnchantment)
                 || !iEnchantment.getEnchantmentMap().containsKey(enchantmentId)) return;
+        int oldLevel = iEnchantment.getEnchantmentMap().getOrDefault(enchantmentId, 0);
 
         EnchantmentDefinition enchantmentDefinition = enchantments.get(enchantmentId);
         if (enchantmentDefinition == null) {
             MSLogger.warn("尝试给实体移除未注册的附魔 {}", enchantmentId);
+            return;
         }
 
         EnchantmentEvent.Remove removeEvent = new EnchantmentEvent.Remove(entity, enchantmentId);
@@ -94,10 +108,11 @@ public class EnchantmentManager {
         if(removeEvent.isCancelled()) return;
 
         iEnchantment.getEnchantmentMap().remove(enchantmentId);
-        if(enchantmentDefinition != null && entity instanceof ITriggerProfile triggerProfile){
-            for (TriggerRegistry.TriggerTemplate<EntityEvent> triggerTemplate : enchantmentDefinition.getTriggerTemplates()) {
-                triggerProfile.getTriggerProfile().unregister(triggerTemplate);
-            }
+        if(dispatchLevelChange && oldLevel != 0){
+            dispatchEnchantmentLevelChange(entity, enchantmentId, oldLevel, 0);
+        }
+        if(enchantmentDefinition != null){
+            unregisterTriggerTemplates(entity, enchantmentDefinition.getTriggerTemplates());
         }
         MSLogger.debug("为实体 {} 移除附魔 {}", entity.getUuid(), enchantmentId);
     }
@@ -108,10 +123,64 @@ public class EnchantmentManager {
      * @param entity
      */
     public static void clearEntityEnchantment(Entity entity) {
+        clearEntityEnchantment(entity, true);
+    }
+
+    private static void clearEntityEnchantment(Entity entity, boolean dispatchLevelChange) {
         if(entity instanceof IEnchantment enchantment){
             // 使用快照，避免移除事件及注销操作修改正在遍历的 Map。
             for(String enchantmentId : new ArrayList<>(enchantment.getEnchantmentMap().keySet())){
-                removeEntityEnchantment(enchantmentId, entity);
+                removeEntityEnchantment(enchantmentId, entity, dispatchLevelChange);
+            }
+        }
+    }
+
+    /**
+     * 按装备扫描出的等级同步实体附魔，只对同步前后等级不同的附魔派发等级变化事件。
+     * 移除时保留旧触发器模板，确保等级变为 0 的回调仍能执行。
+     *
+     * @param entity 实体对象
+     * @param candidateLevels 扫描装备得到的附魔等级
+     */
+    public static void reconcileEntityEnchantments(Entity entity, Map<String, Integer> candidateLevels) {
+        if(!(entity instanceof IEnchantment enchantment)) return;
+
+        Map<String, Integer> previousLevels = new LinkedHashMap<>(enchantment.getEnchantmentMap());
+        Map<String, EnchantmentDefinition> previousDefinitions = new HashMap<>();
+        previousLevels.keySet().forEach(enchantmentId -> {
+            EnchantmentDefinition definition = enchantments.get(enchantmentId);
+            if(definition != null){
+                previousDefinitions.put(enchantmentId, definition);
+            }
+        });
+        Map<String, Integer> requestedLevels = candidateLevels == null
+                ? Map.of()
+                : new LinkedHashMap<>(candidateLevels);
+
+        clearEntityEnchantment(entity, false);
+        // 保持旧生效附魔优先的冲突处理顺序。
+        requestedLevels.forEach((id, level) -> {
+            if(previousLevels.containsKey(id)) setEntityEnchantment(id, level, entity, false);
+        });
+        requestedLevels.forEach((id, level) -> {
+            if(!previousLevels.containsKey(id)) setEntityEnchantment(id, level, entity, false);
+        });
+
+        Map<String, Integer> currentLevels = new LinkedHashMap<>(enchantment.getEnchantmentMap());
+        Set<String> changedIds = new LinkedHashSet<>(previousLevels.keySet());
+        changedIds.addAll(currentLevels.keySet());
+        for(String enchantmentId : changedIds){
+            int oldLevel = previousLevels.getOrDefault(enchantmentId, 0);
+            int newLevel = currentLevels.getOrDefault(enchantmentId, 0);
+            if(oldLevel == newLevel) continue;
+
+            EnchantmentDefinition previousDefinition = previousDefinitions.get(enchantmentId);
+            if(newLevel == 0 && previousDefinition != null){
+                registerTriggerTemplates(entity, previousDefinition.getTriggerTemplates());
+            }
+            dispatchEnchantmentLevelChange(entity, enchantmentId, oldLevel, newLevel);
+            if(newLevel == 0 && previousDefinition != null){
+                unregisterTriggerTemplates(entity, previousDefinition.getTriggerTemplates());
             }
         }
     }
@@ -122,6 +191,31 @@ public class EnchantmentManager {
     public static void updateEnchantment(Entity entity){
         if(entity instanceof IEnchantment iEnchantment){
             iEnchantment.updateEnchantment();
+        }
+    }
+
+    private static void dispatchEnchantmentLevelChange(Entity entity, String enchantmentId, int oldLevel, int newLevel) {
+        if(oldLevel != newLevel){
+            MinecraftServer.getGlobalEventHandler().call(
+                    new EnchantmentLevelChangeEvent(entity, enchantmentId, oldLevel, newLevel));
+        }
+    }
+
+    private static void registerTriggerTemplates(Entity entity,
+            List<TriggerRegistry.TriggerTemplate<EntityEvent>> triggerTemplates) {
+        if(entity instanceof ITriggerProfile triggerProfile){
+            for(TriggerRegistry.TriggerTemplate<EntityEvent> triggerTemplate : triggerTemplates){
+                triggerProfile.getTriggerProfile().register(triggerTemplate);
+            }
+        }
+    }
+
+    private static void unregisterTriggerTemplates(Entity entity,
+            List<TriggerRegistry.TriggerTemplate<EntityEvent>> triggerTemplates) {
+        if(entity instanceof ITriggerProfile triggerProfile){
+            for(TriggerRegistry.TriggerTemplate<EntityEvent> triggerTemplate : triggerTemplates){
+                triggerProfile.getTriggerProfile().unregister(triggerTemplate);
+            }
         }
     }
 

@@ -12,11 +12,6 @@ import java.util.List;
 public class DungeonTemplateFileConfig implements IConfig {
 
 
-
-
-
-
-
     /**
      * 重载配置
      */

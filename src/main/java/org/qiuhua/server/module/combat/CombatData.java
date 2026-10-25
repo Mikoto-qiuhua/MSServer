@@ -78,6 +78,13 @@ public class CombatData extends Damage implements IMeta {
     private SkillExecution skillExecution;
 
     /**
+     * 本次使用的伤害显示
+     * 可在计算过程中暴击的情况下进行修改
+     */
+    @Getter @Setter
+    private String damageDisplay;
+
+    /**
      * 战斗数据
      * 在创建后会立即进行一次计算结果
      * @param attacker 攻击者
@@ -96,6 +103,7 @@ public class CombatData extends Damage implements IMeta {
         if(defender instanceof IAttribute attribute){
             defenderAttributeCache.putAll(attribute.getEntityAttributesData().getAttributeMap());
         }
+        damageDisplay = combatConfigData.getDamageDisplay();
     }
 
     /**
@@ -146,13 +154,13 @@ public class CombatData extends Damage implements IMeta {
      * 生成全息消息
      */
     public void spawnHDMessage(){
-        if(combatConfigData.getDamageDisplay().isEmpty()) return;
+        if(damageDisplay.isEmpty()) return;
         float damage = getAmount();
         if(attacker instanceof RPGPlayer rpgPlayer){
-            rpgPlayer.getArcartXEntity().addDamageDisplay(combatConfigData.getDamageDisplay(), defender, damage);
+            rpgPlayer.getArcartXEntity().addDamageDisplay(damageDisplay, defender, damage);
         }
-        if(defender instanceof RPGPlayer rpgPlayer){
-            rpgPlayer.getArcartXEntity().addDamageDisplay(combatConfigData.getDamageDisplay(), defender, damage);
+        if(defender != attacker && defender instanceof RPGPlayer rpgPlayer){
+            rpgPlayer.getArcartXEntity().addDamageDisplay(damageDisplay, defender, damage);
         }
     }
 

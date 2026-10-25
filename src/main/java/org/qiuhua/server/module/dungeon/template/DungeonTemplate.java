@@ -1,13 +1,11 @@
 package org.qiuhua.server.module.dungeon.template;
 
 import lombok.Getter;
-import org.qiuhua.server.module.dungeon.script.DungeonScriptLoader;
-import org.qiuhua.server.module.dungeon.script.DungeonScriptLoader.DungeonScriptTemplate;
+import org.qiuhua.server.utils.script.ScriptFile;
 import org.qiuhua.server.module.quest.Task;
-import org.qiuhua.server.module.world.config.WorldConfigData;
-import org.qiuhua.server.module.world.config.WorldFileConfig;
 import org.qiuhua.server.utils.FileUtils;
 import org.qiuhua.server.utils.logger.MSLogger;
+import org.qiuhua.server.utils.script.ScriptLoader;
 import org.qiuhua.server.utils.yaml.ConfigurationSection;
 import org.qiuhua.server.utils.yaml.file.YamlConfiguration;
 
@@ -16,7 +14,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
-import java.util.stream.Stream;
 
 public class DungeonTemplate {
 
@@ -39,8 +36,11 @@ public class DungeonTemplate {
     @Getter
     private final Map<String, DungeonSpawnGroup> spawnGroupsMap = new HashMap<>();
 
+    /**
+     * 脚本加载器
+     */
     @Getter
-    private final DungeonScriptTemplate scriptTemplate;
+    private final ScriptLoader scriptLoader;
 
     /**
      * 地牢通关条件任务条目。
@@ -52,7 +52,8 @@ public class DungeonTemplate {
         this.templateId = templateId;
         YamlConfiguration settings = FileUtils.loadFile("dungeon/templates/" + templateId + "/settings.yml");
         this.worldConfigName = settings.getString("WorldConfigName", "");
-        this.scriptTemplate = DungeonScriptLoader.load(templateId, worldConfigName);
+
+        scriptLoader = new ScriptLoader("dungeon/templates/" + templateId + "/script");
 
         ConfigurationSection completionSection = settings.getConfigurationSection("Task");
         if(completionSection != null){
@@ -72,6 +73,4 @@ public class DungeonTemplate {
             }
         }
     }
-
-
 }

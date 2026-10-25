@@ -6,10 +6,8 @@ import org.graalvm.polyglot.Context;
 import org.graalvm.polyglot.Source;
 import org.graalvm.polyglot.Value;
 import org.jetbrains.annotations.Nullable;
-import org.qiuhua.server.base.enchantment.IEnchantment;
 import org.qiuhua.server.base.trigger.TriggerRegistry;
 import org.qiuhua.server.base.trigger.TriggerType;
-import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.logger.MSLogger;
 import org.qiuhua.server.utils.script.JavaScript;
 import org.qiuhua.server.utils.yaml.ConfigurationSection;
@@ -84,7 +82,7 @@ public class EnchantmentDefinition {
         this.description = config.getStringList("description");
         this.script = config.getString("script", "");
         this.conflict = config.getStringList("conflict");
-        ConfigurationSection section = config.getConfigurationSection("enchantments");
+        ConfigurationSection section = config.getConfigurationSection("parameters");
         if(section != null) {
             parameters.putAll(section.toMap());
         }
@@ -151,14 +149,6 @@ public class EnchantmentDefinition {
      * 因此必须重新 {@code eval(source)} 把函数注入到新 Context 中。</p>
      */
     private void executeScriptFunction(Source source, String functionName, EntityEvent event) {
-        Integer level = null;
-        if (event.getEntity() instanceof IEnchantment enchantment) {
-            Integer value = enchantment.getEnchantmentMap().get(enchantmentId);
-            if (value != null) {
-                level = Math.min(value, maxLevel);
-            }
-        }
-
         try (Context context = JavaScript.createContext(null)) {
             context.eval(source);
 
@@ -167,10 +157,9 @@ public class EnchantmentDefinition {
                 MSLogger.warn("附魔 {} 脚本函数 {} 不存在或不可执行", enchantmentId, functionName);
                 return;
             }
-
-            function.execute(event, enchantmentId, level, parameters);
+            function.execute(event, enchantmentId, parameters);
         } catch (Exception exception) {
-            MSLogger.error("执行附魔 {} 脚本函数 {} 失败", enchantmentId, functionName, exception);
+            MSLogger.error("执行附魔 {} 脚本函数 {} 失败", exception, enchantmentId, functionName);
         }
     }
 

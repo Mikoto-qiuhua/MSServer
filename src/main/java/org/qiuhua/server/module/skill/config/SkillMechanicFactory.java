@@ -74,7 +74,7 @@ public final class SkillMechanicFactory {
         registerMechanic("look", LookMechanic.class);
         registerMechanic("stun", StunMechanic.class);
         registerMechanic("damage", DamageMechanic.class);
-        registerMechanic("damagesnapshot", DamageSnapshotMechanic.class);
+        registerMechanic("combatSnapshot", CombatSnapshotMechanic.class);
         registerMechanic("animation", AnimationMechanic.class);
         registerMechanic("state", ControllerStateMechanic.class);
         registerMechanic("message", MessageMechanic.class);
@@ -106,6 +106,7 @@ public final class SkillMechanicFactory {
         registerMechanic("gcd", GlobalCooldownMechanic.class);
         registerMechanic("RemoveModelEffectMechanic", RemoveModelEffectMechanic.class);
         registerMechanic("HideBone", HideBoneMechanic.class);
+        registerMechanic("heal", HealMechanic.class);
 
         // 注册目标选择器
         registerSelector("caster", CasterSelector.class);

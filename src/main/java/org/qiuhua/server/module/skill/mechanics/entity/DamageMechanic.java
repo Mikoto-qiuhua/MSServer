@@ -82,8 +82,7 @@ public class DamageMechanic extends AbstractSkillMechanic<IEntitySelector> imple
     @Override
     public void castAtEntity(SkillExecution skillExecution, Entity entity) {
         Map<String, Object> parameters = new HashMap<>();
-        parameterPlaceholders.forEach((name, placeholder) ->
-                parameters.put(name, placeholder.get(skillExecution.getMetadata(), entity)));
+        parameterPlaceholders.forEach((name, placeholder) -> parameters.put(name, placeholder.get(skillExecution.getMetadata(), entity)));
 
         CombatConfigData combatConfigData = CombatManager.getCombatConfigData(key);
         if (combatConfigData == null) {
@@ -92,7 +91,7 @@ public class DamageMechanic extends AbstractSkillMechanic<IEntitySelector> imple
 
         CombatData combatData;
 
-        if(!snapshotKey.isEmpty() && skillExecution.getMetadata().getMeta().get("DamageSnapshot." + snapshotKey) instanceof CombatAttackerSnapshot combatAttackerSnapshot){
+        if(!snapshotKey.isEmpty() && skillExecution.getMetadata().getMeta().get("CombatSnapshot." + snapshotKey) instanceof CombatAttackerSnapshot combatAttackerSnapshot){
             combatData = new CombatData(combatAttackerSnapshot, entity, entity.getPosition(), combatConfigData);
         }else {
             combatData = new CombatData(skillExecution.getMetadata().getCaster(), entity, entity.getPosition(), combatConfigData);

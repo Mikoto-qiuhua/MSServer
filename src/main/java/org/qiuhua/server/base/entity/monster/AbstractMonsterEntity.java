@@ -20,6 +20,7 @@ import org.qiuhua.server.base.meta.IMeta;
 import org.qiuhua.server.base.trigger.ITriggerProfile;
 import org.qiuhua.server.base.trigger.TriggerProfile;
 import org.qiuhua.server.base.trigger.TriggerRegistry;
+import org.qiuhua.server.module.combat.event.RestoreHealthCalculateEvent;
 import org.qiuhua.server.module.skill.trigger.TriggerSkillData;
 import org.qiuhua.server.module.attribute.AttributeCompileGroup;
 import org.qiuhua.server.module.attribute.AttributeManager;
@@ -149,7 +150,7 @@ public abstract class AbstractMonsterEntity<T extends IMonsterSettings> extends 
         // 在生成之前完成属性的初始化
         EvalExContext evalExContext = new EvalExContext().addMonster(this).addInstance(instance);
         AttributeCompileGroup attributeCompileGroup = AttributeManager.getStringAttributeGroup(monsterConfig.getAttributes(), evalExContext);
-        addAttribute(attributeCompileGroup, "base_attribute_monster");
+        addAttribute(attributeCompileGroup, "基础属性");
         updateAttribute();
         // 更新属性后要更新最大生命值
         heal();
@@ -214,6 +215,28 @@ public abstract class AbstractMonsterEntity<T extends IMonsterSettings> extends 
         }
         return false;
     }
+
+    /**
+     * 使用战斗数据的计算进行恢复生命值
+     * 事件
+     * @param combatData
+     */
+    public void restoreHealth(CombatData combatData){
+        RestoreHealthCalculateEvent.Start restoreHealthCalculateStartEvent = new RestoreHealthCalculateEvent.Start(this, combatData);
+        MinecraftServer.getGlobalEventHandler().call(restoreHealthCalculateStartEvent);
+        if(restoreHealthCalculateStartEvent.isCancelled()) return;
+        //获取计算的结果
+        float result = combatData.calculateDamage();
+        if(result <= 0) return;
+        RestoreHealthCalculateEvent.End restoreHealthCalculateEndEvent = new RestoreHealthCalculateEvent.End(this, combatData, result);
+        MinecraftServer.getGlobalEventHandler().call(restoreHealthCalculateEndEvent);
+        if(restoreHealthCalculateEndEvent.isCancelled()) return;
+        result = restoreHealthCalculateEndEvent.getDamage();
+        setHealth(this.getHealth() +  result);
+        //发送ax的全息消息
+        combatData.spawnHDMessage();
+    }
+
 
     @Override
     public void kill() {

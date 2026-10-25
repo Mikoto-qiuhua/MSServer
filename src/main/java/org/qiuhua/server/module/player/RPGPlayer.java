@@ -29,8 +29,7 @@ import org.qiuhua.server.base.buff.IBuffEffect;
 import org.qiuhua.server.base.enchantment.IEnchantment;
 import org.qiuhua.server.base.trigger.ITriggerProfile;
 import org.qiuhua.server.base.trigger.TriggerProfile;
-import org.qiuhua.server.base.trigger.TriggerRegistry;
-import org.qiuhua.server.base.trigger.TriggerType;
+import org.qiuhua.server.module.combat.event.RestoreHealthCalculateEvent;
 import org.qiuhua.server.module.dungeon.DungeonManager;
 import org.qiuhua.server.module.enchantment.EnchantmentManager;
 import org.qiuhua.server.module.enchantment.EnchantmentNBTData;
@@ -526,8 +525,14 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
      */
     @Override
     public void updateAttribute(){
-        removeAttribute("base_attribute_player");
-        List<AttributeNBTData> attributeNBTDataList = new ArrayList<>();
+        //移除自身属性
+        removeAttribute("基础属性");
+        //移除装备属性
+        removeAttribute("装备属性");
+        //自身属性的nbt
+        List<AttributeNBTData> base_attributeNBTDataList = new ArrayList<>();
+        //装备属性的nbt
+        List<AttributeNBTData> equip_attributeNBTDataList = new ArrayList<>();
 
         EvalExContext evalExContext = new EvalExContext().addPlayer(this);
         LevelData levelData = levelDataMap.get(PlayerConfig.mainLevel);
@@ -540,18 +545,20 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
 
         //先获取自身的属性
         attributesDataMap.values().forEach(attributesData -> {
-            attributeNBTDataList.add(AttributeManager.getAttributeNBTData(attributesData.getStringResult(level), evalExContext));
+            base_attributeNBTDataList.add(AttributeManager.getAttributeNBTData(attributesData.getStringResult(level), evalExContext));
         });
 
         //获取物品的
         slotDataMap.values().forEach(slotData -> {
             ItemStack itemStack = slotData.getItemStack();
             if(itemStack != ItemStack.AIR){
-                attributeNBTDataList.addAll(AttributeManager.getItemAttributeNBTData(itemStack));
+                equip_attributeNBTDataList.addAll(AttributeManager.getItemAttributeNBTData(itemStack));
             }
         });
-        AttributeCompileGroup attributeCompileGroup = new AttributeCompileGroup(attributeNBTDataList);
-        addAttribute(attributeCompileGroup, "base_attribute_player");
+        //添加自身属性
+        addAttribute(new AttributeCompileGroup(base_attributeNBTDataList), "基础属性");
+        //添加装备属性
+        addAttribute(new AttributeCompileGroup(equip_attributeNBTDataList), "装备属性");
         IAttribute.super.updateAttribute();
 
         //刷新最大魔力值和魔力恢复值
@@ -610,6 +617,7 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
     public boolean damage(Damage damage){
         if(damage instanceof CombatData combatData){
             long nowTime = TimeUtils.systemTimestamp();
+            //这里是攻击间隔必须大于100ms
             if((nowTime - lastTimeHit) < 100) return false;
 
             if(this.isDead()) {
@@ -647,6 +655,28 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
 
     }
 
+    /**
+     * 使用战斗数据的计算进行恢复生命值
+     * 事件
+     * @param combatData
+     */
+    public void restoreHealth(CombatData combatData){
+        RestoreHealthCalculateEvent.Start restoreHealthCalculateStartEvent = new RestoreHealthCalculateEvent.Start(this, combatData);
+        MinecraftServer.getGlobalEventHandler().call(restoreHealthCalculateStartEvent);
+        if(restoreHealthCalculateStartEvent.isCancelled()) return;
+        //获取计算的结果
+        float result = combatData.calculateDamage();
+        if(result <= 0) return;
+        RestoreHealthCalculateEvent.End restoreHealthCalculateEndEvent = new RestoreHealthCalculateEvent.End(this, combatData, result);
+        MinecraftServer.getGlobalEventHandler().call(restoreHealthCalculateEndEvent);
+        if(restoreHealthCalculateEndEvent.isCancelled()) return;
+        result = restoreHealthCalculateEndEvent.getDamage();
+        setHealth(this.getHealth() + result);
+        //发送ax的全息消息
+        combatData.spawnHDMessage();
+    }
+
+
 
     @Override
     public LivingEntity getEntity() {
@@ -669,8 +699,6 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
      */
     @Override
     public void updateEnchantment(){
-        Set<String> previouslyActive = new HashSet<>(enchantmentMap.keySet());
-        EnchantmentManager.clearEntityEnchantment(this);
         List<EnchantmentNBTData> enchantments = new ArrayList<>();
         //获取物品的附魔信息
         slotDataMap.values().forEach(slotData -> {
@@ -685,14 +713,7 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
         enchantments.forEach(enchantment -> {
             candidates.merge(enchantment.getEnchantmentId(), enchantment.getLevel(), Integer::sum);
         });
-        // 优先恢复仍在装备上的旧生效附魔，再按槽位和物品附魔顺序尝试新增附魔。
-        candidates.forEach((id, level) -> {
-            if(previouslyActive.contains(id)) EnchantmentManager.setEntityEnchantment(id, level, this);
-        });
-        candidates.forEach((id, level) -> {
-            if(!previouslyActive.contains(id)) EnchantmentManager.setEntityEnchantment(id, level, this);
-        });
+        EnchantmentManager.reconcileEntityEnchantments(this, candidates);
     }
 
 }
-

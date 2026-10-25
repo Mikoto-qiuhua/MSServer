@@ -7,6 +7,9 @@ import net.minestom.server.event.trait.CancellableEvent;
 import net.minestom.server.event.trait.EntityEvent;
 import org.qiuhua.server.module.combat.CombatData;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class CombatDamageCalculateEvent implements EntityEvent, CancellableEvent {
 
     /**
