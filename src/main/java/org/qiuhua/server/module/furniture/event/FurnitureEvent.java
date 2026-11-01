@@ -8,7 +8,7 @@ import net.minestom.server.event.trait.InstanceEvent;
 import net.minestom.server.event.trait.PlayerEvent;
 import net.minestom.server.instance.Instance;
 import org.qiuhua.server.module.furniture.FurnitureComponent;
-import org.qiuhua.server.module.furniture.FurnitureModelEntity;
+import org.qiuhua.server.module.furniture.entity.FurnitureModelEntity;
 import org.qiuhua.server.module.player.RPGPlayer;
 
 public class FurnitureEvent implements PlayerEvent, InstanceEvent, CancellableEvent {

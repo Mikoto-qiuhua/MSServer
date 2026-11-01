@@ -1,15 +1,12 @@
-package org.qiuhua.server.entity;
+package org.qiuhua.server.base.entity;
 
 import lombok.Getter;
 import net.minestom.server.coordinate.Pos;
 import net.minestom.server.entity.EntityType;
 import net.minestom.server.entity.metadata.other.ArmorStandMeta;
 import net.minestom.server.instance.Instance;
-import net.minestom.server.timer.TaskSchedule;
 import org.jetbrains.annotations.NotNull;
-import org.qiuhua.server.base.entity.AbstractNoAiEntity;
 import org.qiuhua.server.arcartx.util.AxBaseModelData;
-import org.qiuhua.server.utils.logger.MSLogger;
 
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;

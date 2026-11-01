@@ -1,11 +1,19 @@
 package org.qiuhua.server.base.loot;
 
 import lombok.Getter;
+import net.minestom.server.MinecraftServer;
+import net.minestom.server.coordinate.Pos;
+import net.minestom.server.event.item.PickupItemEvent;
+import net.minestom.server.instance.EntityTracker;
 import org.apache.commons.math3.distribution.EnumeratedDistribution;
 import org.apache.commons.math3.util.Pair;
 import org.jetbrains.annotations.Nullable;
+import org.qiuhua.server.base.listener.EventListenerRegistry;
+import org.qiuhua.server.base.loot.entity.DropItemEntity;
+import org.qiuhua.server.base.loot.event.LootsDistributeEvent;
 import org.qiuhua.server.base.loot.loots.ILootResult;
 import org.qiuhua.server.base.loot.loots.ItemLoot;
+import org.qiuhua.server.module.party.config.PartyConfig;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.logger.MSLogger;
 import org.qiuhua.server.utils.script.evalex.EvalExContext;
@@ -23,6 +31,32 @@ public class LootTable {
 
     static {
         registerLootType(LootType.ITEM, ItemLoot.class);
+
+        EventListenerRegistry.NORMAL.addListener(PickupItemEvent.class, event -> {
+            if (event.isCancelled()) return;
+
+            if (!(event.getItemEntity() instanceof DropItemEntity dropItemEntity) || !(event.getEntity() instanceof RPGPlayer rpgPlayer)) {
+                return;
+            }
+
+            //检查是否是可见玩家
+            if(!dropItemEntity.getViewerPlayers().contains(rpgPlayer)) {
+                event.setCancelled(true);
+                return;
+            }
+
+            ILootResult lootResult = dropItemEntity.getLootResult();
+
+            if(lootResult != null){
+                lootResult.run(rpgPlayer);
+                return;
+            }
+
+            //普通物品拾取
+            if(!rpgPlayer.getInventory().addItemStack(dropItemEntity.getItemStack())) {
+                event.setCancelled(true);
+            }
+        });
     }
 
     /**
@@ -62,9 +96,18 @@ public class LootTable {
 
     /**
      * 共享战利品的范围
+     * 战利品为掉落物时 这个范围内的玩家对象可见
+     * 战利品为直接给予玩家时 这个范围内的玩家直接获取
      */
     @Getter
     private final double share;
+
+    /**
+     * 战利品是否是掉落物的形式生成
+     */
+    @Getter
+    private final boolean isDrop;
+
 
     /**
      * 是否可以重复
@@ -84,23 +127,25 @@ public class LootTable {
     @Getter
     private final String amount;
 
-
     /**
      * 构建一个战利品表
      * @param repeat 是否重复随机
      * @param share 共享战利品的范围
      * @param amount 尝试生成的次数
+     * @param isDrop 是否以掉落物生成
      */
-    public LootTable(boolean repeat, int share, String amount){
+    public LootTable(boolean repeat, int share, String amount, boolean isDrop) {
         this.share = share;
         this.repeat = repeat;
         this.amount = amount;
+        this.isDrop = isDrop;
     }
 
     public LootTable(ConfigurationSection config){
         repeat = config.getBoolean("repeat", false);
         share = config.getDouble("share", 0);
         amount = config.getString("amount", "1");
+        isDrop = config.getBoolean("isDrop", false);
         //处理掉落物表
         List<Map<?,?>> dropLootList = config.getMapList("loots");
         dropLootList.forEach(map -> {
@@ -170,6 +215,47 @@ public class LootTable {
         return getLootResult(rpgPlayer, lootList, (int) EvalExUtil.evalEvalEx(amount, evalExContext), repeat, evalExContext, data);
     }
 
+
+    /**
+     * 分发这个战利品池
+     * @param trigger 触发的玩家
+     * @param originPos 原始生成坐标
+     */
+    public void distribute(RPGPlayer trigger, Pos originPos){
+        //可以获取战利品的玩家列表
+        Set<RPGPlayer> players = new HashSet<>();
+        players.add(trigger);
+        if(share > 0){
+            trigger.getInstance().getEntityTracker().nearbyEntities(trigger.getPosition(), share, EntityTracker.Target.PLAYERS, player -> {
+                players.add((RPGPlayer) player);
+            });
+        };
+
+        players.forEach(rpgPlayer -> {
+            try {
+                EvalExContext evalExContext = new EvalExContext();
+                evalExContext.addPlayer(rpgPlayer);
+                evalExContext.addInstance(rpgPlayer.getInstance());
+                List<ILootResult> lootResults = getLootResult(rpgPlayer, evalExContext, Map.of());
+                LootsDistributeEvent lootsDistributeEvent = new LootsDistributeEvent(rpgPlayer, lootResults);
+                MinecraftServer.getGlobalEventHandler().call(lootsDistributeEvent);
+                if(lootsDistributeEvent.isCancelled()) return;
+                lootResults = lootsDistributeEvent.getLootResults();
+
+                lootResults.forEach(lootResult -> {
+                    //如果是掉落模式
+                    if(isDrop) {
+                        DropItemEntity dropItemEntity = new DropItemEntity(lootResult.getDisplayItem(), Set.of(rpgPlayer)).setLootResult(lootResult);
+                        dropItemEntity.setInstance(rpgPlayer.getInstance(), originPos);
+                    }else {
+                        lootResult.run(rpgPlayer);
+                    }
+                });
+            } catch (Exception e) {
+                MSLogger.warn(rpgPlayer, "生成战利品失败");
+            }
+        });
+    }
 
 
     /**

@@ -60,11 +60,13 @@ public abstract class AbstractNoAiEntity extends Entity implements IArcartXEntit
     public AbstractNoAiEntity(EntityType entityType) {
         super(entityType);
         setBoundingBox(0,0,0);
+        entityMeta.setCustomNameVisible(false);
     }
 
     public AbstractNoAiEntity(EntityType entityType, UUID uuid) {
         super(entityType, uuid);
         setBoundingBox(0,0,0);
+        entityMeta.setCustomNameVisible(false);
     }
 
 

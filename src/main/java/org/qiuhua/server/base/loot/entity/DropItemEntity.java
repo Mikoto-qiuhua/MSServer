@@ -1,4 +1,4 @@
-package org.qiuhua.server.entity;
+package org.qiuhua.server.base.loot.entity;
 
 import lombok.Getter;
 import lombok.Setter;
@@ -9,25 +9,23 @@ import net.minestom.server.entity.ItemEntity;
 import net.minestom.server.instance.Instance;
 import net.minestom.server.item.ItemStack;
 import net.minestom.server.utils.time.TimeUnit;
-import org.qiuhua.server.base.loot.AbstractLoot;
-import org.qiuhua.server.entity.listener.DropItemListener;
+import org.jetbrains.annotations.NotNull;
+import org.qiuhua.server.base.loot.loots.ILootResult;
 import org.qiuhua.server.module.player.RPGPlayer;
-import org.qiuhua.server.utils.logger.MSLogger;
 
 import java.time.Duration;
 import java.util.Random;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ThreadLocalRandom;
 
 public class DropItemEntity extends ItemEntity {
 
-    static {
-        new DropItemListener();
-    }
 
     /**
      * 物品的可见玩家
      */
+    @Getter
     private final Set<RPGPlayer> viewerPlayers;
 
     /**
@@ -44,26 +42,18 @@ public class DropItemEntity extends ItemEntity {
     @Setter
     @Getter
     @Accessors(chain = true)
-    private AbstractLoot lootReward;
-
-    /**
-     * 这个实体的持续时间
-     * null为永久持续
-     */
-    @Getter
-    @Setter
-    @Accessors(chain=true)
-    private Integer removeDuration = 1200;
+    private ILootResult lootResult;
 
     private static final Random random = ThreadLocalRandom.current();
+
 
     public DropItemEntity(ItemStack itemStack, Set<RPGPlayer> viewerPlayers) {
         super(itemStack);
         this.viewerPlayers = viewerPlayers;
-        setAutoViewable(false);
         setPickupDelay(Duration.of(20, TimeUnit.SERVER_TICK));
+        setAutoViewable(false);
+        viewerPlayers.forEach(this::addViewer);
     }
-
 
     public DropItemEntity(ItemStack itemStack) {
         super(itemStack);
@@ -72,39 +62,10 @@ public class DropItemEntity extends ItemEntity {
     }
 
 
-
-    /**
-     * @param instance
-     * @param pos
-     */
-    public void spawnEntity(Instance instance, Pos pos) {
-        setInstance(instance, pos);
-        viewerPlayers.forEach(this::addViewer);
-        if(isSputtering){
-            applyRandomVelocity();
-        }
-    }
-
-
-    /**
-     * 这里重写了更新实体
-     * 实现倒计时移除 当duration=0时将实体移除
-     * @param time
-     */
     @Override
-    public void update(long time){
-        if(removeDuration != null){
-            if(removeDuration <= 0){
-                remove();
-                MSLogger.debug("物品 {} 因已达到存活时间而卸载", this);
-                return;
-            }else {
-                removeDuration--;
-            }
-        }
-        super.update(time);
+    public @NotNull CompletableFuture<Void> setInstance(@NotNull Instance instance, @NotNull Pos spawnPosition){
+        return super.setInstance(instance, spawnPosition).thenRun(this::applyRandomVelocity);
     }
-
 
 
     /**
@@ -122,7 +83,4 @@ public class DropItemEntity extends ItemEntity {
         double z = speed * Math.sin(phi) * Math.sin(theta);
         setVelocity(new Vec(x, y, z));
     }
-
-
-
 }

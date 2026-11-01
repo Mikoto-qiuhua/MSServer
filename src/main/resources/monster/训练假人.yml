@@ -1,7 +1,5 @@
 #怪物的展示名称
-#可解析字符
-# <level> 返回当前等级
-DisplayName: "训练假人 Lv.<level>"
+DisplayName: "训练假人 Lv.<caster.level>"
 Model:
   id: "monster/TrainingDummies"
   scale: 1

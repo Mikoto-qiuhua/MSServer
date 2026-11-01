@@ -13,7 +13,7 @@ import org.qiuhua.server.base.listener.EventListener;
 import org.qiuhua.server.base.listener.EventPriority;
 import org.qiuhua.server.module.furniture.FurnitureComponent;
 import org.qiuhua.server.module.furniture.FurnitureManager;
-import org.qiuhua.server.module.furniture.FurnitureModelEntity;
+import org.qiuhua.server.module.furniture.entity.FurnitureModelEntity;
 import org.qiuhua.server.module.furniture.event.FurnitureEvent;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.TimeUtils;

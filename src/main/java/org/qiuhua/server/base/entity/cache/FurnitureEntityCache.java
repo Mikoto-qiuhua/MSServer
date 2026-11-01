@@ -5,7 +5,7 @@ import net.minestom.server.instance.Instance;
 import org.qiuhua.server.base.entity.AbstractEntityCache;
 import org.qiuhua.server.module.furniture.FurnitureComponent;
 import org.qiuhua.server.module.furniture.FurnitureManager;
-import org.qiuhua.server.module.furniture.FurnitureModelEntity;
+import org.qiuhua.server.module.furniture.entity.FurnitureModelEntity;
 import org.qiuhua.server.utils.logger.MSLogger;
 
 public class FurnitureEntityCache extends AbstractEntityCache {

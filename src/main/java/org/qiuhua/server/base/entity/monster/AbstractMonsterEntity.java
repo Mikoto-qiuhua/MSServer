@@ -21,6 +21,7 @@ import org.qiuhua.server.base.trigger.ITriggerProfile;
 import org.qiuhua.server.base.trigger.TriggerProfile;
 import org.qiuhua.server.base.trigger.TriggerRegistry;
 import org.qiuhua.server.module.combat.event.RestoreHealthCalculateEvent;
+import org.qiuhua.server.module.placeholder.PlaceholderManager;
 import org.qiuhua.server.module.skill.trigger.TriggerSkillData;
 import org.qiuhua.server.module.attribute.AttributeCompileGroup;
 import org.qiuhua.server.module.attribute.AttributeManager;
@@ -145,7 +146,7 @@ public abstract class AbstractMonsterEntity<T extends IMonsterSettings> extends 
     @Override
     public @NotNull CompletableFuture<Void> setInstance(@NotNull Instance instance, @NotNull Pos spawnPosition) {
         // 设置名称
-        String displayName = monsterConfig.getDisplayName().replaceAll("<level>", String.valueOf(level));
+        String displayName = PlaceholderManager.parse(this, this, Map.of(), monsterConfig.getDisplayName());
         setDisplayName(displayName);
         // 在生成之前完成属性的初始化
         EvalExContext evalExContext = new EvalExContext().addMonster(this).addInstance(instance);

@@ -1,9 +1,12 @@
 package org.qiuhua.server.base.loot.loots;
 
 import lombok.Getter;
+import net.minestom.server.inventory.TransactionOption;
 import net.minestom.server.item.ItemStack;
+import org.jetbrains.annotations.Nullable;
 import org.qiuhua.server.base.loot.AbstractLoot;
 import org.qiuhua.server.base.loot.LootType;
+import org.qiuhua.server.base.loot.entity.DropItemEntity;
 import org.qiuhua.server.module.itemlib.ItemBuildContext;
 import org.qiuhua.server.module.itemlib.ItemManager;
 import org.qiuhua.server.module.itemlib.node.NodeResolutionContext;
@@ -11,41 +14,76 @@ import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.script.evalex.EvalExContext;
 import org.qiuhua.server.utils.script.evalex.EvalExUtil;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.math.BigDecimal;
+import java.util.*;
+import java.util.regex.Pattern;
 
 public class ItemLoot extends AbstractLoot {
 
-    private final String itemId;
+    private String itemId = "";
+
+    /**
+     * 物品生成时使用的战利品变量。值会在每次生成时结合 EvalEx 上下文解析。
+     */
+    private final Map<String, Object> itemData;
 
     public ItemLoot(LootType lootType, Map<?,?> data){
         super(lootType, data);
         if(data.containsKey("itemId")){
-            itemId = (String) data.get("itemId");
-        }else {
-            itemId = (String) data.get("display");
+            itemId = String.valueOf(data.get("itemId"));
         }
+        itemData = copyItemData(data.get("itemData"));
     }
 
     /**
      * 获取战利品结果
      *
      * @param rpgPlayer               玩家对象
-     * @param evalExContext 战利品计算
+     * @param evalExContext           战利品计算
      * @param data                    临时变量
      * @return
      */
-    @Override
+    @Override @Nullable
     public ILootResult result(RPGPlayer rpgPlayer, EvalExContext evalExContext, Map<String, Object> data) {
         int amount = (int) EvalExUtil.evalEvalEx(this.amount, evalExContext);
-        //这里将其他数据源写入到物品生成的上下文中
-        Map<String, String> variables = new HashMap<>();
-        data.forEach((key, value) -> variables.put(key, value == null ? "null" : value.toString()));
-
+        Map<String, String> variables = createVariables(evalExContext, data);
         ItemBuildContext itemBuildContext = new ItemBuildContext(itemId, amount, rpgPlayer, variables, null, null, NodeResolutionContext.ParseMode.CREATE);
         List<ItemStack> itemStackList = ItemManager.create(itemId, itemBuildContext);
         return new ItemILootResult(getDisplay().withAmount(amount), itemStackList);
+    }
+
+    /**
+     * 合并本次物品创建所需的变量。
+     * itemData中的level使用计算结果
+     * 其余参数使用原始文本
+     */
+    private Map<String, String> createVariables(EvalExContext evalExContext, Map<String, Object> data) {
+        //先处理itemData的结果
+        Map<String, String> variables = new HashMap<>();
+
+        //level字段要进行计算
+        itemData.forEach((key, value) -> {
+            if(key.equals("level")){
+                variables.put(key, String.valueOf(EvalExUtil.evalEvalEx(value.toString(), evalExContext)));
+                return;
+            }
+            variables.put(key, String.valueOf(value));
+        });
+
+        if(data != null) {
+            data.forEach((key, value) -> variables.put(key, value == null ? "null" : value.toString()));
+        }
+        return variables;
+    }
+
+
+    private Map<String, Object> copyItemData(Object value) {
+        if (!(value instanceof Map<?, ?> map) || map.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        map.forEach((key, itemValue) -> result.put(String.valueOf(key), itemValue));
+        return Collections.unmodifiableMap(result);
     }
 
 
@@ -79,8 +117,11 @@ public class ItemLoot extends AbstractLoot {
             if(!rpgPlayer.isOnline()){
                 return false;
             }
-            itemStackList.forEach(itemStack -> {
-                rpgPlayer.getInventory().addItemStack(itemStack);
+            //如果还有无法添加到背包的物品 那就安排掉落在地面
+            List<ItemStack> remainingItems = rpgPlayer.getInventory().addItemStacks(itemStackList, TransactionOption.ALL);
+            remainingItems.forEach(stack -> {
+                DropItemEntity dropItemEntity = new DropItemEntity(stack, Set.of(rpgPlayer));
+                dropItemEntity.setInstance(rpgPlayer.getInstance(), rpgPlayer.getPosition());
             });
             return true;
         }

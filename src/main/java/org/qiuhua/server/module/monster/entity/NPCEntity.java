@@ -53,10 +53,7 @@ public class NPCEntity extends AbstractMonsterEntity<NPCEntitySettings> implemen
      * 设置实体的可见规则
      */
     private void setUpdateViewableRule(){
-        updateViewableRule(player -> {
-                    return settings.checkViewableCondition((RPGPlayer) player, this);
-                }
-        );
+        updateViewableRule(player -> settings.checkViewableCondition((RPGPlayer) player, this));
     }
 
     /**

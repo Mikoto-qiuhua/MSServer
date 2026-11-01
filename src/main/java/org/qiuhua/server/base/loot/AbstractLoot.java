@@ -2,6 +2,7 @@ package org.qiuhua.server.base.loot;
 
 import lombok.Getter;
 import net.minestom.server.item.ItemStack;
+import net.minestom.server.item.Material;
 import org.graalvm.polyglot.Value;
 import org.qiuhua.server.base.loot.loots.ILootResult;
 import org.qiuhua.server.module.itemlib.ItemManager;
@@ -29,9 +30,10 @@ public abstract class AbstractLoot {
 
     /**
      * 展示的物品
+     * 展示物品默认使用屏障
      */
     @Getter
-    protected ItemStack display = ItemStack.AIR;
+    protected ItemStack display = ItemStack.of(Material.BARRIER);
 
     /**
      * 权重值
@@ -52,7 +54,7 @@ public abstract class AbstractLoot {
             amount = data.get("amount").toString();
         }
         if(data.containsKey("display")){
-            display = ItemManager.create(data.get("display").toString()).stream().findFirst().orElse(ItemStack.AIR);
+            display = ItemManager.create(data.get("display").toString()).stream().findFirst().orElse(display);
         }
         if(data.containsKey("weight")){
             weight = data.get("weight").toString();

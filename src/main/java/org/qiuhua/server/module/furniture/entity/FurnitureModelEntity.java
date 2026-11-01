@@ -1,4 +1,4 @@
-package org.qiuhua.server.module.furniture;
+package org.qiuhua.server.module.furniture.entity;
 
 import lombok.Getter;
 import lombok.Setter;
@@ -14,7 +14,8 @@ import org.qiuhua.server.base.config.ServerConfig;
 import org.qiuhua.server.base.entity.AbstractEntityCache;
 import org.qiuhua.server.base.entity.cache.FurnitureEntityCache;
 import org.qiuhua.server.base.entity.cache.IEntityCache;
-import org.qiuhua.server.entity.ArmorStandModelEntity;
+import org.qiuhua.server.base.entity.ArmorStandModelEntity;
+import org.qiuhua.server.module.furniture.FurnitureComponent;
 import org.qiuhua.server.utils.logger.MSLogger;
 
 import java.util.ArrayList;

@@ -5,6 +5,7 @@ import net.minestom.server.entity.Entity;
 import net.minestom.server.instance.Instance;
 import net.minestom.server.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
+import org.qiuhua.server.module.furniture.entity.FurnitureModelEntity;
 import org.qiuhua.server.module.furniture.listener.FurnitureListener;
 import org.qiuhua.server.module.itemlib.ItemDefinition;
 import org.qiuhua.server.module.itemlib.ItemManager;
