@@ -62,7 +62,7 @@ public class ArcartXEntity {
      * 是否显示名称
      */
     @Getter
-    private boolean displayName = true;
+    private boolean displayName = false;
 
     /**
      * 发光颜色 [R, G, B]

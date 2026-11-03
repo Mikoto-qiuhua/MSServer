@@ -106,12 +106,10 @@ public abstract class AbstractAiEntity extends EntityCreature implements IAttrib
 
     public AbstractAiEntity(EntityType entityType) {
         super(entityType);
-        entityMeta.setCustomNameVisible(false);
     }
 
     public AbstractAiEntity(EntityType entityType, UUID uuid) {
         super(entityType, uuid);
-        entityMeta.setCustomNameVisible(false);
     }
 
     /**

@@ -105,6 +105,7 @@ public class ConversationMainUI implements IConfig {
      * 给玩家发送一个对话主题并开始当前的对话节点
      * 数据结构
      * Map
+     *      packet 自定义数据包
      *      message 当前的消息 列表类型的字符串
      *      canReply 是否可以回复
      *      replyList 当前可回复的选项列表 每个选项一个map

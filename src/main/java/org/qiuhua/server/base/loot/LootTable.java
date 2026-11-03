@@ -11,6 +11,7 @@ import org.jetbrains.annotations.Nullable;
 import org.qiuhua.server.base.listener.EventListenerRegistry;
 import org.qiuhua.server.base.loot.entity.DropItemEntity;
 import org.qiuhua.server.base.loot.event.LootsDistributeEvent;
+import org.qiuhua.server.base.loot.loots.ExpLoot;
 import org.qiuhua.server.base.loot.loots.ILootResult;
 import org.qiuhua.server.base.loot.loots.ItemLoot;
 import org.qiuhua.server.module.party.config.PartyConfig;
@@ -31,6 +32,7 @@ public class LootTable {
 
     static {
         registerLootType(LootType.ITEM, ItemLoot.class);
+        registerLootType(LootType.EXP, ExpLoot.class);
 
         EventListenerRegistry.NORMAL.addListener(PickupItemEvent.class, event -> {
             if (event.isCancelled()) return;
