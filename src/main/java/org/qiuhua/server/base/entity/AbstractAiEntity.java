@@ -65,7 +65,7 @@ public abstract class AbstractAiEntity extends EntityCreature implements IAttrib
      * 属性数据 临时性的无需缓存
      */
     @Getter
-    protected final EntityAttributesData entityAttributesData = new EntityAttributesData();
+    protected final EntityAttributesData entityAttributesData = new EntityAttributesData(this);
 
     /**
      * 实体当前持有的全部buff，键为buff标识。

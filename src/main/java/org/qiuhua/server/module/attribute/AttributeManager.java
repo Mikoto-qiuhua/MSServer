@@ -43,6 +43,11 @@ public class AttributeManager {
     @Getter
     private final static Map<String, AttributeDataConfig> attributesDataConfigMap = new HashMap<>();
 
+    /**
+     * 配置级映射顺序缓存，避免实体刷新时重复排序和输出循环警告。
+     */
+    private static AttributeMappingPlan mappingPlan;
+
 
     /**
      * 注册一个属性
@@ -51,6 +56,28 @@ public class AttributeManager {
      */
     public static void register(String key, AttributeDataConfig attributeConfig){
         attributesDataConfigMap.put(key, attributeConfig);
+        mappingPlan = null;
+    }
+
+    /**
+     * 根据已注册的属性重建映射顺序，并警告和跳过循环映射。
+     */
+    public static void refreshMappingPlan(){
+        mappingPlan = AttributeMappingPlan.create(attributesDataConfigMap);
+    }
+
+    static AttributeMappingPlan getMappingPlan(){
+        AttributeMappingPlan current = mappingPlan;
+        if(current == null){
+            synchronized (AttributeManager.class){
+                current = mappingPlan;
+                if(current == null){
+                    current = AttributeMappingPlan.create(attributesDataConfigMap);
+                    mappingPlan = current;
+                }
+            }
+        }
+        return current;
     }
 
     /**

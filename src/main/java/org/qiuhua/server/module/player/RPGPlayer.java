@@ -87,7 +87,7 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
      * 属性数据 临时性的无需缓存
      */
     @Getter
-    private final EntityAttributesData entityAttributesData = new EntityAttributesData();
+    private final EntityAttributesData entityAttributesData = new EntityAttributesData(this);
 
     /**
      * 玩家的登入数据

@@ -65,7 +65,7 @@ public class PlaceholderManager {
 
 
     /**
-     * 使用技能元数据解析文本。
+     * 使用技能元数据解析占位符和花括号内的数值表达式。
      *
      * @param metadata 技能元数据
      * @param target 当前目标，可为空
@@ -77,7 +77,7 @@ public class PlaceholderManager {
     }
 
     /**
-     * 使用施法者、目标和变量解析文本。
+     * 使用施法者、目标和变量解析占位符和花括号内的数值表达式。
      *
      * @param caster 施法者，可为空
      * @param target 当前目标，可为空

@@ -12,11 +12,13 @@ import net.minestom.server.inventory.AbstractInventory;
 import net.minestom.server.inventory.PlayerInventory;
 import net.minestom.server.inventory.click.Click;
 import net.minestom.server.item.ItemStack;
+import org.qiuhua.server.arcartx.core.config.camera.CameraSetting;
 import org.qiuhua.server.arcartx.core.ui.adapter.ArcartXUI;
 import org.qiuhua.server.arcartx.event.client.ClientMenuCloseEvent;
 import org.qiuhua.server.arcartx.event.client.ClientMenuOpenEvent;
 import org.qiuhua.server.arcartx.event.client.ClientMouseClickEvent;
 import org.qiuhua.server.arcartx.event.client.ClientSimpleKeyPressEvent;
+import org.qiuhua.server.base.config.ConfigManager;
 import org.qiuhua.server.base.listener.AbstractListener;
 import org.qiuhua.server.base.listener.EventListener;
 import org.qiuhua.server.base.listener.EventPriority;
@@ -28,6 +30,7 @@ import org.qiuhua.server.module.player.event.PlayerMagicEvent;
 import org.qiuhua.server.module.player.ui.PlayerMainHUD;
 import org.qiuhua.server.module.player.event.PlayerJumpEvent;
 import org.qiuhua.server.module.skill.SkillManager;
+import org.qiuhua.server.module.skill.event.CastSkillEvent;
 import org.qiuhua.server.module.skill.skills.SkillGroup;
 import org.qiuhua.server.utils.TimeUtils;
 import org.qiuhua.server.utils.logger.MSLogger;
@@ -41,12 +44,14 @@ public class PlayerListener extends AbstractListener {
 
     /**
      * 监听客户端左键释放玩家的基础攻击
+     * 创造模式和观察者模式则不允许释放
      * @param event
      */
     @EventListener(priority = EventPriority.MONITOR)
     public void onClientMouseClickEvent(ClientMouseClickEvent event) {
         if(event.isCancelled()) return;
         RPGPlayer rpgPlayer = event.getPlayer();
+        if(rpgPlayer.getGameMode() == GameMode.CREATIVE || rpgPlayer.getGameMode() == GameMode.SPECTATOR) return;
         String skillId = rpgPlayer.getNormalAttackSkillId();
         if(skillId == null || skillId.isEmpty()) return;
         if(event.getAction() == 0 && event.getButton() == 0){
@@ -106,6 +111,7 @@ public class PlayerListener extends AbstractListener {
     /**
      * 玩家的游戏模式改变
      * 用来切换成创造模式时将手持物品给移除，切换回冒险模式时重新填满物品
+     * 创造模式下解锁第一人称
      * @param event
      */
     @EventListener(priority = EventPriority.MONITOR)
@@ -114,6 +120,8 @@ public class PlayerListener extends AbstractListener {
         rpgPlayer.scheduleNextTick(entity -> {
             rpgPlayer.refreshMappedInventorySlots();
         });
+        CameraSetting cameraSetting = (CameraSetting) ConfigManager.getAllConfig().get("arcartx:camera_setting");
+        rpgPlayer.getArcartXEntity().setViewLockMode(event.getNewGameMode() != GameMode.CREATIVE ? cameraSetting.getForce() : 0);
     }
 
     /**
@@ -200,6 +208,17 @@ public class PlayerListener extends AbstractListener {
     }
 
 
-
+    /**
+     * 创造模式下玩家不允许释放技能
+     * @param event
+     */
+    @EventListener(priority = EventPriority.LOWEST)
+    public void onCastSkillPreEvent(CastSkillEvent.Pre event){
+        if(event.getEntity() instanceof RPGPlayer rpgPlayer){
+            if(rpgPlayer.getGameMode() == GameMode.CREATIVE || rpgPlayer.getGameMode() == GameMode.SPECTATOR){
+                event.setCancelled(true);
+            }
+        }
+    }
 
 }

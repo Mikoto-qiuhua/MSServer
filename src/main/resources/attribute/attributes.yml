@@ -1,44 +1,95 @@
 #属性名称
 智力:
-  icon: ""
+  icon: "§k!%100000龘"
   #捕获的属性名称
   names:
     - '智力'
     - '智力加成'
   #属性映射 映射的属性key应当是其他属性key 而不是属性名称
-  #映射的计算公式有 value 当前属性的合计
+  #映射公式可通过 <caster.attribute.属性Key> 获取当前实体的属性
+  #各属性源合并后每条映射只计算一次；支持链式映射，循环映射会记录警告并跳过
+  #例如: "暴击伤害:{<caster.attribute.智力> * 0.3 + <caster.level>}%"
   mapping:
-    - "魔法伤害:{value * 0.5}"
-    - "暴击伤害:{value * 1}%"
-    - "暴击几率:{value * 0.1}%"
+    - "魔法伤害:{<caster.attribute.智力> * 0.5}"
+    - "魔力值:{<caster.attribute.智力> * 1}"
+    - "暴击伤害:{<caster.attribute.智力> * 0.3}%"
   #Default 先加算 在乘算百分比  Percent仅加算百分比
   read_pattern: Default
 
 力量:
+  icon: "§k!%100001龘"
   names:
     - '力量'
     - '力量加成'
   mapping:
-    - "物理伤害:{value * 0.5}"
-    - "生命值:{value * 1}%"
-    - "暴击伤害:{value * 1}%"
+    - "近战伤害:{<caster.attribute.力量> * 0.5}"
+    - "生命值:{<caster.attribute.力量> * 1}%"
+    - "暴击伤害:{<caster.attribute.力量> * 0.3}%"
   read_pattern: Default
 
-物理伤害:
+敏捷:
+  icon: "§k!%000002龘"
   names:
-    - '物理伤害'
-    - '物理伤害加成'
+    - '敏捷'
+    - '敏捷加成'
+  mapping:
+    - "远程伤害:{<caster.attribute.敏捷> * 0.5}"
+    - "暴击几率:{<caster.attribute.敏捷> * 0.1}%"
+    - "暴击伤害:{<caster.attribute.敏捷> * 0.5}%"
+  read_pattern: Default
+
+近战伤害:
+  icon: "§k!%100007龘"
+  names:
+    - '近战伤害'
+    - '近战伤害加成'
   read_pattern: Default
   min: 0
 
 魔法伤害:
+  icon: "§k!%100009龘"
   names:
     - '魔法伤害'
     - '魔法伤害加成'
   read_pattern: Default
   min: 0
 
+远程伤害:
+  icon: "§k!%100008龘"
+  names:
+    - '远程伤害'
+    - '远程伤害加成'
+  read_pattern: Default
+  min: 0
+
+防御力:
+  icon: "§k!%100006龘"
+  names:
+    - '防御力'
+    - '防御力加成'
+  read_pattern: Default
+  min: 0
+
+近战抗性:
+  icon: "§k!%100016龘"
+  names:
+    - '近战抗性'
+  read_pattern: Percent
+
+远程抗性:
+  icon: "§k!%100017龘"
+  names:
+    - '远程抗性'
+  read_pattern: Percent
+
+魔法抗性:
+  icon: "§k!%100018龘"
+  names:
+    - '魔法抗性'
+  read_pattern: Percent
+
 生命值:
+  icon: "§k!%100003龘"
   names:
     - '最大生命值'
     - '最大生命值加成'
@@ -46,6 +97,7 @@
 
 #减少击退效果
 稳定性:
+  icon: "§k!%100015龘"
   names:
     - '稳定性'
   read_pattern: Percent
@@ -53,12 +105,14 @@
   min: 0
 
 暴击伤害:
+  icon: "§k!%100011龘"
   names:
     - '暴击伤害'
   read_pattern: Percent
-  min: 0
+  min: 1.25
 
 暴击几率:
+  icon: "§k!%100010龘"
   names:
     - '暴击几率'
   read_pattern: Percent
@@ -66,30 +120,22 @@
   min: 0
 
 移动速度:
+  icon: "§k!%100012龘"
   names:
     - "移动速度"
   read_pattern: Default
   min: 0
 
-跳跃次数:
-  names:
-    - "跳跃次数"
-  read_pattern: Default
-  min: 0
-
+#幸运值
 寻魔率:
+  icon: "§k!%100014龘"
   names:
     - "寻魔率"
   read_pattern: Default
   min: 0
 
-攻击速度:
-  names:
-    - '攻击速度'
-  read_pattern: Percent
-
-
 魔力值:
+  icon: "§k!%100004龘"
   names:
     - '魔力值'
     - '最大魔力值'
@@ -97,6 +143,7 @@
   min: 0
 
 魔力恢复:
+  icon: "§k!%100005龘"
   names:
     - '魔力恢复'
     - '魔力恢复加成'
@@ -104,7 +151,81 @@
   min: 0
 
 冷却缩减:
+  icon: "§k!%100013龘"
   names:
     - "冷却缩减"
   read_pattern: Percent
   max: 1
+
+攻击速度:
+  icon: "§k!%100019龘"
+  names:
+    - "攻击速度"
+  read_pattern: Percent
+  max: 2
+  min: 0.5
+
+生命偷取:
+  icon: "§k!%100020龘"
+  names:
+    - "生命偷取"
+  read_pattern: Percent
+
+伤害加成:
+  icon: "§k!%100021龘"
+  names:
+    - "伤害加成"
+  read_pattern: Percent
+
+近战抗性穿透:
+  icon: "§k!%100022龘"
+  names:
+    - "近战抗性穿透"
+  read_pattern: Percent
+
+远程抗性穿透:
+  icon: "§k!%100023龘"
+  names:
+    - "远程抗性穿透"
+  read_pattern: Percent
+
+魔法抗性穿透:
+  icon: "§k!%100024龘"
+  names:
+    - "魔法抗性穿透"
+  read_pattern: Percent
+
+魔力减免:
+  icon: "§k!%100025龘"
+  names:
+    - "魔力减免"
+  read_pattern: Percent
+  max: 1
+
+无视护甲:
+  icon: "§k!%100026龘"
+  names:
+    - "无视护甲"
+  read_pattern: Default
+
+治疗加成:
+  icon: "§k!%100027龘"
+  names:
+    - "治疗加成"
+  read_pattern: Percent
+
+#以下为非展示词条 通常是内部直接计算使用的
+暴击伤害减免:
+  names:
+    - "暴击伤害减免"
+  read_pattern: Percent
+
+全伤害减免:
+  names:
+    - "全伤害减免"
+  read_pattern: Percent
+
+全伤害加成:
+  names:
+    - "全伤害加成"
+  read_pattern: Percent

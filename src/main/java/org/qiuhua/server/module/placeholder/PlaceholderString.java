@@ -19,7 +19,9 @@ public class PlaceholderString implements IPlaceholder<String> {
     private PlaceholderString(String raw, String defaultValue) {
         this.raw = raw;
         this.defaultValue = defaultValue;
-        this.staticValue = raw == null || !raw.contains("<") || !raw.contains(">");
+        this.staticValue = raw == null
+                || ((!raw.contains("<") || !raw.contains(">"))
+                && (!raw.contains("{") || !raw.contains("}")));
     }
 
     /**
@@ -64,7 +66,7 @@ public class PlaceholderString implements IPlaceholder<String> {
     /**
      * 判断文本是否为静态值。
      *
-     * @return 不含占位符时为 true
+     * @return 不同时包含尖括号两种字符，且不同时包含花括号两种字符时为 true
      */
     @Override
     public boolean isStatic() {

@@ -699,7 +699,7 @@ public class ArcartXPlayer extends ArcartXEntity{
 
     /**
      * 设置视角锁定模式
-     * @param mode 模式 0=解锁，1=水平锁定，2=垂直锁定，3=全锁
+     * @param mode 模式 0-关闭，1-强制锁定第一人称，2-强制锁定第三人称
      */
     public void setViewLockMode(int mode) {
         NetworkMessageSender.setViewLock(rpgPlayer, mode);

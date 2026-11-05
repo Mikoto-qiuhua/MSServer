@@ -1,12 +1,12 @@
 package org.qiuhua.server.module.attribute;
 
 import lombok.Getter;
+import net.minestom.server.entity.Entity;
 import org.jetbrains.annotations.Nullable;
-import org.qiuhua.server.utils.script.evalex.EvalExUtil;
+import org.qiuhua.server.module.placeholder.PlaceholderDouble;
+import org.qiuhua.server.module.placeholder.PlaceholderManager;
 
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * 属性的映射数据
@@ -28,59 +28,57 @@ public class MappingData {
     /**
      * 属性值预编译公式
      */
-    private final String expression;
+    private final PlaceholderDouble placeholderValue;
 
+    /**
+     * 数值值字符串
+     */
     @Getter
     private final String value;
 
     public MappingData(String string){
         if(string.endsWith("%")){
             this.readPattern = ReadPattern.PERCENT;
+            string = string.substring(0, string.length() - 1);
         }else {
             this.readPattern = ReadPattern.DEFAULT;
         }
-        string = string.replace("%", "");
-        String[] parts = string.split(":");
-        if(parts.length == 2){
+        String[] parts = string.split(":", 2);
+        if(parts.length == 2 && !parts[1].isEmpty()){
             this.attributeName = parts[0];
             this.value = parts[1];
-            Pattern pattern = Pattern.compile("\\{([^}]*)}");
-            Matcher matcher = pattern.matcher(parts[1]);
-            if(matcher.find()) {
-                this.expression = matcher.group(1); // 获取第一个捕获组的内容
-            }else {
-                this.expression = null;
-            }
+            this.placeholderValue = PlaceholderManager.doubleValue(this.value, 0.0);
         }else {
             this.attributeName = null;
-            this.expression = null;
+            this.placeholderValue = null;
             this.value = null;
         }
 
     }
 
+
     /**
-     * 计算结果
-     * @param map 计算使用的上下文
-     * @return
+     * 使用属性所属实体和上下文计算映射值。
+     * @param caster 属性所属实体，可为空
+     * @return 计算结果，解析失败时为 0
      */
-    public Double total(Map<String, Object> map){
-        if(expression == null) return 0.0;
-        return EvalExUtil.evalEvalEx(expression, map);
+    public Double total(@Nullable Entity caster){
+        if(placeholderValue == null) return 0.0;
+        return placeholderValue.get(caster, caster, Map.of());
     }
 
     /**
-     * 获取计算后的属性
-     * @param map 计算使用的上下文
-     * @return
+     * 使用属性所属实体和上下文获取计算后的属性。
+     * @param caster 属性所属实体，可为空
+     * @return 映射属性数据，属性不存在时为 null
      */
     @Nullable
-    public AttributeCompileGroup.CompileData getCompileData(Map<String, Object> map){
+    public AttributeCompileGroup.CompileData getCompileData(@Nullable Entity caster){
         AttributeDataConfig mappingAttributeDataConfig = AttributeManager.getAttributeDataConfig(this.attributeName);
         if(mappingAttributeDataConfig != null){
             String mappingAttributeKey = mappingAttributeDataConfig.getAttributeKey();
             AttributeCompileGroup.CompileData compileData = new AttributeCompileGroup.CompileData(mappingAttributeKey);
-            Double total = total(map);
+            Double total = total(caster);
             if(this.readPattern == ReadPattern.PERCENT){
                 compileData.setPercent(total / 100);
             }else {

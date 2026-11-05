@@ -29,6 +29,7 @@ public class AttributeInfoConfig implements IConfig {
             AttributeManager.register(key, attributeDataConfig);
             i++;
         }
+        AttributeManager.refreshMappingPlan();
         MSLogger.info("加载属性 {} 个", i);
     }
 
