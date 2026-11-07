@@ -332,10 +332,8 @@ public class ArcartXEntity {
      */
     public void startSeenBy(RPGPlayer target) {
 
-        //设置实体模型
-        if(model != null && !model.isEmpty()){
-            NetworkMessageSender.setEntityModel(target, uuid, model, scale);
-        }
+        //设置实体模型；子类可覆盖以发送完整状态
+        sendModelOnStartSeenBy(target);
         //设置实体大小
         if(this.size != null && this.size.x() > 0.0 && this.size.z() > 0.0){
             double width = this.size.x();
@@ -372,6 +370,17 @@ public class ArcartXEntity {
         //如果是npc实体 则发送ady实体加入包
         if(entity instanceof NPCEntity){
             NetworkMessageSender.sendAdyeshachJoin(target, uuid);
+        }
+    }
+
+    /**
+     * 新观察者进入视野时发送模型；普通实体保持“仅有模型时发送”，玩家实体可覆盖为完整状态刷新。
+     *
+     * @param target 观察者玩家
+     */
+    protected void sendModelOnStartSeenBy(RPGPlayer target) {
+        if(model != null && !model.isEmpty()){
+            NetworkMessageSender.setEntityModel(target, uuid, model, scale);
         }
     }
 
