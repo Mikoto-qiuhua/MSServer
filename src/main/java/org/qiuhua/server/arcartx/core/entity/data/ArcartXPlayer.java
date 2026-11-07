@@ -10,7 +10,6 @@ import net.minestom.server.timer.Task;
 import net.minestom.server.timer.TaskSchedule;
 import org.apache.commons.math3.util.Pair;
 import org.jetbrains.annotations.Nullable;
-import org.qiuhua.server.arcartx.ArcartX;
 import org.qiuhua.server.arcartx.core.config.Setting;
 import org.qiuhua.server.arcartx.core.effect.data.EffectPosition;
 import org.qiuhua.server.arcartx.core.playerhost.HostProfileValidation;
@@ -329,8 +328,7 @@ public class ArcartXPlayer extends ArcartXEntity{
     private PlayerAppearance validateAppearance(PlayerAppearance candidate) {
         PlayerAppearance next = candidate.validated();
         if (!next.getProfileId().isEmpty()) {
-            PlayerHostProfiles registry = ArcartX.getPlayerHostProfiles();
-            Map<String, Object> profile = registry == null ? null : registry.profile(next.getProfileId());
+            Map<String, Object> profile = PlayerHostProfiles.profile(next.getProfileId());
             if (profile == null) {
                 throw new IllegalArgumentException("玩家宿主配置不存在: " + next.getProfileId());
             }
@@ -355,8 +353,7 @@ public class ArcartXPlayer extends ArcartXEntity{
         if (recipient == null || !recipient.supportsCustomPlayerHost()) {
             return;
         }
-        PlayerHostProfiles registry = ArcartX.getPlayerHostProfiles();
-        long profileRevision = registry == null ? 0L : registry.snapshot().revision();
+        long profileRevision = PlayerHostProfiles.snapshot().revision();
         NetworkMessageSender.sendPlayerAppearance(
                 target, getUuid(), appearanceRevision, appearanceState, profileRevision);
     }

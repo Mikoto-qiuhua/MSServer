@@ -72,8 +72,8 @@ root: {}
 # attach 不自动隐藏锚点；帽子、脸饰、装饰若保留宿主几何，按上面的空隐藏设置填写。
 # 这里只声明宿主与槽位。穿什么时装、使用 attach 还是 mapped 绑定，由 equipCostume API 指定。
 # 调用示例：
-# ArcartXAPI.getPlayerHostRegistry().snapshot();
-# ArcartXAPI.getPlayerHostRegistry().profile("hero");
+# PlayerHostProfiles.snapshot();
+# PlayerHostProfiles.profile("hero");
 # player.getArcartXEntity().setPlayerHost("player/hero", "hero", 1.0);
 # player.getArcartXEntity().equipCostume("clothes", "costume/hero_coat");
 

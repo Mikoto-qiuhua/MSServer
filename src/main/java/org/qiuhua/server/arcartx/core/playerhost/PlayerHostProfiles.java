@@ -1,6 +1,5 @@
 package org.qiuhua.server.arcartx.core.playerhost;
 
-import lombok.Getter;
 import net.minestom.server.MinecraftServer;
 import net.minestom.server.entity.Player;
 import org.qiuhua.server.base.config.IConfig;
@@ -20,13 +19,13 @@ import java.util.Map;
 /**
  * 玩家宿主配置注册表。
  * 配置目录为 arcartx/player_host，每个 YAML 使用 root 节点声明一个或多个宿主配置。
+ * 数据以静态方式对外提供，类本身实现 IConfig 以便接入现有配置加载与重载流程。
  */
 public class PlayerHostProfiles implements IConfig {
 
     private static final int MAX_PROFILES = 256;
 
-    @Getter
-    private volatile PlayerHostRegistrySnapshot current = PlayerHostRegistrySnapshot.empty();
+    private static volatile PlayerHostRegistrySnapshot current = PlayerHostRegistrySnapshot.empty();
 
     @Override
     public void reload() {
@@ -67,11 +66,17 @@ public class PlayerHostProfiles implements IConfig {
         }
     }
 
-    public PlayerHostRegistrySnapshot snapshot() {
+    /**
+     * 获取当前注册表快照。
+     */
+    public static PlayerHostRegistrySnapshot snapshot() {
         return current;
     }
 
-    public Map<String, Object> profile(String id) {
+    /**
+     * 获取单个宿主配置，不存在时返回 null。
+     */
+    public static Map<String, Object> profile(String id) {
         return current.profiles().get(id);
     }
 
@@ -79,7 +84,7 @@ public class PlayerHostProfiles implements IConfig {
      * 运行时注册或覆盖一个宿主配置。
      * 传入 null 字段可作为继承删除标记。
      */
-    public synchronized void register(String id, Map<String, Object> patch) {
+    public static synchronized void register(String id, Map<String, Object> patch) {
         Map<String, Object> valid = HostProfileValidation.validate(id, patch);
         Map<String, Map<String, Object>> next = new LinkedHashMap<>(current.profiles());
         next.put(id, valid);
@@ -89,7 +94,7 @@ public class PlayerHostProfiles implements IConfig {
     /**
      * 移除一个运行时宿主配置。
      */
-    public synchronized void unregister(String id) {
+    public static synchronized void unregister(String id) {
         HostProfileValidation.requireId(id, "玩家宿主配置 ID");
         if (!current.profiles().containsKey(id)) {
             return;
@@ -103,7 +108,7 @@ public class PlayerHostProfiles implements IConfig {
      * 将当前配置同步到所有在线客户端。注册/注销批量修改完成后调用一次即可。
      * 当前阶段不会自动调用该方法，避免影响现有重载流程。
      */
-    public void syncPlayers() {
+    public static void syncPlayers() {
         MinecraftServer.getSchedulerManager().scheduleNextTick(() -> {
             for (Player player : MinecraftServer.getConnectionManager().getOnlinePlayers()) {
                 if (player instanceof RPGPlayer rpgPlayer) {
@@ -113,7 +118,7 @@ public class PlayerHostProfiles implements IConfig {
         });
     }
 
-    private void publish(Map<String, Map<String, Object>> next) {
+    private static synchronized void publish(Map<String, Map<String, Object>> next) {
         HostProfileValidation.check(next.size() <= MAX_PROFILES,
                 "玩家宿主配置数量不能超过 " + MAX_PROFILES);
         if (next.equals(current.profiles())) {

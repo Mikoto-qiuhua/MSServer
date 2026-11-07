@@ -2,7 +2,6 @@ package org.qiuhua.server.arcartx.network.packet.server;
 
 import com.google.gson.annotations.JsonAdapter;
 import com.google.gson.annotations.SerializedName;
-import org.qiuhua.server.arcartx.ArcartX;
 import org.qiuhua.server.arcartx.core.config.Setting;
 import org.qiuhua.server.arcartx.core.config.animation.Controller;
 import org.qiuhua.server.arcartx.core.config.bossbar.BossBar;
@@ -203,7 +202,6 @@ public class SPackSettings implements ServerPacket{
      * 获取当前宿主配置快照；配置尚未初始化时返回空快照。
      */
     private static PlayerHostRegistrySnapshot hostSnapshot() {
-        PlayerHostProfiles registry = ArcartX.getPlayerHostProfiles();
-        return registry == null ? PlayerHostRegistrySnapshot.empty() : registry.snapshot();
+        return PlayerHostProfiles.snapshot();
     }
 }
