@@ -422,6 +422,17 @@ public class ArcartXPlayer extends ArcartXEntity{
 
 
     /**
+     * 玩家被新观察者看到时始终发送完整外观状态，包含空模型/空时装/默认变体/空动画包，
+     * 避免客户端保留该实体上次离屏时的旧状态。
+     *
+     * @param target 观察者
+     */
+    @Override
+    protected void sendModelOnStartSeenBy(RPGPlayer target) {
+        NetworkMessageSender.setEntityModel(target, getUuid(), this.playerModel, this.playerModelScale);
+    }
+
+    /**
      * 开始被其他玩家观察
      * @param target 观察者
      */
@@ -441,20 +452,14 @@ public class ArcartXPlayer extends ArcartXEntity{
             NetworkMessageSender.sendAddExtraModel(target, uuid, entry.getKey(), entry.getValue());
         }
 
-        //装扮
-        if(this.costumeSuit != null || !this.costumeSlots.isEmpty()){
-            NetworkMessageSender.sendCostume(target, uuid, this.costumeSuit, this.costumeSuitHide, costumeSlotsDto());
-        }
+        //装扮：空状态也要发送，确保观察者清除旧套装/分槽时装
+        NetworkMessageSender.sendCostume(target, uuid, this.costumeSuit, this.costumeSuitHide, costumeSlotsDto());
 
-        //变体
-        if (this.variant != PlayerModelVariant.DEFAULT_BBMODEL){
-            NetworkMessageSender.sendPlayerVariant(target, uuid, this.variant.name());
-        }
+        //变体：默认变体也要发送
+        NetworkMessageSender.sendPlayerVariant(target, uuid, this.variant.name());
 
-        //动画包
-        if(!this.animationPackId.isEmpty()){
-            NetworkMessageSender.sendAnimationPack(target, uuid, this.animationPackId);
-        }
+        //动画包：空动画包也要发送
+        NetworkMessageSender.sendAnimationPack(target, uuid, this.animationPackId);
 
         //飞行状态
         NetworkMessageSender.sendFlyingState(target, uuid, rpgPlayer.isFlying());
