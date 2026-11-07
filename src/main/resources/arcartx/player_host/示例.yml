@@ -1,97 +1,166 @@
-# 玩家自定义宿主配置
-# 下面两份示例默认不生效。使用时删除 root: {}，只取消所需示例配置行开头的「# 」，保留缩进。
-# 同一文件只保留一个 root；需要多份配置时，将它们放在同一个 root 下，配置 ID 不能重复。
-# model、骨骼名和定位器名都需要改成客户端资源中的实际名称，大小写必须一致。
-# 重载配置后，通过 setPlayerHost(modelID, 配置ID, scale) 应用。
-root: {}
+# ============================================================
+# ArcartX 玩家宿主配置示例
+# ============================================================
+# 宿主（player_host）是“玩家自定义骨架的说明书”，本身不产生外观。
+# 它告诉客户端：这套模型的骨头分别属于哪个部位、语义名是什么、
+# 武器/翅膀挂在哪个定位器、这具身体支持哪些时装槽、穿时装时默认隐藏什么。
+#
+# 放置路径：
+#   <服务器运行目录>/arcartx/player_host/<任意文件名>.yml
+# 支持子目录；不同文件中的配置 ID 不能重复。
+#
+# 重载方式：
+#   ConfigManager.reloadConfig("arcartx:player_host")
+# 或管理员使用 ArcartX 的配置重载快捷键。
+#
+# 本文件是可直接加载的示例。暂时不需要时，把下方 root 整段删除，
+# 保留一行 root: {} 即可，这样不会注册任何宿主配置。
+# 使用前请把 model、骨骼名、定位器名改成客户端资源里的真实名称。
+# ============================================================
 
-# 示例一：完整配置。模型本身没有 player_host 元数据时，也可以在这里声明全部宿主设置。
-# 这里的配置 ID 是 hero，模型 ID 是 player/hero。
-# root:
-#   hero:
-#     schema: 1
-#     model: player/hero
-#     parts:
-#       HEAD: [skull, hair_base]
-#       BODY: [torso, arm_l, arm_r]
-#       LEGS: [leg_l, leg_r]
-#       FEET: [boot_l, boot_r]
-#     semantic_bones:
-#       head: skull
-#       body: torso
-#       left_arm: arm_l
-#       right_arm: arm_r
-#       left_leg: leg_l
-#       right_leg: leg_r
-#     locators:
-#       left_hand:
-#         bone: arm_l
-#         locator: grip_l
-#       right_hand:
-#         bone: arm_r
-#         locator: grip_r
-#       elytra:
-#         bone: torso
-#         locator: wings
-#     slots:
-#       hair:
-#         label: 头发
-#         order: 10
-#         default_hide:
-#           bones: [hair_base]
-#       face:
-#         label: 脸饰
-#         order: 20
-#         default_hide:
-#           parts: []
-#           bones: []
-#       clothes:
-#         label: 衣服
-#         order: 30
-#         default_hide:
-#           parts: [BODY]
-#       decoration:
-#         label: 装饰
-#         order: 40
-#         default_hide:
-#           parts: []
-#           bones: []
+root:
 
-# parts 指定部位的根骨；没有单独分类的子骨继承最近的部位声明，无需逐个列出。
-# 子骨单独声明了其它部位时，以子骨的声明为准。隐藏 BODY 不会把单独分类的 HEAD 一起隐藏。
-# 同一骨骼不能重复归属。自身和父链都未分类的骨骼归入 OTHER，不要在 parts 中填写 OTHER。
-# semantic_bones 用于对应动画事件中的部位名称，不自动追加头部 yaw/pitch。
-# locators 必须填写骨骼上真实存在的定位器；若模型已有唯一的标准定位器名，可省略对应别名。
-# 鞘翅使用 elytra 或 elytra_left、elytra_right 二选一，不能同时配置。
-# slots 的 ID 可自由命名，使用小写字母开头；中文名称填写在 label 中。
-# order 越小越先渲染，相同数值按槽位 ID 排序。
-# default_hide 在该槽位穿戴有效时装后生效；parts 可用 HEAD/BODY/LEGS/FEET/OTHER，bones 填精确骨骼名。
-# parts 隐藏整个部位；bones 只隐藏所列骨骼自身的几何，hair_base 不会扩大为整颗头。
-# API 的 hide 未填写时先使用 default_hide；两者都未配置时，mapped 按选中几何的绑定自动隐藏覆盖骨骼。
-# 显式 hide 完全覆盖默认设置。空 default_hide（parts: []、bones: []）或空 PlayerHostHide 表示不隐藏。
-# attach 不自动隐藏锚点；帽子、脸饰、装饰若保留宿主几何，按上面的空隐藏设置填写。
-# 这里只声明宿主与槽位。穿什么时装、使用 attach 还是 mapped 绑定，由 equipCostume API 指定。
-# 调用示例：
-# PlayerHostProfiles.snapshot();
-# PlayerHostProfiles.profile("hero");
-# player.getArcartXEntity().setPlayerHost("player/hero", "hero", 1.0);
-# player.getArcartXEntity().equipCostume("clothes", "costume/hero_coat");
+  # ----------------------------------------------------------
+  # 配置 ID：hero
+  # 调用示例：ax.setPlayerHost("player/hero", "hero", 1.0);
+  # ID 规则：小写字母开头，最多 64 位，只允许小写字母、数字、点、下划线、短横线
+  # ----------------------------------------------------------
+  hero:
 
-# 示例二：只覆盖模型 axmeta 中的一部分字段。
-# hero_light 是独立配置，只继承 player/hero 的 axmeta，不会继承上面的 hero。
-# 下面取消衣服槽的默认隐藏，其余骨骼分类、定位器和槽位继续使用模型 axmeta。
-# root:
-#   hero_light:
-#     model: player/hero
-#     slots:
-#       clothes:
-#         label: 外套
-#         order: 30
-#         default_hide:
-#           parts: []
-#           bones: []
+    # 配置结构版本，目前固定为 1，可省略
+    schema: 1
 
-# 调用：setPlayerHost("player/hero", "hero_light", 1.0)
-# 未填写的字段继承模型 axmeta；列表整体替换，映射按键合并，空映射 {} 不会清空继承项。
-# 显式填写 parts: []、bones: [] 才会将对应隐藏列表清空。
-# 此 YAML 不支持用 null 删除字段；通过运行时 register API 传入映射时才可使用 null 删除标记。
+    # 宿主模型 ID：必须是客户端 ArcartX 资源包中真实存在的模型
+    # 服务端不会校验模型是否存在，错误 ID 会由客户端表现为找不到模型
+    model: player/hero
+
+    # --------------------------------------------------------
+    # parts：部位归属
+    # --------------------------------------------------------
+    # 可用部位：HEAD、BODY、LEGS、FEET
+    # 注意：这里不能写 OTHER；未在 parts 中声明的骨骼会自动归入 OTHER。
+    #
+    # 每个值是“该部位的根骨”列表：
+    #   - 根骨的子骨会自动继承最近一次声明的部位，不需要逐根列出。
+    #   - 如果某个子骨单独声明了其他部位，以子骨的声明为准。
+    #   - 同一根骨骼不能同时出现在两个部位中，否则整份配置会加载失败。
+    # 用途：穿时装时可以只隐藏某个部位，而不是隐藏整个模型。
+    parts:
+      HEAD: [skull, hair_base]
+      BODY: [torso, arm_l, arm_r]
+      LEGS: [leg_l, leg_r]
+      FEET: [boot_l, boot_r]
+
+    # --------------------------------------------------------
+    # semantic_bones：语义骨骼名
+    # --------------------------------------------------------
+    # 左边是语义名，右边是模型中的真实骨骼名。
+    # 动画、事件和其他系统通过语义名引用部位，不需要知道模型的具体命名。
+    # 名称区分大小写，必须与客户端资源一致。
+    semantic_bones:
+      head: skull
+      body: torso
+      left_arm: arm_l
+      right_arm: arm_r
+      left_leg: leg_l
+      right_leg: leg_r
+
+    # --------------------------------------------------------
+    # locators：附件定位器
+    # --------------------------------------------------------
+    # 可用键：left_hand、right_hand、elytra、elytra_left、elytra_right
+    # 每个定位器必须同时填写 bone 和 locator，两者都要在模型上真实存在。
+    #
+    # 鞘翅有两种写法，二选一，不能同时配置：
+    #   整体式：elytra
+    #   双翼式：elytra_left + elytra_right
+    # 用途：武器、披风、翅膀等需要精确挂点，而不是“大概挂在人物位置”。
+    locators:
+      left_hand:
+        bone: arm_l
+        locator: grip_l
+      right_hand:
+        bone: arm_r
+        locator: grip_r
+      elytra:
+        bone: torso
+        locator: wings
+
+    # --------------------------------------------------------
+    # slots：动态时装槽定义
+    # --------------------------------------------------------
+    # 槽位 ID 规则：小写字母开头，最多 64 位，只允许小写字母、数字、点、下划线、短横线
+    # 一个宿主最多 64 个槽位。
+    #
+    # label       客户端显示名，最长 128 个字符
+    # order       排序值，整数，越小越先渲染；相同值按槽位 ID 排序
+    # default_hide 穿该槽时装时默认隐藏的宿主几何
+    #   parts 可用 HEAD、BODY、LEGS、FEET、OTHER（这里允许 OTHER）
+    #   bones 填精确骨骼名，只隐藏所列骨骼自身的几何
+    #
+    # 穿什么时装、使用 attach 还是 mapped 绑定，由代码里的 equipCostume 指定，
+    # 不在本文件声明。default_hide 由客户端读取生效。
+    slots:
+
+      # 头发：默认隐藏宿主自带的头发底模
+      hair:
+        label: 头发
+        order: 10
+        default_hide:
+          bones: [hair_base]
+
+      # 脸饰：保留宿主面部，所以显式给空隐藏配置
+      face:
+        label: 脸饰
+        order: 20
+        default_hide:
+          parts: []
+          bones: []
+
+      # 衣服：默认隐藏整个身体部位
+      clothes:
+        label: 衣服
+        order: 30
+        default_hide:
+          parts: [BODY]
+
+      # 装饰：不隐藏任何宿主几何
+      decoration:
+        label: 装饰
+        order: 40
+        default_hide:
+          parts: []
+          bones: []
+
+  # ----------------------------------------------------------
+  # 第二个配置示例：同一模型，只覆盖部分字段
+  # ----------------------------------------------------------
+  # 作用：同一个 model 可以有多份宿主配置，区别只在槽位或隐藏规则。
+  # 调用示例：ax.setPlayerHost("player/hero", "hero_light", 1.0);
+  #
+  # 未填写的字段会继承模型自带的 player_host 元数据；
+  # 列表整体替换，映射按键合并，空映射 {} 不会清空继承项。
+  hero_light:
+    model: player/hero
+    slots:
+      clothes:
+        label: 外套
+        order: 30
+        default_hide:
+          parts: []
+          bones: []
+
+# ============================================================
+# 校验与限制说明
+# ============================================================
+# 1. 配置 ID、模型名、骨骼名、定位器名都区分大小写。
+# 2. 名称长度 1 到 256，不能为空，不能包含空字符。
+# 3. 单个配置序列化后不能超过 512 KB，配置总数不能超过 256 个。
+# 4. 任一字段校验失败时，整次重载会回滚，继续使用上一次成功的配置，
+#    并在日志打印“玩家宿主配置读取失败”。
+# 5. YAML 不支持用 null 删除字段；只有运行时 register 传入的映射才支持 null 删除标记。
+# 6. 修改本文件后不会自动生效，需要重载配置并显式同步在线玩家：
+#      ConfigManager.reloadConfig("arcartx:player_host");
+#      PlayerHostProfiles.syncPlayers();
+# 7. 只有客户端上报 custom_player_host_v1 能力时，服务端才会下发新的完整外观包。
+#    旧客户端不会显示新的宿主外观。
