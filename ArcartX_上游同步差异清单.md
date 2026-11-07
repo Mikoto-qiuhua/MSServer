@@ -50,8 +50,10 @@
 ## 二、可以完善的功能
 
 > 这些不一定是“完全缺失”，而是本地已有实现，但与上游最新设计相比有可优化点。
+>
+> **本次已完成：第 1、3、4、5、7 项**，对应 PR：[#1](https://github.com/Mikoto-qiuhua/MSServer/pull/1)。
 
-1. **出站投递增加按字节预算**
+1. ✅ **出站投递增加按字节预算（已完成）**
    - 上游 `435492b` 在投递阶段限制 `DELIVERY_BATCH_FRAMES = 128`、`DELIVERY_BATCH_BYTES = 256 KiB`。
    - 本地 [OutgoingPacketQueue.java](file:///workspace/src/main/java/org/qiuhua/server/arcartx/network/OutgoingPacketQueue.java#L203-L298) 只有包数量上限 `MAX_PACKETS_PER_BATCH = 128`，没有字节上限；单个超大包的所有分片会在同一批写出。
    - 建议补充分片字节预算，避免一次性向单连接写入过多数据。
@@ -61,16 +63,16 @@
    - 本地在编码工作线程中直接 `playerConnection.sendPacket(...)`，见 [OutgoingPacketQueue.java](file:///workspace/src/main/java/org/qiuhua/server/arcartx/network/OutgoingPacketQueue.java#L264-L278)。
    - Minestom 下 Netty 写入通常是线程安全的，但与上游“玩家线程投递”的设计不一致；如果后续出现并发/时序问题，建议把投递切回实体调度器或明确线程契约。
 
-3. **重复初始化请求合并**
+3. ✅ **重复初始化请求合并（已完成）**
    - 上游 `OutgoingPacketQueue.submitInitialization` 在已有初始化游标时直接返回 `false`，不会排队第二次初始化。
    - 本地允许最多 `MAX_PENDING_INITIALIZATIONS = 16` 个初始化条目，见 [OutgoingPacketQueue.java](file:///workspace/src/main/java/org/qiuhua/server/arcartx/network/OutgoingPacketQueue.java#L17-L23)。
    - 客户端重复发送 `INITIALIZE` 时会重复同步世界/实体并重复触发完成事件。建议改为“已有初始化时忽略/合并”。
 
-4. **初始化预算与普通包预算隔离**
+4. ✅ **初始化预算与普通包预算隔离（已完成）**
    - 上游初始化包有独立的 `MAX_INITIALIZATION_PACKETS` / `MAX_INITIALIZATION_BYTES` 预算。
    - 本地初始化和普通包共用 `pendingBytes` 上限，初始化峰值可能挤掉普通消息。建议拆分两组计数。
 
-5. **减少 `pendingBytes` 的额外分配**
+5. ✅ **减少 `pendingBytes` 的额外分配（已完成）**
    - 本地每次发送都会执行 `packetJson.getBytes(StandardCharsets.UTF_8).length` 只为取长度，见 [NetworkMessageSender.java](file:///workspace/src/main/java/org/qiuhua/server/arcartx/network/NetworkMessageSender.java#L1047-L1049)。
    - 上游使用 `json.length * 2` 估算。建议直接使用字符串长度估算，避免每个包多分配一份字节数组。
 
@@ -78,7 +80,7 @@
    - 本地 `sendPacketAsync` 把序列化提交到 `SchedulerManager` 的缓存线程池，见 [NetworkMessageSender.java](file:///workspace/src/main/java/org/qiuhua/server/arcartx/network/NetworkMessageSender.java#L1021-L1027) 与 [SchedulerManager.java](file:///workspace/src/main/java/org/qiuhua/server/utils/scheduler/SchedulerManager.java#L35-L45)。
    - 同一玩家连续发出的两个异步包，可能因为线程调度而乱序入队（例如 `SETTING` 与 `RESOURCE_RELOAD`）。建议为每个玩家维护串行执行器，或在初始化/重载阶段使用同步快照路径。
 
-7. **`startSeenBy` 发送完整状态**
+7. ✅ **`startSeenBy` 发送完整状态（已完成）**
    - 上游玩家外观同步会无条件发送模型、时装、变体、动画包（首次观察者场景）。
    - 本地 [ArcartXPlayer.java](file:///workspace/src/main/java/org/qiuhua/server/arcartx/core/entity/data/ArcartXPlayer.java#L424-L462) 只有非空/非默认状态才发送。
    - 若客户端在实体离开视野后保留旧状态，重新进入视野可能出现残留模型/时装。建议首次观察者始终发送一份完整状态（含空值重置）。
@@ -148,3 +150,5 @@
 ## 六、结论
 
 本地并不是“完全停留在旧版”：`2.10.100` 的网络性能优化和初始化分批已经基本同步。真正的缺口集中在 **玩家宿主/动态时装槽/外观事务** 这一整块，以及 **能力协商、设置包新字段、外观包协议**；另外还有若干可直接修复的运行时异常（CRC 不踢出、试穿不恢复、事件类型错误、取消无效、重载范围不足）。
+
+本次已通过 PR [#1](https://github.com/Mikoto-qiuhua/MSServer/pull/1) 完成“可以完善的功能”中的第 1、3、4、5、7 项；剩余的异步包按玩家串行化（第 6 项）尚未处理。
