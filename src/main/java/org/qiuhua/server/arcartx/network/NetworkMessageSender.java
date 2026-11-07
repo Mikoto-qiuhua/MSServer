@@ -12,6 +12,7 @@ import org.qiuhua.server.arcartx.core.config.ui.type.UI;
 import org.qiuhua.server.arcartx.core.effect.data.EffectPosition;
 import org.qiuhua.server.arcartx.core.effect.data.WorldTextureBuilder;
 import org.qiuhua.server.arcartx.core.entity.data.ArcartXPlayer;
+import org.qiuhua.server.arcartx.core.playerhost.PlayerAppearance;
 import org.qiuhua.server.arcartx.event.client.ClientInitializedEvent;
 import org.qiuhua.server.arcartx.network.encryptor.AESEncryptor;
 import org.qiuhua.server.arcartx.network.message.DecodeType;
@@ -187,6 +188,22 @@ public class NetworkMessageSender {
      */
     public static void sendAnimationPack(RPGPlayer rpgPlayer, UUID target, String packId) {
         sendPacketSync(rpgPlayer, MessageID.Server.ANIMATION_PACK, DecodeType.NORMAL, new SPackAnimationPack(target, packId));
+    }
+
+    /**
+     * 发送玩家完整外观。
+     * 当前阶段仅由新的玩家宿主接口调用，尚未接入旧版外观发送路径。
+     *
+     * @param rpgPlayer      目标玩家
+     * @param target         被观察玩家 UUID
+     * @param revision       外观版本号
+     * @param appearance     完整外观快照
+     * @param profileRevision 宿主配置版本号
+     */
+    public static void sendPlayerAppearance(RPGPlayer rpgPlayer, UUID target, long revision,
+                                            PlayerAppearance appearance, long profileRevision) {
+        sendPacketSync(rpgPlayer, MessageID.Server.PLAYER_APPEARANCE, DecodeType.NORMAL,
+                new SPackPlayerAppearance(target, revision, appearance, profileRevision, null));
     }
 
     /**

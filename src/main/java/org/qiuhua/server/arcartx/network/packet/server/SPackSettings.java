@@ -1,6 +1,8 @@
 package org.qiuhua.server.arcartx.network.packet.server;
 
+import com.google.gson.annotations.JsonAdapter;
 import com.google.gson.annotations.SerializedName;
+import org.qiuhua.server.arcartx.ArcartX;
 import org.qiuhua.server.arcartx.core.config.Setting;
 import org.qiuhua.server.arcartx.core.config.animation.Controller;
 import org.qiuhua.server.arcartx.core.config.bossbar.BossBar;
@@ -35,6 +37,9 @@ import org.qiuhua.server.arcartx.core.config.waypoint.WaypointData;
 import org.qiuhua.server.arcartx.core.config.waypoint.WaypointFolder;
 import org.qiuhua.server.arcartx.core.controller.ControllerRegistry;
 import org.qiuhua.server.arcartx.core.keybind.ArcartXKeyBindRegistry;
+import org.qiuhua.server.arcartx.core.playerhost.PlayerHostProfileMapAdapter;
+import org.qiuhua.server.arcartx.core.playerhost.PlayerHostProfiles;
+import org.qiuhua.server.arcartx.core.playerhost.PlayerHostRegistrySnapshot;
 import org.qiuhua.server.arcartx.core.ui.ArcartXUIRegistry;
 import org.qiuhua.server.base.config.ConfigManager;
 
@@ -43,6 +48,22 @@ import java.util.HashMap;
 import java.util.Map;
 
 public class SPackSettings implements ServerPacket{
+
+    /** 本次设置包使用的宿主配置快照，不参与 JSON 序列化 */
+    private transient final PlayerHostRegistrySnapshot playerHostRegistry = hostSnapshot();
+
+    /**
+     * 玩家宿主配置注册表
+     */
+    @SerializedName(value="player_host_profiles")
+    @JsonAdapter(PlayerHostProfileMapAdapter.class)
+    private final Map<String, Map<String, Object>> playerHostProfiles = playerHostRegistry.profiles();
+
+    /**
+     * 玩家宿主配置版本号
+     */
+    @SerializedName(value="player_host_registry_revision")
+    private final long playerHostRegistryRevision = playerHostRegistry.revision();
 
     /**
      * 客户端标题
@@ -176,5 +197,13 @@ public class SPackSettings implements ServerPacket{
 
     public SPackSettings(boolean isReload) {
         this.isReload = isReload;
+    }
+
+    /**
+     * 获取当前宿主配置快照；配置尚未初始化时返回空快照。
+     */
+    private static PlayerHostRegistrySnapshot hostSnapshot() {
+        PlayerHostProfiles registry = ArcartX.getPlayerHostProfiles();
+        return registry == null ? PlayerHostRegistrySnapshot.empty() : registry.snapshot();
     }
 }

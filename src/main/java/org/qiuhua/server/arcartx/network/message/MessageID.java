@@ -201,7 +201,9 @@ public interface MessageID {
         /** 动画包 */
         ANIMATION_PACK(67),
         /** 单张聊天卡片模板注册/重载/注销 */
-        CHAT_CARD_CONFIG(68);
+        CHAT_CARD_CONFIG(68),
+        /** 玩家完整外观 */
+        PLAYER_APPEARANCE(69);
         private final int id;
 
         Server(int id) {

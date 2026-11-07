@@ -10,10 +10,20 @@ import net.minestom.server.timer.Task;
 import net.minestom.server.timer.TaskSchedule;
 import org.apache.commons.math3.util.Pair;
 import org.jetbrains.annotations.Nullable;
+import org.qiuhua.server.arcartx.ArcartX;
 import org.qiuhua.server.arcartx.core.config.Setting;
 import org.qiuhua.server.arcartx.core.effect.data.EffectPosition;
+import org.qiuhua.server.arcartx.core.playerhost.HostProfileValidation;
+import org.qiuhua.server.arcartx.core.playerhost.PlayerAppearance;
+import org.qiuhua.server.arcartx.core.playerhost.PlayerAppearanceBuilder;
+import org.qiuhua.server.arcartx.core.playerhost.PlayerHostBinding;
+import org.qiuhua.server.arcartx.core.playerhost.PlayerHostCapabilities;
+import org.qiuhua.server.arcartx.core.playerhost.PlayerHostCostume;
+import org.qiuhua.server.arcartx.core.playerhost.PlayerHostHide;
+import org.qiuhua.server.arcartx.core.playerhost.PlayerHostProfiles;
 import org.qiuhua.server.arcartx.core.effect.data.WorldTextureBuilder;
 import org.qiuhua.server.arcartx.event.player.PlayerAnimationPackChangeEvent;
+import org.qiuhua.server.arcartx.event.player.PlayerAppearanceChangeEvent;
 import org.qiuhua.server.arcartx.event.player.PlayerCostumeChangeEvent;
 import org.qiuhua.server.arcartx.event.player.PlayerModelUpdateEvent;
 import org.qiuhua.server.arcartx.event.player.PlayerVariantChangeEvent;
@@ -27,6 +37,7 @@ import org.qiuhua.server.utils.TimeUtils;
 import org.qiuhua.server.utils.logger.MSLogger;
 
 import java.util.*;
+import java.util.function.Consumer;
 
 public class ArcartXPlayer extends ArcartXEntity{
 
@@ -105,6 +116,25 @@ public class ArcartXPlayer extends ArcartXEntity{
     @Getter
     private String animationPackId = "";
 
+    // ===== 玩家自定义宿主（新接口，当前阶段独立于旧版外观字段，不参与旧调用链）=====
+
+    /** 统一外观快照 */
+    private PlayerAppearance appearanceState = new PlayerAppearance();
+
+    /** 外观版本号，每次成功提交递增 */
+    private long appearanceRevision;
+
+    /** 外观事件派发期间禁止再次提交，避免重入 */
+    private boolean appearanceCommitInProgress;
+
+    /** updateAppearance 回调期间禁止再次提交 */
+    private boolean appearanceEditInProgress;
+
+    /** 是否显式选择过自定义宿主 */
+    private boolean explicitHostSelection;
+
+    private volatile Set<String> clientCapabilities = Collections.emptySet();
+
     /**
      * 是否发送过资源
      */
@@ -120,6 +150,215 @@ public class ArcartXPlayer extends ArcartXEntity{
                 setController(PlayerConfig.defaultController);
             }
         }
+    }
+
+    // ===== 玩家自定义宿主接口 =====
+
+    /**
+     * 客户端是否支持自定义玩家宿主协议。
+     */
+    public boolean supportsCustomPlayerHost() {
+        return clientCapabilities.contains(PlayerHostCapabilities.CUSTOM_PLAYER_HOST);
+    }
+
+    /**
+     * 保存客户端上报的能力列表。
+     * 格式非法时抛出异常，由调用方决定是否中断握手。
+     */
+    public void setClientCapabilities(Collection<String> capabilities) {
+        Set<String> supported = PlayerHostCapabilities.parse(
+                capabilities == null ? null : new ArrayList<>(capabilities));
+        if (supported == null) {
+            throw new IllegalArgumentException("客户端能力列表无效");
+        }
+        this.clientCapabilities = supported;
+    }
+
+    public Set<String> getClientCapabilities() {
+        return clientCapabilities;
+    }
+
+    /**
+     * 获取当前统一外观快照。
+     */
+    public PlayerAppearance getAppearance() {
+        return appearanceState;
+    }
+
+    /**
+     * 获取外观版本号。
+     */
+    public long getAppearanceRevision() {
+        return appearanceRevision;
+    }
+
+    /**
+     * 设置玩家宿主模型。
+     *
+     * @param modelID   宿主模型 ID
+     * @param profileId 宿主配置 ID，可为空
+     * @param scale     缩放
+     * @return 是否成功提交
+     */
+    public boolean setPlayerHost(String modelID, String profileId, double scale) {
+        if (modelID == null || modelID.isBlank()) {
+            throw new IllegalArgumentException("宿主模型 ID 不能为空");
+        }
+        PlayerAppearanceBuilder builder = new PlayerAppearanceBuilder(appearanceState);
+        builder.setModel(modelID);
+        builder.setProfileId(profileId == null ? "" : profileId);
+        builder.setScale(scale);
+        builder.setVariant("DEFAULT_BBMODEL");
+        return commitAppearance(builder.build(), true);
+    }
+
+    public boolean setPlayerHost(String modelID) {
+        return setPlayerHost(modelID, "", 1.0);
+    }
+
+    public boolean setPlayerHost(String modelID, String profileId) {
+        return setPlayerHost(modelID, profileId, 1.0);
+    }
+
+    /**
+     * 穿戴一个动态时装槽。
+     *
+     * @param slotId  自定义槽位 ID
+     * @param modelID 时装模型 ID
+     * @param binding 绑定方式，null 使用 mapped 默认值
+     * @param hide    隐藏配置，null 表示不隐藏
+     * @return 是否成功提交
+     */
+    public boolean equipCostume(String slotId, String modelID, PlayerHostBinding binding, PlayerHostHide hide) {
+        HostProfileValidation.requireId(slotId, "时装槽位 ID");
+        PlayerAppearanceBuilder builder = new PlayerAppearanceBuilder(appearanceState);
+        builder.getSlots().put(slotId, new PlayerHostCostume(
+                modelID,
+                binding == null ? new PlayerHostBinding() : binding,
+                hide,
+                null
+        ));
+        return commitAppearance(builder.build(), null);
+    }
+
+    public boolean equipCostume(String slotId, String modelID) {
+        return equipCostume(slotId, modelID, new PlayerHostBinding(), null);
+    }
+
+    /**
+     * 移除一个动态时装槽。
+     */
+    public boolean removeCostume(String slotId) {
+        HostProfileValidation.requireId(slotId, "时装槽位 ID");
+        PlayerAppearanceBuilder builder = new PlayerAppearanceBuilder(appearanceState);
+        builder.getSlots().remove(slotId);
+        return commitAppearance(builder.build(), null);
+    }
+
+    /**
+     * 直接提交一份完整外观快照。
+     */
+    public boolean setAppearance(PlayerAppearance appearance) {
+        if (appearance == null) {
+            throw new IllegalArgumentException("外观快照不能为空");
+        }
+        return commitAppearance(appearance, appearance.isCustomHost());
+    }
+
+    /**
+     * 在构建器中批量修改外观，回调返回后统一校验并提交。
+     */
+    public boolean updateAppearance(Consumer<PlayerAppearanceBuilder> update) {
+        requireAppearanceWriteAllowed();
+        PlayerAppearanceBuilder builder = new PlayerAppearanceBuilder(appearanceState);
+        appearanceEditInProgress = true;
+        try {
+            update.accept(builder);
+        } finally {
+            appearanceEditInProgress = false;
+        }
+        PlayerAppearance next = builder.build();
+        return commitAppearance(next, builder.isHostSelectionChanged() ? next.isCustomHost() : null);
+    }
+
+    /**
+     * 将当前外观同步给自己和观察者。
+     * 当前阶段不会自动调用，供后续接入观察者同步流程使用。
+     */
+    public void syncAppearanceProfiles() {
+        sendAppearanceTo(rpgPlayer);
+        rpgPlayer.getViewers().forEach(viewer -> {
+            if (viewer instanceof RPGPlayer target) {
+                sendAppearanceTo(target);
+            }
+        });
+    }
+
+    private boolean commitAppearance(PlayerAppearance candidate, Boolean hostSelected) {
+        requireAppearanceWriteAllowed();
+        PlayerAppearance next = validateAppearance(candidate);
+        PlayerAppearance previous = appearanceState;
+        boolean nextHostSelection = hostSelected == null ? explicitHostSelection : hostSelected;
+        if (next.equals(previous) && nextHostSelection == explicitHostSelection) {
+            return true;
+        }
+
+        appearanceCommitInProgress = true;
+        try {
+            PlayerAppearanceChangeEvent event = new PlayerAppearanceChangeEvent(rpgPlayer, previous, next);
+            MinecraftServer.getGlobalEventHandler().call(event);
+            if (event.isCancelled()) {
+                return false;
+            }
+        } finally {
+            appearanceCommitInProgress = false;
+        }
+
+        appearanceState = next;
+        explicitHostSelection = nextHostSelection;
+        appearanceRevision++;
+        sendAppearanceTo(rpgPlayer);
+        rpgPlayer.getViewers().forEach(viewer -> {
+            if (viewer instanceof RPGPlayer target) {
+                sendAppearanceTo(target);
+            }
+        });
+        return true;
+    }
+
+    private PlayerAppearance validateAppearance(PlayerAppearance candidate) {
+        PlayerAppearance next = candidate.validated();
+        if (!next.getProfileId().isEmpty()) {
+            PlayerHostProfiles registry = ArcartX.getPlayerHostProfiles();
+            Map<String, Object> profile = registry == null ? null : registry.profile(next.getProfileId());
+            if (profile == null) {
+                throw new IllegalArgumentException("玩家宿主配置不存在: " + next.getProfileId());
+            }
+            if (!next.getModel().equals(profile.get("model"))) {
+                throw new IllegalArgumentException("玩家宿主配置与模型不匹配");
+            }
+        }
+        return next;
+    }
+
+    private void requireAppearanceWriteAllowed() {
+        if (appearanceEditInProgress) {
+            throw new IllegalStateException("请在 updateAppearance 回调中仅修改 builder，不要再次提交外观");
+        }
+        if (appearanceCommitInProgress) {
+            throw new IllegalStateException("不能在外观变更事件中再次提交外观");
+        }
+    }
+
+    private void sendAppearanceTo(RPGPlayer target) {
+        ArcartXPlayer recipient = target.getArcartXEntity();
+        if (recipient == null || !recipient.supportsCustomPlayerHost()) {
+            return;
+        }
+        PlayerHostProfiles registry = ArcartX.getPlayerHostProfiles();
+        long profileRevision = registry == null ? 0L : registry.snapshot().revision();
+        NetworkMessageSender.sendPlayerAppearance(
+                target, getUuid(), appearanceRevision, appearanceState, profileRevision);
     }
 
 

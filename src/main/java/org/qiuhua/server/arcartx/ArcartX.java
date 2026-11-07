@@ -18,6 +18,7 @@ import org.qiuhua.server.arcartx.core.config.model.EntityModelFolder;
 import org.qiuhua.server.arcartx.core.config.ui.folder.TipFolder;
 import org.qiuhua.server.arcartx.core.config.waypoint.WaypointFolder;
 import org.qiuhua.server.arcartx.core.keybind.ArcartXKeyBindRegistry;
+import org.qiuhua.server.arcartx.core.playerhost.PlayerHostProfiles;
 import org.qiuhua.server.arcartx.network.NetWorkManager;
 import org.qiuhua.server.arcartx.network.NetworkMessageSender;
 import org.qiuhua.server.arcartx.network.OutgoingPacketDispatcher;
@@ -31,6 +32,12 @@ import java.util.List;
 
 public class ArcartX {
 
+    /** 玩家宿主配置注册表；未初始化前为 null */
+    private static PlayerHostProfiles playerHostProfiles;
+
+    public static PlayerHostProfiles getPlayerHostProfiles() {
+        return playerHostProfiles;
+    }
 
     public static void init(){
         //加载配置文件
@@ -46,6 +53,8 @@ public class ArcartX {
         ConfigManager.loadConfig("arcartx", "damage_display", new DamageDisplayFolder());
         ConfigManager.loadConfig("arcartx", "item_effect", new ItemEffectFolder());
         ConfigManager.loadConfig("arcartx", "entity_model", new EntityModelFolder());
+        playerHostProfiles = new PlayerHostProfiles();
+        ConfigManager.loadConfig("arcartx", "player_host", playerHostProfiles);
         ConfigManager.loadConfig("arcartx", "hologram_data", new HologramFolder());
         ConfigManager.loadConfig("arcartx", "hologram_entity_heal_bar", new HologramEntityFolder());
         ConfigManager.loadConfig("arcartx", "hologram_location", new HologramLocationFolder());

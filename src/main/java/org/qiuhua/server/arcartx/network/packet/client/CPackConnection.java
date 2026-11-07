@@ -5,6 +5,7 @@ import lombok.Getter;
 import lombok.Setter;
 import org.qiuhua.server.arcartx.core.config.Setting;
 import org.qiuhua.server.arcartx.core.entity.data.ArcartXPlayer;
+import org.qiuhua.server.arcartx.core.playerhost.PlayerHostCapabilities;
 import org.qiuhua.server.arcartx.network.encryptor.AESEncryptor;
 import org.qiuhua.server.arcartx.network.encryptor.Base64Encryptor;
 import org.qiuhua.server.arcartx.network.encryptor.DHEncryptor;
@@ -38,6 +39,13 @@ public class CPackConnection implements ClientPacket {
     @SerializedName(value="resource")
     @Setter @Getter
     private Map<String, String> resource = new HashMap<>();
+
+    /**
+     * 客户端能力列表，缺失表示旧客户端
+     */
+    @SerializedName(value="capabilities")
+    @Setter @Getter
+    private List<String> capabilities;
 
     /**
      * 最大密钥长度
@@ -80,6 +88,14 @@ public class CPackConnection implements ClientPacket {
         //验证code和resource条目数
         if(this.code.size() > MAX_CODE_ENTRIES || this.resource.size() > MAX_RESOURCE_ENTRIES){
             return;
+        }
+
+        //解析客户端能力；非法列表按旧客户端处理，不中断现有握手流程
+        Set<String> supportedCapabilities = PlayerHostCapabilities.parse(this.capabilities);
+        if(supportedCapabilities != null){
+            arcartXPlayer.setClientCapabilities(supportedCapabilities);
+        }else{
+            MSLogger.debug(rpgPlayer, "客户端能力列表格式非法，按旧客户端处理");
         }
 
         //根据本地密钥和客户端消息生成共享密钥（DH密钥交换）
