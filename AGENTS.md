@@ -35,8 +35,9 @@
 4. **问题检查、构建与验收**
    - 验收统一使用 IDEA MCP，验收层级按第 7 节执行，只做与本次修改类型对应的最低必要验证，不叠加全部检查。
    - 编译验证优先使用 `build_project`；需要定位具体文件问题时再用 `get_file_problems` / `lint_files`。
-   - 执行测试、Git 或其他终端专用命令时，优先使用 IDEA MCP 的 `execute_terminal_command`；仅在该能力不可用时才使用外部 Shell。
-   - 仅当 IDEA MCP 服务未连接、调用失败且重试后仍不可用，或不支持对应验证时，才手动执行 Gradle 等命令，并按本节第 5 条记录回退原因。
+   - 测试必须通过 IDEA MCP 的 `get_run_configurations` 和 `execute_run_configuration` 使用 IDEA 运行入口执行；禁止通过任何终端直接运行 Gradle 或其他测试命令。IDEA 运行入口不可用时报告阻塞，不得回退到终端。
+   - 执行 Git 或其他非测试类终端专用命令时，优先使用 IDEA MCP 的 `execute_terminal_command`；仅在该能力不可用时才使用外部 Shell。
+   - 对于编译等非测试验证，仅当 IDEA MCP 服务未连接、调用失败且重试后仍不可用，或不支持对应验证时，才手动执行 Gradle 等命令，并按本节第 5 条记录回退原因。
 
 5. **回退条件与记录**
    - 只有以下情况允许回退到其他工具：IDEA MCP 服务未连接、调用失败且重试后仍不可用，或 IDEA MCP 不支持目标操作。
@@ -95,7 +96,7 @@
 验收统一通过 IDEA MCP 完成，按修改类型只执行对应层级，不做无关的叠加检查。
 
 1. **代码修改且无需行为测试**：仅运行编译验证。优先 `build_project`；有具体报错文件时用 `get_file_problems` / `lint_files` 定位，编译通过即视为验收完成，不额外运行测试、不扫描全仓库。
-2. **代码修改且需要行为测试**：在 `test` 模块中编写并运行测试验证，测试通过后按 7.1 第 3 条清理测试代码。
+2. **代码修改且需要行为测试**：在 `test` 模块中编写测试并运行固定主类验证；测试结束后保留本次测试代码和结果，下一次测试前按 7.1 清理。
 3. **仅配置文件或文档修改**：只做语法校验（YAML/JSON/Kotlin DSL 可解析、Markdown 结构完整），不做编译和测试。
 
 同时保持以下底线：
@@ -106,7 +107,8 @@
 
 ### 7.1 test 模块约定
 
-1. `test` 是常驻的可复用测试模块，不是一次性脚本目录；首次需要测试时创建，之后每次测试直接复用，不再重复搭建。
-2. 首次创建要求：在 `settings.gradle.kts` 中 `include("test")`，在 `test/build.gradle.kts` 中依赖根项目（`implementation(project(":"))`）并复用根项目已有依赖，不新增测试框架依赖。
-3. 测试代码只写在 `test` 模块内；测试完成后仅删除本次新增的测试代码与测试类，保留 `test` 模块本身及其构建脚本。
-4. 不得删除或改写 `test` 模块的构建配置，也不得让 `test` 模块影响根项目的 ShadowJar 产物、Main-Class 和输出目录。
+1. `test` 是常驻的可复用测试模块，不是一次性脚本目录；测试代码、辅助类和必要的测试资源只写在该模块内。
+2. 测试入口固定为 `test/src/main/java/org/qiuhua/server/test/test.java` 中的 `org.qiuhua.server.test.test`，每次测试必须运行该主类。不得删除或重命名主类文件；可以清理或修改其中的测试代码，但必须保留包声明、类声明和可运行的 `main` 方法。
+3. 对固定主类使用 IDEA MCP 的 `get_run_configurations` 获取运行入口，并通过 `execute_run_configuration` 启动；即使 IDEA 内部委托 Gradle，也必须由 IDEA 运行入口触发。若运行配置使用 `:test:runVerification`，必须设置 `-PverificationMain=org.qiuhua.server.test.test`。
+4. 每次测试结束后保留本次测试代码、辅助类和运行结果，无需立即清理；开始下一次测试前，清理上次多余的测试文件、辅助类、结果和主类中的测试代码，测试源代码只保留固定主类，再编写本次测试。
+5. `test` 模块已在 `settings.gradle.kts` 中注册，`test/build.gradle.kts` 依赖根项目并复用其依赖；不得删除或改写 `test` 模块的构建配置，不新增测试框架依赖，也不得让 `test` 模块影响根项目的 ShadowJar 产物、Main-Class 和输出目录。

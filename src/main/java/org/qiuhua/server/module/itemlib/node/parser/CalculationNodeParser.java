@@ -1,6 +1,7 @@
 package org.qiuhua.server.module.itemlib.node.parser;
 
 import java.math.BigDecimal;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -35,8 +36,7 @@ public final class CalculationNodeParser implements NodeParser {
         if (formula.isEmpty()) {
             throw new IllegalArgumentException("calculation 节点公式不能为空");
         }
-        Map<String, Object> variables = new LinkedHashMap<>();
-        context.getVariables().forEach(variables::put);
+        Map<String, Object> variables = new HashMap<>(context.getVariables());
         double result = EvalExUtil.evalEvalEx(formula, variables);
         if (!Double.isFinite(result)) {
             throw new IllegalArgumentException("calculation 节点计算结果无效");

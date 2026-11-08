@@ -96,7 +96,13 @@ public abstract class AbstractNoAiEntity extends Entity implements IArcartXEntit
         return endTime >= nowTime;
     }
 
-
+    /**
+     * 设置实体的展示名称
+     * @param name
+     */
+    public void setDisplayName(String name){
+        set(DataComponents.CUSTOM_NAME, Component.text(name));
+    }
 
 
     /**

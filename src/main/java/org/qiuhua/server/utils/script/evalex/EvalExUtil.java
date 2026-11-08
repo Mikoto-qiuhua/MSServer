@@ -28,17 +28,7 @@ public class EvalExUtil {
     }
 
     public static double evalEvalEx(String formula, EvalExContext context) {
-        if (formula == null || formula.isEmpty()) return 0.0;
-        ExpressionConfiguration config = ExpressionConfiguration.builder()
-                .dataAccessorSupplier(() -> context)
-                .build();
-        Expression expr = new Expression(formula, config);
-        try {
-            return expr.evaluate().getNumberValue().doubleValue();
-        } catch (EvaluationException | ParseException e) {
-            MSLogger.error("计算错误 {}", e, formula);
-            return 0.0;
-        }
+        return evalEvalEx(formula, context.getVariables());
     }
 
     /**

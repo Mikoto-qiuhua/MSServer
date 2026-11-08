@@ -1,7 +1,5 @@
 package org.qiuhua.server.utils.script.evalex;
 
-import com.ezylang.evalex.data.DataAccessorIfc;
-import com.ezylang.evalex.data.EvaluationValue;
 import lombok.Getter;
 import net.minestom.server.entity.Entity;
 import net.minestom.server.entity.attribute.Attribute;
@@ -12,17 +10,15 @@ import org.qiuhua.server.base.entity.monster.AbstractMonsterEntity;
 import org.qiuhua.server.module.attribute.AttributeManager;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.module.world.instance.DungeonWorldInstance;
-import org.qiuhua.server.utils.logger.MSLogger;
 
-import java.math.BigDecimal;
-import java.util.LinkedHashMap;
+import java.util.HashMap;
 import java.util.Map;
 
 
-public class EvalExContext implements DataAccessorIfc {
+public class EvalExContext{
 
     @Getter
-    private final Map<String, Number> variables = new LinkedHashMap<>();
+    private final Map<String, Object> variables = new HashMap<>();
 
     public EvalExContext() {
     }
@@ -88,9 +84,6 @@ public class EvalExContext implements DataAccessorIfc {
 
 
 
-
-
-
     /**
      * 将对象属性快照写入上下文。
      *
@@ -112,37 +105,11 @@ public class EvalExContext implements DataAccessorIfc {
      * @param value 变量值
      * @return 当前上下文
      */
-    public EvalExContext addVariable(String key, Number value) {
+    public EvalExContext addVariable(String key, Object value) {
         if(key == null || key.isEmpty()) throw new IllegalArgumentException("EvalEx 变量名不能为空");
         if(value == null) throw new IllegalArgumentException("EvalEx 变量值不能为空");
         variables.put(key, value);
         return this;
     }
 
-    /**
-     * Retrieves a data value.
-     *
-     * @param variable The variable name, e.g. a variable or constant name.
-     * @return The data value, or <code>null</code> if not found.
-     */
-    @Override
-    public EvaluationValue getData(String variable) {
-        Number value = variables.get(variable);
-        if (value == null) {
-            MSLogger.error("EvalEx变量 {} 在上下文中未定义", variable);
-            return null;
-        }
-        return EvaluationValue.numberValue(BigDecimal.valueOf(value.doubleValue()));
-    }
-
-    /**
-     * Sets a data value.
-     *
-     * @param variable The variable name, e.g. a variable or constant name.
-     * @param value    The value to set.
-     */
-    @Override
-    public void setData(String variable, EvaluationValue value) {
-
-    }
 }

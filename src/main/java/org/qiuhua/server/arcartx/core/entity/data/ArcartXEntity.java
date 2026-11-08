@@ -4,11 +4,14 @@ import lombok.Getter;
 import net.minestom.server.coordinate.Point;
 import net.minestom.server.coordinate.Vec;
 import net.minestom.server.entity.Entity;
+import net.minestom.server.entity.EntityType;
 import net.minestom.server.entity.Player;
 import org.jetbrains.annotations.Nullable;
 import org.qiuhua.server.arcartx.network.NetworkMessageSender;
 import org.qiuhua.server.module.monster.entity.NPCEntity;
+import org.qiuhua.server.module.monster.entity.TrainingDummies;
 import org.qiuhua.server.module.player.RPGPlayer;
+import org.qiuhua.server.utils.logger.MSLogger;
 
 import java.util.*;
 
@@ -62,7 +65,7 @@ public class ArcartXEntity {
      * 是否显示名称
      */
     @Getter
-    private boolean displayName = false;
+    private boolean displayName = true;
 
     /**
      * 发光颜色 [R, G, B]
@@ -370,7 +373,7 @@ public class ArcartXEntity {
         }
 
         //如果是npc实体 则发送ady实体加入包
-        if(entity instanceof NPCEntity){
+        if(entity.getEntityType() == EntityType.MANNEQUIN){
             NetworkMessageSender.sendAdyeshachJoin(target, uuid);
         }
     }

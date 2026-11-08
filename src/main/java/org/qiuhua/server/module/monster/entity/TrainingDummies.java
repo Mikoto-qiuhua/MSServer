@@ -73,7 +73,7 @@ public class TrainingDummies extends AbstractMonsterEntity<TrainingDummySettings
 
 
     public TrainingDummies(UUID uuid, String monsterId, MonsterConfig monsterConfig) {
-        super(TrainingDummySettings.class, EntityType.ZOMBIE, uuid, monsterId, monsterConfig);
+        super(TrainingDummySettings.class, EntityType.MANNEQUIN, uuid, monsterId, monsterConfig);
         //关闭实体碰撞
         collidesWithEntities = false;
         topText0 = new TextDisplayEntity("潜行+右键开始打桩 -> " + settings.getDuration() + "s");

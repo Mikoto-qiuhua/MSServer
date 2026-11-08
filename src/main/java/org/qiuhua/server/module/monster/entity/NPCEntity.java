@@ -1,6 +1,5 @@
 package org.qiuhua.server.module.monster.entity;
 
-import lombok.Getter;
 import net.minestom.server.entity.EntityType;
 import net.minestom.server.entity.damage.Damage;
 import org.qiuhua.server.base.entity.AbstractEntityCache;
@@ -23,7 +22,7 @@ public class NPCEntity extends AbstractMonsterEntity<NPCEntitySettings> implemen
     }
 
     public NPCEntity(UUID uuid, String monsterId, MonsterConfig monsterConfig) {
-        super(NPCEntitySettings.class,EntityType.VILLAGER, uuid, monsterId, monsterConfig);
+        super(NPCEntitySettings.class,EntityType.MANNEQUIN, uuid, monsterId, monsterConfig);
         //关闭实体碰撞
         collidesWithEntities = false;
     }

@@ -29,7 +29,6 @@ public class DungeonSpawnGroup {
 
     private static final Random random = ThreadLocalRandom.current();
 
-
     /** 是否在地牢准备阶段自动执行本生成组。 */
     private final boolean autoStart;
 
