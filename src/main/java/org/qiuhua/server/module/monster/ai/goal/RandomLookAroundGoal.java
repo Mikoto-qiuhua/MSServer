@@ -85,7 +85,7 @@ public class RandomLookAroundGoal extends GoalSelector {
     public void start() {
         lookDirection = getRandomDirection();
         lookTime = time;
-        MSLogger.debug("实体 {} 开始随机张望", aiEntity.getEntityName());
+        //MSLogger.debug("实体 {} 开始随机张望", aiEntity.getEntityName());
     }
 
     /**
@@ -112,7 +112,7 @@ public class RandomLookAroundGoal extends GoalSelector {
     @Override
     public void end() {
         this.lastLook = TimeUtils.systemTimestamp();
-        MSLogger.debug("实体 {} 结束随机张望", aiEntity.getEntityName());
+        //MSLogger.debug("实体 {} 结束随机张望", aiEntity.getEntityName());
     }
 
     public Vec getRandomDirection(){

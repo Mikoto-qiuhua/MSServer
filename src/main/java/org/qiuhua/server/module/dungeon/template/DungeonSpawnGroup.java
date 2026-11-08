@@ -12,6 +12,7 @@ import org.jetbrains.annotations.Nullable;
 import org.qiuhua.server.base.entity.monster.AbstractMonsterEntity;
 import org.qiuhua.server.module.monster.MonsterManager;
 import org.qiuhua.server.utils.StringUtils;
+import org.qiuhua.server.utils.logger.MSLogger;
 import org.qiuhua.server.utils.script.evalex.EvalExContext;
 import org.qiuhua.server.utils.script.evalex.EvalExUtil;
 import org.qiuhua.server.utils.yaml.ConfigurationSection;
@@ -44,23 +45,30 @@ public class DungeonSpawnGroup {
     /** 是否生成在地面上。 */
     private final boolean isGround;
 
+    /** 是否跳过怪物碰撞箱检查，仅检查生成点和脚下方块。 */
+    private final boolean unsafeSpawn;
+
 
     /** 本生成组可供随机抽取的怪物候选项。 */
     private final List<Entry> entries;
 
+    @Getter
+    private final String id;
 
     /**
      * 从配置节点读取生成组的全部字段和候选怪物。
      *
      * @param config 生成组配置节点
      */
-    public DungeonSpawnGroup(ConfigurationSection config){
+    public DungeonSpawnGroup(ConfigurationSection config, String id) {
+        this.id = id;
         this.autoStart = config.getBoolean("autoStart", false);
         this.amount = config.getString("amount", "0");
         this.spawnPoint = StringUtils.parsePosition(config.getString("spawnPoint","0,0,0"));
         this.spawnRadius = config.getInt("spawnRadius", 0);
         this.entries = parseEntries(config.getMapList("entries"));
         this.isGround = config.getBoolean("isGround", true);
+        this.unsafeSpawn = config.getBoolean("unsafeSpawn", false);
     }
 
 
@@ -78,10 +86,16 @@ public class DungeonSpawnGroup {
         Object[] sampleArray = enumeratedDistribution.sample((int) EvalExUtil.evalEvalEx(amount, evalExContext));
         List<Entry> randomEntryList = Arrays.stream(sampleArray).map(Entry.class::cast).toList();
 
-        return randomEntryList.stream()
-                .map(entry -> entry.getMonsterEntity(evalExContext))
-                .filter(Objects::nonNull)
-                .collect(Collectors.toList());
+        List<AbstractMonsterEntity<?>> monsters = new ArrayList<>();
+        for(Entry entry : randomEntryList){
+            AbstractMonsterEntity<?> monsterEntity = entry.getMonsterEntity(evalExContext);
+            if(monsterEntity == null){
+                MSLogger.warn("地牢怪物生成组 {} 创建怪物失败,未注册的怪物 ID: {}", id, entry.monsterId);
+                continue;
+            }
+            monsters.add(monsterEntity);
+        }
+        return monsters;
     }
 
 
@@ -100,9 +114,17 @@ public class DungeonSpawnGroup {
         List<AbstractMonsterEntity<?>> spawnedEntities = new ArrayList<>();
         for(AbstractMonsterEntity<?> monsterEntity : monsterEntities){
             Pos validSpawnPos = findValidSpawnPos(instance, spawnPos, monsterEntity.getBoundingBox());
-            if(validSpawnPos == null) continue;
+            if(validSpawnPos == null){
+                MSLogger.warn("地牢怪物生成组 {} 生成怪物失败,找不到有效位置,怪物: {},中心位置: {}", id, monsterEntity.getMonsterId(), spawnPos);
+                continue;
+            }
             spawnedEntities.add(monsterEntity);
-            spawnFutures.add(monsterEntity.setInstance(instance, validSpawnPos.withYaw(random.nextFloat(-180, 180))));
+            Pos targetPos = validSpawnPos.withYaw(random.nextFloat(-180, 180));
+            spawnFutures.add(monsterEntity.setInstance(instance, targetPos).whenComplete((ignored, throwable) -> {
+                if(throwable != null){
+                    MSLogger.warn("地牢怪物生成组 {} 生成怪物 {} 失败,位置: {},原因: {}", id, monsterEntity.getMonsterId(), targetPos, throwable.getMessage());
+                }
+            }));
         }
         return CompletableFuture.allOf(spawnFutures.toArray(CompletableFuture[]::new))
                 .thenApply(ignored -> spawnedEntities);
@@ -134,6 +156,14 @@ public class DungeonSpawnGroup {
 
 
     private boolean isValidSpawnPos(Instance instance, Pos position, BoundingBox boundingBox){
+        if(unsafeSpawn){
+            int x = (int) Math.floor(position.x());
+            int y = (int) Math.floor(position.y());
+            int z = (int) Math.floor(position.z());
+            return instance.getBlock(x, y, z).isAir()
+                    && (!isGround || instance.getBlock(x, y - 1, z).isSolid());
+        }
+
         int minX = (int) Math.floor(position.x() - boundingBox.width() / 2);
         int maxX = (int) Math.floor(position.x() + boundingBox.width() / 2 - 1.0E-6);
         int minZ = (int) Math.floor(position.z() - boundingBox.depth() / 2);

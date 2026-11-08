@@ -9,7 +9,6 @@ import net.minestom.server.utils.entity.EntityFinder;
 import org.jetbrains.annotations.Nullable;
 import org.qiuhua.server.base.entity.AbstractAiEntity;
 import org.qiuhua.server.module.monster.config.MonsterConfig;
-import org.qiuhua.server.module.player.RPGPlayer;
 
 import java.util.List;
 import java.util.Random;
@@ -57,7 +56,9 @@ public class FarthestPlayerTarget extends TargetSelector {
         List<Entity> players = finder.find(aiEntity.getInstance(), aiEntity);
         Entity target = players.isEmpty() ? null : players.getFirst();
 
-        if(target instanceof RPGPlayer rpgPlayer && rpgPlayer.getGameMode() == GameMode.CREATIVE){
+        if (target instanceof Player player
+                && player.getGameMode() != GameMode.SURVIVAL
+                && player.getGameMode() != GameMode.ADVENTURE) {
             return null;
         }
 

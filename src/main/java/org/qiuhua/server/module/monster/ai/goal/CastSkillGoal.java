@@ -82,6 +82,7 @@ public class CastSkillGoal extends GoalSelector {
      */
     @Override
     public void start() {
+        if(aiEntity.isStun()) return;
         SkillManager.castSkill(skillId,aiEntity, aiEntity, target);
     }
 

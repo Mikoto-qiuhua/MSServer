@@ -20,6 +20,8 @@ public class TargetEntitySelector implements IEntitySelector {
      */
     @Override
     public List<Entity> selectEntities(SkillMetadata metadata) {
-        return new ArrayList<>(metadata.getTargets());
+        return metadata.getTargets().stream()
+                .filter(AbstractTargetTypeSelector::isPlayerTargetEligible)
+                .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
     }
 }

@@ -10,6 +10,8 @@
   spawnRadius: 4
   # 是否生成在地面上
   isGround: true
+  # 不安全生成：跳过怪物碰撞箱检查；生成点必须为空气，脚下方块是否实心由 isGround 控制。
+  unsafeSpawn: false
   entries:
     # 候选怪物 ID 必须已经在怪物配置中注册。
     - monsterId: "训练假人"

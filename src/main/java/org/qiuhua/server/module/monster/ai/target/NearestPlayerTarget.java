@@ -10,7 +10,6 @@ import net.minestom.server.utils.entity.EntityFinder;
 import org.jetbrains.annotations.Nullable;
 import org.qiuhua.server.base.entity.AbstractAiEntity;
 import org.qiuhua.server.module.monster.config.MonsterConfig;
-import org.qiuhua.server.module.player.RPGPlayer;
 
 import java.util.Random;
 import java.util.concurrent.ThreadLocalRandom;
@@ -54,7 +53,9 @@ public class NearestPlayerTarget extends TargetSelector {
                 .setDistance(new Range.Int(0, aiEntity.getFollowRange()));
         Entity target = finder.findFirstPlayer(aiEntity.getInstance(), aiEntity.getEntity());
 
-        if(target instanceof RPGPlayer rpgPlayer && rpgPlayer.getGameMode() == GameMode.CREATIVE){
+        if (target instanceof Player player
+                && player.getGameMode() != GameMode.SURVIVAL
+                && player.getGameMode() != GameMode.ADVENTURE) {
             return null;
         }
 

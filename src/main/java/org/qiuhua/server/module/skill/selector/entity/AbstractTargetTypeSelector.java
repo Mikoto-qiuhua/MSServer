@@ -6,6 +6,8 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import net.minestom.server.entity.Entity;
+import net.minestom.server.entity.GameMode;
+import net.minestom.server.entity.Player;
 import org.qiuhua.server.base.config.ConfigField;
 import org.qiuhua.server.base.entity.AbstractAiEntity;
 import org.qiuhua.server.base.entity.monster.AbstractMonsterEntity;
@@ -68,6 +70,21 @@ abstract class AbstractTargetTypeSelector {
      * @return 是否满足存活、施法者过滤和目标类别条件
      */
     protected boolean isEntityEligible(Entity caster, Entity entity) {
-        return !entity.isRemoved() && (!excludeCaster || !entity.equals(caster)) && isTargetTypeEligible(entity);
+        return !entity.isRemoved() && isPlayerTargetEligible(entity)
+                && (!excludeCaster || !entity.equals(caster)) && isTargetTypeEligible(entity);
+    }
+
+    /**
+     * 玩家目标仅允许生存或冒险模式。
+     *
+     * @param entity 待判断实体
+     * @return 非玩家实体或生存、冒险模式玩家返回 true
+     */
+    static boolean isPlayerTargetEligible(Entity entity) {
+        if (!(entity instanceof Player player)) {
+            return true;
+        }
+        GameMode gameMode = player.getGameMode();
+        return gameMode == GameMode.SURVIVAL || gameMode == GameMode.ADVENTURE;
     }
 }

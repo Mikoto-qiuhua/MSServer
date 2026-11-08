@@ -21,6 +21,9 @@ public class PlayersOnServerSelector implements IEntitySelector {
      */
     @Override
     public List<Entity> selectEntities(SkillMetadata metadata) {
-        return new ArrayList<>(MinecraftServer.getConnectionManager().getOnlinePlayers());
+        return MinecraftServer.getConnectionManager().getOnlinePlayers().stream()
+                .filter(AbstractTargetTypeSelector::isPlayerTargetEligible)
+                .map(player -> (Entity) player)
+                .collect(java.util.stream.Collectors.toCollection(ArrayList::new));
     }
 }

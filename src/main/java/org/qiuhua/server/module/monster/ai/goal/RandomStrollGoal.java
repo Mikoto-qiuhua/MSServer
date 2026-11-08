@@ -104,7 +104,7 @@ public class RandomStrollGoal extends GoalSelector {
                 }
             }
         }
-        MSLogger.debug("实体 {} 开始随机移动", aiEntity.getEntityName());
+        //MSLogger.debug("实体 {} 开始随机移动", aiEntity.getEntityName());
     }
 
     /**
@@ -145,6 +145,6 @@ public class RandomStrollGoal extends GoalSelector {
     @Override
     public void end() {
         this.lastStroll = TimeUtils.systemTimestamp();
-        MSLogger.debug("实体 {} 结束随机移动", aiEntity.getEntityName());
+        //MSLogger.debug("实体 {} 结束随机移动", aiEntity.getEntityName());
     }
 }

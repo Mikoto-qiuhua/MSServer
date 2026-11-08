@@ -21,7 +21,8 @@ public class SelfTargetEntitySelector implements IEntitySelector {
     @Override
     public List<Entity> selectEntities(SkillMetadata metadata) {
         if (metadata.getCaster() instanceof AbstractAiEntity aiEntity
-                && aiEntity.getTarget() != null && !aiEntity.getTarget().isRemoved()) {
+                && aiEntity.getTarget() != null && !aiEntity.getTarget().isRemoved()
+                && AbstractTargetTypeSelector.isPlayerTargetEligible(aiEntity.getTarget())) {
             return List.of(aiEntity.getTarget());
         }
         return List.of();

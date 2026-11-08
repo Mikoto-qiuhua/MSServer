@@ -103,7 +103,7 @@ public class MoveTowardsTargetGoal extends GoalSelector {
         }
         lastTargetPos = target.getPosition();
         entityCreature.getNavigator().setPathTo(lastTargetPos);
-        MSLogger.debug("实体 {} 开始走向目标 {}", aiEntity.getEntityName(), target.getUuid());
+        //MSLogger.debug("实体 {} 开始走向目标 {}", aiEntity.getEntityName(), target.getUuid());
     }
 
 
@@ -152,7 +152,7 @@ public class MoveTowardsTargetGoal extends GoalSelector {
     @Override
     public void end() {
         entityCreature.getNavigator().setPathTo(null);
-        MSLogger.debug("实体 {} 结束走向目标 {}", aiEntity.getEntityName(), target.getUuid());
+        //MSLogger.debug("实体 {} 结束走向目标 {}", aiEntity.getEntityName(), target.getUuid());
     }
 
 

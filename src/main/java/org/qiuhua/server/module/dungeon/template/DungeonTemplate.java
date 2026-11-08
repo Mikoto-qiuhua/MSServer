@@ -69,7 +69,7 @@ public class DungeonTemplate {
             YamlConfiguration spawnGroups = FileUtils.loadFile("dungeon/templates/" + templateId + "/spawn_groups.yml");
             for(String groupKey : spawnGroups.getKeys(false)){
                 ConfigurationSection spawnGroupSection = spawnGroups.getConfigurationSection(groupKey);
-                spawnGroupsMap.put(groupKey, new DungeonSpawnGroup(spawnGroupSection));
+                spawnGroupsMap.put(groupKey, new DungeonSpawnGroup(spawnGroupSection, groupKey));
             }
         }
     }

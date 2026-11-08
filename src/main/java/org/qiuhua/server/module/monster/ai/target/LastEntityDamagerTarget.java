@@ -3,11 +3,11 @@ package org.qiuhua.server.module.monster.ai.target;
 import net.minestom.server.entity.Entity;
 import net.minestom.server.entity.EntityCreature;
 import net.minestom.server.entity.GameMode;
+import net.minestom.server.entity.Player;
 import net.minestom.server.entity.ai.TargetSelector;
 import org.jetbrains.annotations.Nullable;
 import org.qiuhua.server.base.entity.AbstractAiEntity;
 import org.qiuhua.server.module.monster.config.MonsterConfig;
-import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.logger.MSLogger;
 
 import java.util.Random;
@@ -52,7 +52,9 @@ public class LastEntityDamagerTarget extends TargetSelector {
         Entity target = aiEntity.getLastDamageSource() == null ? null : aiEntity.getLastDamageSource().getSource();
 
         if(target != null && !target.isRemoved()){
-            if(target instanceof RPGPlayer rpgPlayer && rpgPlayer.getGameMode() == GameMode.CREATIVE){
+            if (target instanceof Player player
+                    && player.getGameMode() != GameMode.SURVIVAL
+                    && player.getGameMode() != GameMode.ADVENTURE) {
                 return null;
             }
             if(entityCreature.getPosition().distanceSquared(target.getPosition()) < aiEntity.getFollowRange() * aiEntity.getFollowRange()){

@@ -19,6 +19,8 @@ public class TriggerEntitySelector implements IEntitySelector {
      */
     @Override
     public List<Entity> selectEntities(SkillMetadata metadata) {
-        return metadata.getTrigger() == null ? List.of() : List.of(metadata.getTrigger());
+        Entity trigger = metadata.getTrigger();
+        return trigger == null || !AbstractTargetTypeSelector.isPlayerTargetEligible(trigger)
+                ? List.of() : List.of(trigger);
     }
 }

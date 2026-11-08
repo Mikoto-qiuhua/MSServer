@@ -19,6 +19,7 @@ public class CasterSelector implements IEntitySelector {
      */
     @Override
     public List<Entity> selectEntities(SkillMetadata metadata) {
-        return List.of(metadata.getCaster());
+        Entity caster = metadata.getCaster();
+        return AbstractTargetTypeSelector.isPlayerTargetEligible(caster) ? List.of(caster) : List.of();
     }
 }

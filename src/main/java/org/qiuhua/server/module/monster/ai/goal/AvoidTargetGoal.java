@@ -138,7 +138,7 @@ public class AvoidTargetGoal extends GoalSelector {
         if (avoidPos != null) {
             entityCreature.getNavigator().setPathTo(avoidPos);
         }
-        MSLogger.debug("实体 {} 开始避让目标 {}", aiEntity.getEntityName(), targetToAvoid.getUuid());
+        //MSLogger.debug("实体 {} 开始避让目标 {}", aiEntity.getEntityName(), targetToAvoid.getUuid());
     }
 
     /**
@@ -196,8 +196,7 @@ public class AvoidTargetGoal extends GoalSelector {
     @Override
     public void end() {
         entityCreature.getNavigator().setPathTo(null);
-        MSLogger.debug("实体 {} 结束避让目标 {}", aiEntity.getEntityName(),
-                targetToAvoid != null ? targetToAvoid.getUuid() : "null");
+        //MSLogger.debug("实体 {} 结束避让目标 {}", aiEntity.getEntityName(),targetToAvoid != null ? targetToAvoid.getUuid() : "null");
     }
 
     /**
