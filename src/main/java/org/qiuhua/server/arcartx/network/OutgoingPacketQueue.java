@@ -17,8 +17,13 @@ final class OutgoingPacketQueue {
     private static final int MAX_PENDING_PACKETS = 2048;
     private static final long MAX_PENDING_BYTES = 16L * 1024 * 1024;
     private static final int MAX_PACKETS_PER_BATCH = 128;
+    /** 单批最多投递的分片数，避免一次性向单连接写入过多数据 */
+    private static final int MAX_DELIVERY_FRAMES = 128;
+    /** 单批最多投递的字节数（首个分片始终允许发送，保证最终能推进） */
+    private static final long MAX_DELIVERY_BYTES = 256L * 1024;
     private static final int MAX_INITIALIZATION_PACKETS = MAX_PENDING_PACKETS * 8;
-    private static final int MAX_PENDING_INITIALIZATIONS = 16;
+    /** 初始化消息使用独立预算，避免大量初始化包挤占普通消息额度 */
+    private static final long MAX_INITIALIZATION_BYTES = MAX_PENDING_BYTES;
     private static final int MAX_INITIALIZATION_STEPS_PER_TICK = 32;
     private static final long MAX_INITIALIZATION_TIME_NANOS = 2_000_000L;
 
@@ -28,7 +33,12 @@ final class OutgoingPacketQueue {
     private int pendingNormalPackets;
     private int pendingInitializationPackets;
     private int pendingInitializationEntries;
+    /** 普通消息待发送字节数 */
     private long pendingBytes;
+    /** 初始化消息待发送字节数，与普通消息预算隔离 */
+    private long pendingInitializationBytes;
+    /** 已完成编码、等待按字节预算投递的分片 */
+    private PendingDelivery pendingDelivery;
     private boolean workerScheduled;
     private volatile boolean closed;
     private boolean overflowWarningLogged;
@@ -58,6 +68,20 @@ final class OutgoingPacketQueue {
             this.player = player;
             this.stepsSupplier = stepsSupplier;
             this.completion = completion;
+        }
+    }
+
+    /**
+     * 已编码分片的分批投递游标；只有全部分片发送完后才允许处理下一个包。
+     */
+    private static final class PendingDelivery {
+        private final List<byte[]> frames;
+        private final InitializationEntry initialization;
+        private int nextFrame;
+
+        private PendingDelivery(List<byte[]> frames, InitializationEntry initialization) {
+            this.frames = frames;
+            this.initialization = initialization;
         }
     }
 
@@ -120,17 +144,15 @@ final class OutgoingPacketQueue {
                               Supplier<Iterator<Consumer<RPGPlayer>>> steps,
                               Consumer<RPGPlayer> completion) {
         boolean shouldSchedule = false;
-        boolean shouldWarn = false;
+        boolean duplicate = false;
         BacklogWarning backlogWarning = null;
         synchronized (this) {
             if (closed || !OutgoingPacketDispatcher.isCurrent(this)) {
                 return;
             }
-            if (pendingInitializationEntries >= MAX_PENDING_INITIALIZATIONS) {
-                if (!overflowWarningLogged) {
-                    overflowWarningLogged = true;
-                    shouldWarn = true;
-                }
+            if (pendingInitializationEntries > 0) {
+                // 同一玩家同时只保留一个初始化流程，重复请求直接合并/忽略
+                duplicate = true;
             } else {
                 pendingEntries.addLast(new InitializationEntry(player, steps, completion));
                 pendingInitializationEntries++;
@@ -142,8 +164,8 @@ final class OutgoingPacketQueue {
             }
         }
 
-        if (shouldWarn) {
-            MSLogger.warn("玩家 {} 的 ArcartX 出站队列已满，丢弃初始化请求", playerId);
+        if (duplicate) {
+            MSLogger.debug("玩家 {} 的 ArcartX 初始化尚未完成，忽略重复初始化请求", playerId);
         }
         logBacklog(backlogWarning);
         if (shouldSchedule && !OutgoingPacketDispatcher.schedule(this)) {
@@ -173,7 +195,7 @@ final class OutgoingPacketQueue {
                 initialization.failed = true;
                 connectionChanged = true;
             } else if (pendingInitializationPackets >= MAX_INITIALIZATION_PACKETS
-                    || pendingBytes + packet.pendingBytes() > MAX_PENDING_BYTES) {
+                    || pendingInitializationBytes + packet.pendingBytes() > MAX_INITIALIZATION_BYTES) {
                 initialization.failed = true;
                 overflow = true;
                 if (!initialization.overflowWarningLogged) {
@@ -183,7 +205,7 @@ final class OutgoingPacketQueue {
             } else {
                 initialization.pendingPackets.addLast(packet);
                 pendingInitializationPackets++;
-                pendingBytes += packet.pendingBytes();
+                pendingInitializationBytes += packet.pendingBytes();
                 backlogWarning = takeBacklogWarning();
             }
         }
@@ -202,7 +224,75 @@ final class OutgoingPacketQueue {
 
     void drainBatch() {
         int processed = 0;
+        int deliveredFrames = 0;
+        long deliveredBytes = 0;
+
         while (processed < MAX_PACKETS_PER_BATCH) {
+            PendingDelivery delivery;
+            synchronized (this) {
+                if (closed || !OutgoingPacketDispatcher.isCurrent(this)) {
+                    clearPending();
+                    workerScheduled = false;
+                    return;
+                }
+                delivery = pendingDelivery;
+            }
+
+            if (delivery != null) {
+                int sentFrames = 0;
+                long sentBytes = 0;
+                try {
+                    while (delivery.nextFrame < delivery.frames.size()
+                            && sentFrames < MAX_DELIVERY_FRAMES
+                            && (sentFrames == 0
+                            || deliveredBytes + sentBytes + delivery.frames.get(delivery.nextFrame).length <= MAX_DELIVERY_BYTES)) {
+                        if (!isActive()) {
+                            return;
+                        }
+                        byte[] frame = delivery.frames.get(delivery.nextFrame);
+                        playerConnection.sendPacket(new PluginMessagePacket(NetWorkManager.CHANNEL, frame));
+                        delivery.nextFrame++;
+                        sentFrames++;
+                        sentBytes += frame.length;
+                    }
+                } catch (Exception e) {
+                    MSLogger.error("发送 ArcartX 出站分片失败: player={}", e, playerId);
+                    if (delivery.initialization != null) {
+                        markInitializationFailed(delivery.initialization);
+                    }
+                    synchronized (this) {
+                        if (pendingDelivery == delivery) {
+                            pendingDelivery = null;
+                        }
+                    }
+                    continue;
+                }
+
+                deliveredFrames += sentFrames;
+                deliveredBytes += sentBytes;
+                if (delivery.nextFrame < delivery.frames.size()) {
+                    // 当前包还有分片，下一批继续投递
+                    if (!OutgoingPacketDispatcher.schedule(this)) {
+                        discardPendingAfterRejection();
+                    }
+                    return;
+                }
+                synchronized (this) {
+                    if (pendingDelivery == delivery) {
+                        pendingDelivery = null;
+                    }
+                }
+                continue;
+            }
+
+            if (deliveredBytes >= MAX_DELIVERY_BYTES && deliveredFrames > 0) {
+                // 达到本批投递预算，让出工作线程，剩余消息下一批继续
+                if (!OutgoingPacketDispatcher.schedule(this)) {
+                    discardPendingAfterRejection();
+                }
+                return;
+            }
+
             OutgoingPacket packet;
             InitializationEntry packetInitialization = null;
             InitializationEntry initializationToSchedule = null;
@@ -231,7 +321,7 @@ final class OutgoingPacketQueue {
                     packet = initialization.pendingPackets.pollFirst();
                     if (packet != null) {
                         pendingInitializationPackets--;
-                        pendingBytes -= packet.pendingBytes();
+                        pendingInitializationBytes -= packet.pendingBytes();
                         packetInitialization = initialization;
                     } else if (initialization.producing) {
                         workerScheduled = false;
@@ -263,11 +353,13 @@ final class OutgoingPacketQueue {
             }
             try {
                 List<byte[]> frames = OutgoingPacketEncoder.encode(packet);
-                for (byte[] frame : frames) {
-                    if (!isActive()) {
+                synchronized (this) {
+                    if (closed || !OutgoingPacketDispatcher.isCurrent(this)) {
+                        clearPending();
+                        workerScheduled = false;
                         return;
                     }
-                    playerConnection.sendPacket(new PluginMessagePacket(NetWorkManager.CHANNEL, frame));
+                    pendingDelivery = new PendingDelivery(frames, packetInitialization);
                 }
             } catch (Exception e) {
                 MSLogger.error("发送 ArcartX 出站消息失败: player={}, messageId={}, code={}",
@@ -285,7 +377,7 @@ final class OutgoingPacketQueue {
                 workerScheduled = false;
                 return;
             }
-            if (pendingEntries.isEmpty()) {
+            if (pendingEntries.isEmpty() && pendingDelivery == null) {
                 workerScheduled = false;
                 overflowWarningLogged = false;
                 backlogWarningLogged = false;
@@ -450,14 +542,15 @@ final class OutgoingPacketQueue {
     }
 
     private BacklogWarning takeBacklogWarning() {
+        long totalBytes = pendingBytes + pendingInitializationBytes;
         if (backlogWarningLogged
                 || (pendingNormalPackets < MAX_PENDING_PACKETS * 3 / 4
                 && pendingInitializationPackets < MAX_INITIALIZATION_PACKETS * 3 / 4
-                && pendingBytes < MAX_PENDING_BYTES * 3 / 4)) {
+                && totalBytes < MAX_PENDING_BYTES * 3 / 4)) {
             return null;
         }
         backlogWarningLogged = true;
-        return new BacklogWarning(pendingNormalPackets, pendingInitializationPackets, pendingBytes);
+        return new BacklogWarning(pendingNormalPackets, pendingInitializationPackets, totalBytes);
     }
 
     private void logBacklog(BacklogWarning backlogWarning) {
@@ -477,9 +570,11 @@ final class OutgoingPacketQueue {
             }
         }
         pendingEntries.clear();
+        pendingDelivery = null;
         pendingNormalPackets = 0;
         pendingInitializationPackets = 0;
         pendingInitializationEntries = 0;
         pendingBytes = 0;
+        pendingInitializationBytes = 0;
     }
 }

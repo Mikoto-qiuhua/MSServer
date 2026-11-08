@@ -23,7 +23,6 @@ import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.logger.MSLogger;
 import org.qiuhua.server.utils.scheduler.SchedulerManager;
 
-import java.nio.charset.StandardCharsets;
 import java.security.Key;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -1046,7 +1045,9 @@ public class NetworkMessageSender {
         }
         PlayerConnection connection = rpgPlayer.getPlayerConnection();
         String packetJson = JsonUtils.toJson(packet);
-        OutgoingPacketDispatcher.submit(rpgPlayer.getUuid(), connection, new OutgoingPacket(getNextID(), messageID.getId(), decodeType, packetJson, aesKey, packetJson.getBytes(StandardCharsets.UTF_8).length));
+        // 仅用于队列预算估算，按 UTF-16 字符宽度近似，避免为取长度额外分配字节数组
+        long pendingBytes = (long) packetJson.length() * 2;
+        OutgoingPacketDispatcher.submit(rpgPlayer.getUuid(), connection, new OutgoingPacket(getNextID(), messageID.getId(), decodeType, packetJson, aesKey, pendingBytes));
     }
 
     /**
