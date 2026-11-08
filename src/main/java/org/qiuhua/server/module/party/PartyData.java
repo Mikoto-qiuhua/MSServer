@@ -82,22 +82,12 @@ public class PartyData {
     public boolean isLocked(){
         //投票中
         if(currentVoteSession != null && !currentVoteSession.isTerminated()) {
-            String meg = PartyConfig.getMessage("lock", owner);
-            if(meg != null && !meg.isEmpty()){
-                forEachPlayer(player -> {
-                    player.sendTopMessage(5, meg);
-                });
-            };
+            PartyConfig.sendMessage("lock", owner, getPlayer());
             return true;
         }
         //地牢运行中
         if(dungeonWorldInstance != null){
-            String meg = PartyConfig.getMessage("lock", owner);
-            if(meg != null && !meg.isEmpty()){
-                forEachPlayer(player -> {
-                    player.sendTopMessage(5, meg);
-                });
-            };
+            PartyConfig.sendMessage("lock", owner, getPlayer());
             return true;
         }
         return false;
@@ -119,12 +109,7 @@ public class PartyData {
         Long nowTime = TimeUtils.systemTimestamp();
         inviteMap.put(rpgPlayer, nowTime + (PartyConfig.inviteCd * 1000L));
 
-        String meg = PartyConfig.getMessage("refuse", rpgPlayer);
-        if(meg != null && !meg.isEmpty()){
-            forEachPlayer(player -> {
-                player.sendTopMessage(5, meg);
-            });
-        };
+        PartyConfig.sendMessage("refuse", rpgPlayer, getPlayer());
 
         PartyPostEvent.Refuse partyPostEvent = new PartyPostEvent.Refuse(rpgPlayer, this);
         MinecraftServer.getGlobalEventHandler().call(partyPostEvent);
@@ -165,13 +150,8 @@ public class PartyData {
         PartyPostEvent.Join partyPostEvent = new PartyPostEvent.Join(rpgPlayer, this);
         MinecraftServer.getGlobalEventHandler().call(partyPostEvent);
 
-        String meg = PartyConfig.getMessage("join", rpgPlayer);
-        if(meg != null && !meg.isEmpty()){
-            forEachPlayer(player -> {
-                if(player == rpgPlayer) return;
-                player.sendTopMessage(5, meg);
-            });
-        };
+        PartyConfig.sendMessage("join", rpgPlayer,
+                getPlayer().stream().filter(player -> player != rpgPlayer).toList());
 
         MSLogger.debug(rpgPlayer, "加入 {} 的派对", owner.getUsername());
         return true;
@@ -202,23 +182,13 @@ public class PartyData {
             PartyPostEvent.Invite partyPostEvent = new PartyPostEvent.Invite(rpgPlayer, this);
             MinecraftServer.getGlobalEventHandler().call(partyPostEvent);
 
-            String meg = PartyConfig.getMessage("invite", rpgPlayer);
-            if(meg != null && !meg.isEmpty()){
-                forEachPlayer(player -> {
-                    player.sendTopMessage(5, meg);
-                });
-            };
+            PartyConfig.sendMessage("invite", rpgPlayer, getPlayer());
 
             MSLogger.debug("成功邀请玩家 {} 加入 {} 的派对", rpgPlayer.getUsername(), owner.getUsername());
             return true;
         }
 
-        String meg = PartyConfig.getMessage("inviteCd", rpgPlayer);
-        if(meg != null && !meg.isEmpty()){
-            forEachPlayer(player -> {
-                player.sendTopMessage(5, meg);
-            });
-        };
+        PartyConfig.sendMessage("inviteCd", rpgPlayer, getPlayer());
 
         MSLogger.debug("无法邀请玩家 {} 加入 {} 的派对,邀请过期剩余时间 {}s", rpgPlayer.getUsername(), owner.getUsername(), (inviteMap.get(rpgPlayer) - nowTime)/1000);
         return false;
@@ -254,12 +224,7 @@ public class PartyData {
         PartyPostEvent.Leave partyPostEvent = new PartyPostEvent.Leave(rpgPlayer, this);
         MinecraftServer.getGlobalEventHandler().call(partyPostEvent);
 
-        String meg = PartyConfig.getMessage("leave", rpgPlayer);
-        if(meg != null && !meg.isEmpty()){
-            forEachPlayer(player -> {
-                player.sendTopMessage(5, meg);
-            });
-        };
+        PartyConfig.sendMessage("leave", rpgPlayer, getPlayer());
 
         MSLogger.debug(rpgPlayer, "已离开 {} 的派对", owner.getUsername());
         return true;
@@ -286,12 +251,7 @@ public class PartyData {
         MinecraftServer.getGlobalEventHandler().call(partyPreEvent);
         if(partyPreEvent.isCancelled()) return;
 
-        String meg = PartyConfig.getMessage("disband", owner);
-        if(meg != null && !meg.isEmpty()){
-            forEachPlayer(player -> {
-                player.sendTopMessage(5, meg);
-            });
-        };
+        PartyConfig.sendMessage("disband", owner, getPlayer());
 
         //清理所有成员的队伍引用
         for(RPGPlayer member : memberList){

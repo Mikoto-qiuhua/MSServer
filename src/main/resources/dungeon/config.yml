@@ -15,10 +15,3 @@ Vote:
   #投票失败后的冷却时间(秒)
   cd: 10
 
-
-#消息提示
-Message:
-  #<depth> 深度
-  #<themId>进入的主题id
-  createDungeon: "准备进入第 <depth> 层 <themId> 地牢"
-  leaveDungeon: "<caster.display> 想立即结束地牢"

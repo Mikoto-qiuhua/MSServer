@@ -284,8 +284,7 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
 
         //检查槽位是否被锁定
         if(slotData.isLocked()){
-            String message = PlayerConfig.getMessage("slotLocked", this);
-            if(message != null) sendTopMessage(5, message);
+            PlayerConfig.sendMessage("slotLocked", this);
             return null;
         }
 

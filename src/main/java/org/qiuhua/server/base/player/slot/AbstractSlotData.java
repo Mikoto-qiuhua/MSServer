@@ -80,8 +80,7 @@ public abstract class AbstractSlotData{
 
         //检查槽位是否被锁定
         if(isLocked()){
-            String message = PlayerConfig.getMessage("slotLocked", rpgPlayer);
-            if(message != null) rpgPlayer.sendTopMessage(5, message);
+            PlayerConfig.sendMessage("slotLocked", rpgPlayer);
             return false;
         }
 
@@ -96,8 +95,7 @@ public abstract class AbstractSlotData{
                 String nowItemId = ItemManager.getItemId(slotData.itemStack);
                 //有一样的直接结束返回false
                 if(nowItemId != null && nowItemId.equals(itemId)) {
-                    String message = PlayerConfig.getMessage("slotItemRepeat", rpgPlayer);
-                    if(message != null) rpgPlayer.sendTopMessage(5, message);
+                    PlayerConfig.sendMessage("slotItemRepeat", rpgPlayer);
                     return false;
                 };
             }
@@ -105,8 +103,7 @@ public abstract class AbstractSlotData{
 
         SlotDefinition.LockRule lockRule = slotDefinition.getLockRule();
         if(lockRule != null && !canApplyLockRule(slotDefinition.getSlotId(), itemStack)){
-            String message = PlayerConfig.getMessage("lockTargetOccupied", rpgPlayer);
-            if(message != null) rpgPlayer.sendTopMessage(5, message);
+            PlayerConfig.sendMessage("lockTargetOccupied", rpgPlayer);
             return false;
         }
 
@@ -114,8 +111,7 @@ public abstract class AbstractSlotData{
         for(String requiredSlotId : slotDefinition.getRequiredSlots()){
             AbstractSlotData requiredSlot = rpgPlayer.getSlotDataMap().get(requiredSlotId);
             if(requiredSlot == null || requiredSlot.getItemStack().isAir()){
-                String message = PlayerConfig.getMessage("requiredSlotEmpty", rpgPlayer);
-                if(message != null) rpgPlayer.sendTopMessage(5, message);
+                PlayerConfig.sendMessage("requiredSlotEmpty", rpgPlayer);
                 return false;
             }
         }
@@ -129,8 +125,7 @@ public abstract class AbstractSlotData{
 
         Boolean value = JavaScript.executeInline(condition, contextBinding, Value::asBoolean);
         if(value == null || !value){
-            String message = PlayerConfig.getMessage("slotCondition", rpgPlayer);
-            if(message != null) rpgPlayer.sendTopMessage(5, message);
+            PlayerConfig.sendMessage("slotCondition", rpgPlayer);
             return false;
         }
         return true;

@@ -3,18 +3,20 @@ package org.qiuhua.server.module.party.config;
 import org.jetbrains.annotations.Nullable;
 import org.qiuhua.server.base.config.IConfig;
 import org.qiuhua.server.base.meta.IMeta;
-import org.qiuhua.server.module.placeholder.PlaceholderManager;
-import org.qiuhua.server.module.placeholder.PlaceholderString;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.FileUtils;
-import org.qiuhua.server.utils.yaml.ConfigurationSection;
 import org.qiuhua.server.utils.yaml.file.YamlConfiguration;
 
 import java.io.File;
-import java.util.HashMap;
+import java.util.Collection;
 import java.util.Map;
 
 public class PartyConfig implements IConfig {
+
+    /**
+     * 队伍模块消息配置，构造时自动加载 party/message.yml。
+     */
+    private static final PartyMessageConfig MESSAGE_CONFIG = new PartyMessageConfig();
 
     /**
      * 派对的大小
@@ -38,11 +40,6 @@ public class PartyConfig implements IConfig {
 
 
     /**
-     * 存储消息使用
-     */
-    public static Map<String, PlaceholderString> message = new HashMap<>();
-
-    /**
      * 重载配置
      */
     @Override
@@ -63,28 +60,44 @@ public class PartyConfig implements IConfig {
         inviteTime = config.getInt("InviteTime", 10);
         inviteCd = config.getInt("InviteCd", 60);
         inviteNearbyScanRadius = config.getDouble("InviteNearbyScanRadius", 64);
+    }
 
-        message.clear();
-        ConfigurationSection messageSection = config.getConfigurationSection("Message");
-        if(messageSection != null){
-            for(String key : messageSection.getKeys(false) ){
-                String m = messageSection.getString(key);
-                message.put(key, PlaceholderManager.string(m, ""));
-            }
-        }
+    /**
+     * 向玩家发送顶部消息。
+     * @param key 消息键
+     * @param rpgPlayer 接收消息的玩家
+     */
+    public static void sendMessage(String key, RPGPlayer rpgPlayer) {
+        MESSAGE_CONFIG.sendMessage(key, rpgPlayer);
+    }
+
+    /**
+     * 向玩家发送顶部消息。
+     * @param key 消息键
+     * @param rpgPlayer 接收消息的玩家
+     * @param variables 额外占位符变量
+     */
+    public static void sendMessage(String key, RPGPlayer rpgPlayer, Map<String, Object> variables) {
+        MESSAGE_CONFIG.sendMessage(key, rpgPlayer, variables);
+    }
+
+    /**
+     * 向一组玩家广播顶部消息。
+     * @param key 消息键
+     * @param contextPlayer 用于解析占位符的上下文玩家
+     * @param receivers 接收消息的玩家
+     */
+    public static void sendMessage(String key, RPGPlayer contextPlayer, Collection<? extends RPGPlayer> receivers) {
+        MESSAGE_CONFIG.sendMessage(key, contextPlayer, receivers);
     }
 
     @Nullable
     public static String getMessage(String key, RPGPlayer rpgPlayer, Map<String, Object> variables) {
-        PlaceholderString placeholderString = message.get(key);
-        if(placeholderString == null) return null;
-        return placeholderString.get(rpgPlayer, null, variables);
+        return MESSAGE_CONFIG.getMessage(key, rpgPlayer, variables);
     }
 
     @Nullable
     public static String getMessage(String key, RPGPlayer rpgPlayer) {
-        return getMessage(key, rpgPlayer, Map.of());
+        return MESSAGE_CONFIG.getMessage(key, rpgPlayer);
     }
-
-
 }

@@ -1,0 +1,6 @@
+#登录模块消息提示
+registerFail: "注册失败,请检查密码是否符合注册条件,长度4-16,只能使用字母、数字、下划线"
+registerSuccessful: "注册成功"
+#额外变量 <attempts> 密码剩余尝试次数
+loginFail: "登入失败,请检查密码是否正确,剩余尝试次数 <attempts>"
+loginSuccessful: "登入成功"

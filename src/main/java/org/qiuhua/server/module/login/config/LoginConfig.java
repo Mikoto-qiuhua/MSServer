@@ -4,22 +4,24 @@ import net.minestom.server.utils.TickUtils;
 import org.jetbrains.annotations.Nullable;
 import org.qiuhua.server.Main;
 import org.qiuhua.server.base.config.IConfig;
-import org.qiuhua.server.module.placeholder.PlaceholderManager;
-import org.qiuhua.server.module.placeholder.PlaceholderString;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.FileUtils;
 import org.qiuhua.server.utils.logger.MSLogger;
-import org.qiuhua.server.utils.yaml.ConfigurationSection;
 import org.qiuhua.server.utils.yaml.file.YamlConfiguration;
 
 import java.io.File;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 public class LoginConfig implements IConfig {
+
+    /**
+     * 登录模块消息配置，构造时自动加载 login/message.yml。
+     */
+    private static final LoginMessageConfig MESSAGE_CONFIG = new LoginMessageConfig();
+
     /**
      * 密码最小长度
      */
@@ -75,11 +77,6 @@ public class LoginConfig implements IConfig {
 
 
     /**
-     * 存储消息使用
-     */
-    public static Map<String, PlaceholderString> message = new HashMap<>();
-
-    /**
      * 重载配置
      */
     @Override
@@ -108,30 +105,34 @@ public class LoginConfig implements IConfig {
         timeout_attempt_wait = config.getInt("Timeout.attempt_wait", 5) * 1000;
 
         autoLoginIP = config.getStringList("AutoLoginIP");
-
-        message.clear();
-        ConfigurationSection messageSection = config.getConfigurationSection("Message");
-        if(messageSection != null){
-            for(String key : messageSection.getKeys(false) ){
-                String m = messageSection.getString(key);
-                message.put(key, PlaceholderManager.string(m, ""));
-            }
-        }
-
     }
 
+    /**
+     * 向玩家发送顶部消息。
+     * @param key 消息键
+     * @param rpgPlayer 接收消息的玩家
+     */
+    public static void sendMessage(String key, RPGPlayer rpgPlayer) {
+        MESSAGE_CONFIG.sendMessage(key, rpgPlayer);
+    }
 
-
+    /**
+     * 向玩家发送顶部消息。
+     * @param key 消息键
+     * @param rpgPlayer 接收消息的玩家
+     * @param variables 额外占位符变量
+     */
+    public static void sendMessage(String key, RPGPlayer rpgPlayer, Map<String, Object> variables) {
+        MESSAGE_CONFIG.sendMessage(key, rpgPlayer, variables);
+    }
 
     @Nullable
     public static String getMessage(String key, RPGPlayer rpgPlayer, Map<String, Object> variables) {
-        PlaceholderString placeholderString = message.get(key);
-        if(placeholderString == null) return null;
-        return placeholderString.get(rpgPlayer, null, variables);
+        return MESSAGE_CONFIG.getMessage(key, rpgPlayer, variables);
     }
 
     @Nullable
     public static String getMessage(String key, RPGPlayer rpgPlayer) {
-        return getMessage(key, rpgPlayer, Map.of());
+        return MESSAGE_CONFIG.getMessage(key, rpgPlayer);
     }
 }

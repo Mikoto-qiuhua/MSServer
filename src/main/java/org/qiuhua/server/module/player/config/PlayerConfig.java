@@ -2,8 +2,6 @@ package org.qiuhua.server.module.player.config;
 
 import org.jetbrains.annotations.Nullable;
 import org.qiuhua.server.base.config.IConfig;
-import org.qiuhua.server.module.placeholder.PlaceholderManager;
-import org.qiuhua.server.module.placeholder.PlaceholderString;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.module.player.slot.SlotDefinition;
 import org.qiuhua.server.module.player.slot.SlotType;
@@ -13,11 +11,15 @@ import org.qiuhua.server.utils.yaml.ConfigurationSection;
 import org.qiuhua.server.utils.yaml.file.YamlConfiguration;
 
 import java.io.File;
-import java.util.HashMap;
+import java.util.Collection;
 import java.util.Map;
 
 public class PlayerConfig implements IConfig {
 
+    /**
+     * 玩家模块消息配置，构造时自动加载 player/message.yml。
+     */
+    private static final PlayerMessageConfig MESSAGE_CONFIG = new PlayerMessageConfig();
 
     public static YamlConfiguration config;
 
@@ -50,11 +52,6 @@ public class PlayerConfig implements IConfig {
     public static int skillSlotCoolDown = 10;
 
     /**
-     * 玩家装备槽操作失败消息。
-     */
-    public static Map<String, PlaceholderString> message = new HashMap<>();
-
-    /**
      * 重载配置
      */
     @Override
@@ -78,14 +75,6 @@ public class PlayerConfig implements IConfig {
         defaultController = config.getString("DefaultController", "");
         skillSlotCoolDown = config.getInt("SkillSlotCoolDown", 10);
 
-        message.clear();
-        ConfigurationSection messageSection = config.getConfigurationSection("Message");
-        if(messageSection != null){
-            for(String key : messageSection.getKeys(false)){
-                message.put(key, PlaceholderManager.string(messageSection.getString(key), ""));
-            }
-        }
-
         //读取槽位
         SlotDefinition.slotDefinitionMap.clear();
         ConfigurationSection slotIdSection = config.getConfigurationSection("Slots");
@@ -107,6 +96,35 @@ public class PlayerConfig implements IConfig {
     }
 
     /**
+     * 向玩家发送顶部消息。
+     * @param key 消息键
+     * @param rpgPlayer 接收消息的玩家
+     */
+    public static void sendMessage(String key, RPGPlayer rpgPlayer){
+        MESSAGE_CONFIG.sendMessage(key, rpgPlayer);
+    }
+
+    /**
+     * 向玩家发送顶部消息。
+     * @param key 消息键
+     * @param rpgPlayer 接收消息的玩家
+     * @param variables 额外占位符变量
+     */
+    public static void sendMessage(String key, RPGPlayer rpgPlayer, Map<String, Object> variables){
+        MESSAGE_CONFIG.sendMessage(key, rpgPlayer, variables);
+    }
+
+    /**
+     * 向一组玩家广播顶部消息。
+     * @param key 消息键
+     * @param contextPlayer 用于解析占位符的上下文玩家
+     * @param receivers 接收消息的玩家
+     */
+    public static void sendMessage(String key, RPGPlayer contextPlayer, Collection<? extends RPGPlayer> receivers){
+        MESSAGE_CONFIG.sendMessage(key, contextPlayer, receivers);
+    }
+
+    /**
      * 获取玩家装备槽操作消息。
      * @param key 消息键
      * @param rpgPlayer 接收消息的玩家
@@ -114,15 +132,11 @@ public class PlayerConfig implements IConfig {
      */
     @Nullable
     public static String getMessage(String key, RPGPlayer rpgPlayer){
-        PlaceholderString placeholderString = message.get(key);
-        if(placeholderString == null) return null;
-        return placeholderString.get(rpgPlayer, null, Map.of());
+        return MESSAGE_CONFIG.getMessage(key, rpgPlayer);
     }
 
     @Nullable
-    public static String getMessage(String key, RPGPlayer rpgPlayer, Map<String, Object> map){
-        PlaceholderString placeholderString = message.get(key);
-        if(placeholderString == null) return null;
-        return placeholderString.get(rpgPlayer, null, map);
+    public static String getMessage(String key, RPGPlayer rpgPlayer, Map<String, Object> variables){
+        return MESSAGE_CONFIG.getMessage(key, rpgPlayer, variables);
     }
 }
