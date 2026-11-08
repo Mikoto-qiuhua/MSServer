@@ -283,7 +283,7 @@ public abstract class AbstractCommand extends Command {
         return Component.text()
                 .append(Component.text("▶ ").color(TextColor.fromHexString("#00fff6")))
                 .append(Component.text("/" + cmd + " " + command).color(TextColor.fromHexString("#55ff55"))
-                        .clickEvent(ClickEvent.suggestCommand("/" + cmd + " " + command))
+                        .clickEvent(ClickEvent.runCommand("/" + cmd + " " + command))
                         .hoverEvent(HoverEvent.showText(Component.text("点击输入命令: /" + cmd + " " + command)
                                 .color(TextColor.fromHexString("#ffffff")))))
                 .append(Component.text(" - ").color(TextColor.fromHexString("#555555")))

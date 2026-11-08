@@ -295,7 +295,6 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
 
         slotData.take();
         refreshSlotLocks();
-
         PlayerEquipEvent.Changed playerEquipChangedEvent = new PlayerEquipEvent.Changed(this, slotData, playerEquipEvent.getItemStack());
         MinecraftServer.getGlobalEventHandler().call(playerEquipChangedEvent);
 

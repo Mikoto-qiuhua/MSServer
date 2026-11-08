@@ -1,12 +1,13 @@
 package org.qiuhua.server.base.loot.loots;
 
 import lombok.Getter;
+import net.minestom.server.MinecraftServer;
 import net.minestom.server.inventory.TransactionOption;
 import net.minestom.server.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 import org.qiuhua.server.base.loot.AbstractLoot;
 import org.qiuhua.server.base.loot.LootType;
-import org.qiuhua.server.base.loot.entity.DropItemEntity;
+import org.qiuhua.server.base.loot.event.LootItemAddToInventoryFailedEvent;
 import org.qiuhua.server.module.itemlib.ItemBuildContext;
 import org.qiuhua.server.module.itemlib.ItemManager;
 import org.qiuhua.server.module.itemlib.node.NodeResolutionContext;
@@ -117,12 +118,15 @@ public class ItemLoot extends AbstractLoot {
             if(!rpgPlayer.isOnline()){
                 return false;
             }
-            //如果还有无法添加到背包的物品 那就安排掉落在地面
-            List<ItemStack> remainingItems = rpgPlayer.getInventory().addItemStacks(itemStackList, TransactionOption.ALL);
-            remainingItems.forEach(stack -> {
-                DropItemEntity dropItemEntity = new DropItemEntity(stack, Set.of(rpgPlayer));
-                dropItemEntity.setInstance(rpgPlayer.getInstance(), rpgPlayer.getPosition());
-            });
+            //背包无法容纳全部战利品时通知监听器处理剩余物品
+            List<ItemStack> remainingItems = rpgPlayer.getInventory()
+                    .addItemStacks(itemStackList, TransactionOption.ALL)
+                    .stream()
+                    .filter(itemStack -> !itemStack.isAir())
+                    .toList();
+            if(!remainingItems.isEmpty()) {
+                MinecraftServer.getGlobalEventHandler().call(new LootItemAddToInventoryFailedEvent(rpgPlayer, remainingItems));
+            }
             return true;
         }
     }

@@ -5,6 +5,7 @@ import com.ezylang.evalex.Expression;
 import com.ezylang.evalex.config.ExpressionConfiguration;
 import com.ezylang.evalex.parser.ParseException;
 import org.qiuhua.server.utils.logger.MSLogger;
+import org.qiuhua.server.utils.script.evalex.function.RandIntFunction;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -14,13 +15,21 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class EvalExUtil {
 
+    public static final ExpressionConfiguration CONFIGURATION = ExpressionConfiguration.defaultConfiguration()
+            .withAdditionalFunctions(
+                            Map.entry(
+                                    "RAND_INT", new RandIntFunction()
+                            )
+
+                    );
+
     private static final Map<String, Expression> expressionCache = new ConcurrentHashMap<>();
 
     public static double evalEvalEx(String formula, Map<String, Object> variables) {
         if (formula == null || formula.isEmpty()) return 0.0;
-        Expression expr = expressionCache.computeIfAbsent(formula, Expression::new);
+        Expression expr = expressionCache.computeIfAbsent(formula, f -> new Expression(f, CONFIGURATION));
         try {
-            return expr.withValues(filterUsedValues(expr, variables)).evaluate().getNumberValue().doubleValue();
+            return expr.copy().withValues(filterUsedValues(expr, variables)).evaluate().getNumberValue().doubleValue();
         } catch (EvaluationException | ParseException e) {
             MSLogger.error("计算错误 {}", e, formula);
             return 0.0;

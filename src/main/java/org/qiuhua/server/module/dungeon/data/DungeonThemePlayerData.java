@@ -5,6 +5,7 @@ import lombok.Setter;
 import org.qiuhua.server.base.dungeon.AbstractDungeonTheme;
 import org.qiuhua.server.module.dungeon.DungeonManager;
 import org.qiuhua.server.module.dungeon.config.DungeonConfig;
+import org.qiuhua.server.module.dungeon.entry.DungeonEntryLimitType;
 import org.qiuhua.server.utils.FixedSizeQueue;
 import org.qiuhua.server.utils.logger.MSLogger;
 
@@ -78,7 +79,7 @@ public class DungeonThemePlayerData {
         this.periodClears = periodClears;
         this.totalClears = totalClears;
         this.totalAttempts = totalAttempts;
-        if(records != null) records.forEach(dungeon_Records::add);
+        if(records != null) records.forEach(dungeon_Records::addLast);
     }
 
 
@@ -113,6 +114,7 @@ public class DungeonThemePlayerData {
     public boolean hasEntryTimes(){
         syncPeriod();
         AbstractDungeonTheme dungeonTheme = DungeonManager.themeMap.get(themId);
+        if(dungeonTheme.getDungeonEntryLimit().getType() == DungeonEntryLimitType.NONE) return true;
         int total = dungeonTheme.getDungeonEntryLimit().getTotal();
         return periodClears < total;
     }
@@ -152,7 +154,7 @@ public class DungeonThemePlayerData {
      * @param recordId 地牢对局 UUID
      */
     public void addDungeonRecord(UUID recordId){
-        if(recordId != null) dungeon_Records.add(recordId);
+        if(recordId != null) dungeon_Records.addFirst(recordId);
     }
 
 }

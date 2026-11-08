@@ -9,36 +9,79 @@ import net.minestom.server.command.builder.arguments.ArgumentType;
 import net.minestom.server.command.builder.arguments.number.ArgumentInteger;
 import net.minestom.server.command.builder.suggestion.SuggestionEntry;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.minestom.server.entity.GameMode;
 import org.qiuhua.server.base.command.AbstractCommand;
 import org.qiuhua.server.module.dungeon.DungeonManager;
 import org.qiuhua.server.module.dungeon.DungeonResult;
 import org.qiuhua.server.module.dungeon.data.DungeonThemePlayerData;
+import org.qiuhua.server.module.dungeon.entry.DungeonEntryLimitType;
 import org.qiuhua.server.module.dungeon.ui.DungeonMainUi;
 import org.qiuhua.server.module.party.PartyData;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.module.world.instance.DungeonWorldInstance;
+import org.qiuhua.server.utils.logger.MSLogger;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 public class DungeonCommand extends AbstractCommand {
-
-
-
-
 
     public DungeonCommand() {
         super("DungeonServer", "dungeon");
         addCommand(new Create(), "开始指定地牢");
         addCommand(new Info(), "查询自身/指定玩家地牢挑战数据");
+        addCommand(new History(), "查询自身指定主题的地牢历史记录");
         addCommand(new Finish(), "设置地牢结算状态");
         addCommand("open", "打开地牢界面", ((commandSender, commandContext) -> {
             if(commandSender instanceof RPGPlayer rpgPlayer){
                 DungeonMainUi.open(rpgPlayer);
             }
         }));
+    }
+
+    private static class History extends Command {
+        public History(){
+            super("history");
+            ArgumentString themeId = ArgumentType.String("themeId");
+            themeId.setSuggestionCallback((sender, context, suggestion) ->
+                    DungeonManager.themeMap.keySet().forEach(key -> suggestion.addEntry(new SuggestionEntry("\"" + key + "\""))));
+            ArgumentString recordId = ArgumentType.String("recordId");
+            recordId.setDefaultValue("");
+            addSyntax((sender, context) -> {
+                if(!(sender instanceof RPGPlayer player)) return;
+                String theme = context.get(themeId);
+                String selectedRecord = context.get(recordId);
+                if(!selectedRecord.isEmpty()){
+                    try{
+                        UUID runId = UUID.fromString(selectedRecord);
+                        DungeonManager.openDungeonRecord(player, runId).exceptionally(exception -> {
+                            MSLogger.error(player, "查询地牢记录 {} 失败", exception, runId);
+                            return null;
+                        });
+                    }catch(IllegalArgumentException exception){
+                        MSLogger.warn(player, "输入无效的地牢记录 UUID: {}", selectedRecord);
+                    }
+                    return;
+                }
+                DungeonThemePlayerData data = player.getDungeonThemeDataMap().get(theme);
+                if(data == null){
+                    MSLogger.warn(player, "查询地牢主题 {} 历史记录,但没有该主题数据", theme);
+                    return;
+                }
+                List<UUID> records = data.getDungeonRecords();
+                player.sendMessage(Component.text("地牢主题 " + theme + " 最近记录:", NamedTextColor.GOLD));
+                for(int index = 0; index < records.size(); index++){
+                    UUID id = records.get(index);
+                    player.sendMessage(Component.text("[" + (index + 1) + "] " + id, NamedTextColor.AQUA)
+                            .clickEvent(ClickEvent.runCommand("/dungeon history " + theme + " " + id))
+                            .hoverEvent(HoverEvent.showText(Component.text("点击查看该场地牢数据"))));
+                }
+            }, themeId, recordId);
+        }
     }
 
 
@@ -114,7 +157,9 @@ public class DungeonCommand extends AbstractCommand {
             var theme = DungeonManager.themeMap.get(themeId);
             if(theme == null) return null;
 
-            String entryLimit = theme.getDungeonEntryLimit().getType() + " "
+            String entryLimit = theme.getDungeonEntryLimit().getType() == DungeonEntryLimitType.NONE
+                    ? "无限制"
+                    : theme.getDungeonEntryLimit().getType() + " "
                     + data.getPeriodClears() + "/" + theme.getDungeonEntryLimit().getTotal();
             return Component.text()
                     .append(Component.text("地牢主题: ", NamedTextColor.GRAY))

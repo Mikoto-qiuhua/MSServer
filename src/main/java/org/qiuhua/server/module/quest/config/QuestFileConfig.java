@@ -20,10 +20,10 @@ public class QuestFileConfig implements IConfig{
     public void load(){
         QuestManager.questTemplate.clear();
         //如果文件夹不在 才生成
-        if (!(new File(FileUtils.getDataFolder() , "quest/示例任务.yml").exists())){
-            FileUtils.saveResource("quest/示例任务.yml", false);
+        if (!(new File(FileUtils.getDataFolder() , "quest/quests").exists())){
+            FileUtils.saveResource("quest/quests/示例任务.yml", false);
         }
-        Map<String, YamlConfiguration> map = FileUtils.loadFiles("quest");
+        Map<String, YamlConfiguration> map = FileUtils.loadFiles("quest/quests");
         map.forEach((key, config) -> {
             if(QuestManager.questTemplate.containsKey(key)){
                 MSLogger.warn("出现了重名的任务 {} 请注意修改,本次将越过该配置读取", key);

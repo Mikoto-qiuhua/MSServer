@@ -118,4 +118,11 @@ public class PlayerConfig implements IConfig {
         if(placeholderString == null) return null;
         return placeholderString.get(rpgPlayer, null, Map.of());
     }
+
+    @Nullable
+    public static String getMessage(String key, RPGPlayer rpgPlayer, Map<String, Object> map){
+        PlaceholderString placeholderString = message.get(key);
+        if(placeholderString == null) return null;
+        return placeholderString.get(rpgPlayer, null, map);
+    }
 }

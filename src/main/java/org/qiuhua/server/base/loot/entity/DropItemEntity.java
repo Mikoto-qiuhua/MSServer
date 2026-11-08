@@ -52,7 +52,6 @@ public class DropItemEntity extends ItemEntity {
         this.viewerPlayers = viewerPlayers;
         setPickupDelay(Duration.of(20, TimeUnit.SERVER_TICK));
         setAutoViewable(false);
-        viewerPlayers.forEach(this::addViewer);
     }
 
     public DropItemEntity(ItemStack itemStack) {
@@ -64,7 +63,10 @@ public class DropItemEntity extends ItemEntity {
 
     @Override
     public @NotNull CompletableFuture<Void> setInstance(@NotNull Instance instance, @NotNull Pos spawnPosition){
-        return super.setInstance(instance, spawnPosition).thenRun(this::applyRandomVelocity);
+        return super.setInstance(instance, spawnPosition).thenRun(()->{
+            viewerPlayers.forEach(this::addViewer);
+            applyRandomVelocity();
+        });
     }
 
 

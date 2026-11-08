@@ -13,6 +13,7 @@ DefaultModel: "player/default_model"
 DefaultController: "玩家基础控制器"
 
 Message:
+  levelUp: "<levelId> 等级提升至 <caster.level>"
   slotLocked: "该槽位已被锁定,无法操作"
   slotCondition: "该物品不满足槽位条件"
   lockTargetOccupied: "被锁定槽位已有物品,无法装备"

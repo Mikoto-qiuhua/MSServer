@@ -3,10 +3,9 @@ package org.qiuhua.server.utils;
 import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
-import java.util.Queue;
 
 public class FixedSizeQueue<T> {
-    private final Queue<T> queue = new LinkedList<>();
+    private final LinkedList<T> queue = new LinkedList<>();
     private final int maxSize;
 
     public FixedSizeQueue(int maxSize) {
@@ -20,6 +19,28 @@ public class FixedSizeQueue<T> {
             queue.poll(); // 移除队头（最早添加的）
         }
         queue.offer(element);
+    }
+
+    /**
+     * 在队首添加元素，超出容量时移除队尾元素。
+     * @param element 新元素
+     */
+    public void addFirst(T element) {
+        if (queue.size() == maxSize) {
+            queue.removeLast();
+        }
+        queue.addFirst(element);
+    }
+
+    /**
+     * 在队尾添加元素，超出容量时移除队尾元素。
+     * @param element 新元素
+     */
+    public void addLast(T element) {
+        if (queue.size() == maxSize) {
+            queue.removeLast();
+        }
+        queue.addLast(element);
     }
 
     //获取当前所有元素（按添加顺序）

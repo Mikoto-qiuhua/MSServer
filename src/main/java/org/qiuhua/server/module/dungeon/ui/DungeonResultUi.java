@@ -83,8 +83,17 @@ public class DungeonResultUi implements IConfig {
 
 
 
-    public static void open(RPGPlayer rpgPlayer){
-        arcartXUI.open(rpgPlayer, ()->{
+
+    /**
+     * 为玩家打开指定地牢历史记录。
+     * @param rpgPlayer 查看记录的玩家
+     * @param dungeonStats 地牢记录
+     */
+    public static void open(RPGPlayer rpgPlayer, DungeonStats dungeonStats){
+        Map<String, Object> packet = createBasePacket(dungeonStats);
+        addPlayerPacketData(packet, rpgPlayer, dungeonStats);
+        arcartXUI.open(rpgPlayer, () ->{
+            sendDungeonResultPacket(rpgPlayer, dungeonStats, true);
         });
     }
 
@@ -93,6 +102,7 @@ public class DungeonResultUi implements IConfig {
      * 用来作为查看历史地牢数据用的
      *
      * Map
+     *      playback 是否是查看回放
      *      uuid 当前对局uuid
      *      startTime 开始的时间
      *      finishTime 结束的时间
@@ -114,44 +124,49 @@ public class DungeonResultUi implements IConfig {
      *
      *
      * @param rpgPlayer
+     * @param dungeonStats
+     * @param playback 是否是回看模式
      */
-    public static void sendDungeonResultPacket(RPGPlayer rpgPlayer, DungeonStats dungeonStats){
+    public static void sendDungeonResultPacket(RPGPlayer rpgPlayer, DungeonStats dungeonStats, boolean playback){
+        Map<String, Object> packet = createBasePacket(dungeonStats);
+        packet.put("playback", playback);
+        addPlayerPacketData(packet, rpgPlayer, dungeonStats);
+        arcartXUI.sendPacket(rpgPlayer, new BasePacket(200, "DungeonResultPacket", packet));
+    }
+
+    private static Map<String, Object> createBasePacket(DungeonStats dungeonStats){
         Map<String, Object> packet = new HashMap<>();
-        //先收集全局数据
+        packet.put("playback", false);
         packet.put("uuid", dungeonStats.getUuid());
         packet.put("startTime", TimeUtils.format(TimeUtils.ofTimestamp(dungeonStats.getStartTime()), TimeUtils.CN_DATETIME_PATTERN));
         packet.put("finishTime", TimeUtils.format(TimeUtils.ofTimestamp(dungeonStats.getFinishTime()), TimeUtils.CN_DATETIME_PATTERN));
-        long time = dungeonStats.getFinishTime()-dungeonStats.getStartTime();
-        packet.put("time", TimeUtils.formatChineseDuration(time));
+        packet.put("time", TimeUtils.formatChineseDuration(dungeonStats.getFinishTime() - dungeonStats.getStartTime()));
         packet.put("result", dungeonStats.getDungeonResult());
         packet.put("templateId", dungeonStats.getTemplateId());
         packet.put("themeId", dungeonStats.getThemeId());
         packet.put("depth", dungeonStats.getDepth());
         packet.put("dungeonStats", dungeonStats.getTeamStatsSnapshot());
 
-        //处理每个玩家的参与情况
         List<Map<String, Object>> participatingPlayer = new ArrayList<>();
-        dungeonStats.getParticipatingPlayerMap().forEach((k,v)->{
-           Map<String, Object> map = new HashMap<>();
-           map.put("uuid", k);
-           map.put("name", v.username());
-           map.put("online", v.online());
-           participatingPlayer.add(map);
+        dungeonStats.getParticipatingPlayerMap().forEach((uuid, playerStats) -> {
+            Map<String, Object> player = new HashMap<>();
+            player.put("uuid", uuid);
+            player.put("name", playerStats.username());
+            player.put("online", playerStats.online());
+            participatingPlayer.add(player);
         });
         packet.put("participatingPlayer", participatingPlayer);
+        return packet;
+    }
 
-        //玩家个人总结
-        packet.put("playerStats", dungeonStats.getPlayerStatsSnapshot(rpgPlayer.getUuid()));
-        //玩家获取的物品列表
-        List<ItemStack> items = dungeonStats.getPlayerItemStats(rpgPlayer.getUuid());
+    private static void addPlayerPacketData(Map<String, Object> packet, RPGPlayer player, DungeonStats dungeonStats){
+        packet.put("playerStats", dungeonStats.getPlayerStatsSnapshot(player.getUuid()));
         List<String> itemNames = new ArrayList<>();
-        items.forEach((item)->{
-            if(item == null || item.isAir()) return;
+        for(ItemStack item : dungeonStats.getPlayerItemStats(player.getUuid())){
+            if(item == null || item.isAir()) continue;
             itemNames.add(ItemSerializer.serialize(item));
-        });
+        }
         packet.put("playerItems", itemNames);
-
-        arcartXUI.sendPacket(rpgPlayer, new BasePacket(200, "DungeonResultPacket", packet));
     }
 
 
@@ -160,144 +175,16 @@ public class DungeonResultUi implements IConfig {
         DungeonStats dungeonStats = dungeonWorldInstance.getDungeonStats();
         if(dungeonStats == null) return;
         Set<Player> rpgPlayers = dungeonWorldInstance.getPlayers();
-
-        Map<String, Object> packet = new HashMap<>();
-        //先收集全局数据
-        packet.put("uuid", dungeonStats.getUuid());
-        packet.put("startTime", TimeUtils.format(TimeUtils.ofTimestamp(dungeonStats.getStartTime()), TimeUtils.CN_DATETIME_PATTERN));
-        packet.put("finishTime", TimeUtils.format(TimeUtils.ofTimestamp(dungeonStats.getFinishTime()), TimeUtils.CN_DATETIME_PATTERN));
-        long time = dungeonStats.getFinishTime()-dungeonStats.getStartTime();
-        packet.put("time", TimeUtils.formatChineseDuration(time));
-        packet.put("result", dungeonStats.getDungeonResult());
-        packet.put("templateId", dungeonStats.getTemplateId());
-        packet.put("themeId", dungeonStats.getThemeId());
-        packet.put("depth", dungeonStats.getDepth());
-        packet.put("dungeonStats", dungeonStats.getTeamStatsSnapshot());
-
-        //处理每个玩家的参与情况
-        List<Map<String, Object>> participatingPlayer = new ArrayList<>();
-        dungeonStats.getParticipatingPlayerMap().forEach((k,v)->{
-            Map<String, Object> map = new HashMap<>();
-            map.put("uuid", k);
-            map.put("name", v.username());
-            map.put("online", v.online());
-            participatingPlayer.add(map);
-        });
-        packet.put("participatingPlayer", participatingPlayer);
+        Map<String, Object> basePacket = createBasePacket(dungeonStats);
 
         rpgPlayers.forEach((player)->{
             RPGPlayer rpgPlayer = (RPGPlayer)player;
-            Map<String, Object> packetCopy = new HashMap<>(packet);
-
-            //玩家个人总结
-            packetCopy.put("playerStats", dungeonStats.getPlayerStatsSnapshot(rpgPlayer.getUuid()));
-            //玩家获取的物品列表
-            List<ItemStack> items = dungeonStats.getPlayerItemStats(rpgPlayer.getUuid());
-            List<String> itemNames = new ArrayList<>();
-            items.forEach((item)->{
-                if(item == null || item.isAir()) return;
-                itemNames.add(ItemSerializer.serialize(item));
-            });
-            packetCopy.put("playerItems", itemNames);
+            Map<String, Object> packet = new HashMap<>(basePacket);
+            addPlayerPacketData(packet, rpgPlayer, dungeonStats);
             arcartXUI.open(rpgPlayer, ()->{
-                arcartXUI.sendPacket(rpgPlayer, new BasePacket(200, "DungeonResultPacket", packetCopy));
+                arcartXUI.sendPacket(rpgPlayer, new BasePacket(200, "DungeonResultPacket", packet));
             });
         });
     }
-
-
-    private static DungeonStats createDungeonStats(RPGPlayer rpgPlayer) {
-        long finishTime = System.currentTimeMillis();
-        long startTime = finishTime - 18 * 60 * 1000L - 37 * 1000L;
-        UUID playerId = rpgPlayer.getUuid();
-        UUID teammateId = UUID.randomUUID();
-        UUID offlinePlayerId = UUID.randomUUID();
-
-        Map<String, Long> teamStats = new LinkedHashMap<>();
-        teamStats.put("score", 12860L);
-        teamStats.put("kill:total", 47L);
-        teamStats.put("kill:zombie", 18L);
-        teamStats.put("kill:skeleton", 12L);
-        teamStats.put("kill:spider", 9L);
-        teamStats.put("kill:elite_guardian", 8L);
-        teamStats.put("gather:arcane_crystal", 36L);
-        teamStats.put("gather:shadow_herb", 24L);
-        teamStats.put("exp", 4860L);
-        teamStats.put("damage_dealt", 186420L);
-        teamStats.put("damage_taken", 42380L);
-
-        Map<UUID, Map<String, Long>> playerStats = new LinkedHashMap<>();
-        Map<String, Long> currentPlayerStats = new LinkedHashMap<>();
-        currentPlayerStats.put("score", 5240L);
-        currentPlayerStats.put("kill:total", 21L);
-        currentPlayerStats.put("kill:zombie", 8L);
-        currentPlayerStats.put("kill:skeleton", 5L);
-        currentPlayerStats.put("kill:spider", 4L);
-        currentPlayerStats.put("kill:elite_guardian", 4L);
-        currentPlayerStats.put("gather:arcane_crystal", 16L);
-        currentPlayerStats.put("gather:shadow_herb", 8L);
-        currentPlayerStats.put("exp", 1920L);
-        currentPlayerStats.put("damage_dealt", 82460L);
-        currentPlayerStats.put("damage_taken", 16800L);
-        playerStats.put(playerId, currentPlayerStats);
-
-        Map<String, Long> teammateStats = new LinkedHashMap<>();
-        teammateStats.put("score", 4680L);
-        teammateStats.put("kill:total", 17L);
-        teammateStats.put("kill:zombie", 6L);
-        teammateStats.put("kill:skeleton", 5L);
-        teammateStats.put("kill:spider", 3L);
-        teammateStats.put("kill:elite_guardian", 3L);
-        teammateStats.put("gather:arcane_crystal", 12L);
-        teammateStats.put("gather:shadow_herb", 10L);
-        teammateStats.put("exp", 1640L);
-        teammateStats.put("damage_dealt", 64120L);
-        teammateStats.put("damage_taken", 13700L);
-        playerStats.put(teammateId, teammateStats);
-
-        Map<String, Long> offlinePlayerStats = new LinkedHashMap<>();
-        offlinePlayerStats.put("score", 2940L);
-        offlinePlayerStats.put("kill:total", 9L);
-        offlinePlayerStats.put("kill:zombie", 4L);
-        offlinePlayerStats.put("kill:skeleton", 2L);
-        offlinePlayerStats.put("kill:spider", 2L);
-        offlinePlayerStats.put("kill:elite_guardian", 1L);
-        offlinePlayerStats.put("gather:arcane_crystal", 8L);
-        offlinePlayerStats.put("gather:shadow_herb", 6L);
-        offlinePlayerStats.put("exp", 1300L);
-        offlinePlayerStats.put("damage_dealt", 39840L);
-        offlinePlayerStats.put("damage_taken", 11880L);
-        playerStats.put(offlinePlayerId, offlinePlayerStats);
-
-        Map<UUID, DungeonStats.PlayerStats> participatingPlayers = new LinkedHashMap<>();
-        participatingPlayers.put(playerId, new DungeonStats.PlayerStats(rpgPlayer.getUsername(), true));
-        participatingPlayers.put(teammateId, new DungeonStats.PlayerStats("DungeonHealer", true));
-        participatingPlayers.put(offlinePlayerId, new DungeonStats.PlayerStats("OfflineRanger", false));
-
-        Map<UUID, List<ItemStack>> playerItemStats = new LinkedHashMap<>();
-        playerItemStats.put(playerId, List.of(
-                ItemStack.of(Material.DIAMOND, 3),
-                ItemStack.of(Material.GOLD_INGOT, 12)));
-        playerItemStats.put(teammateId, List.of(
-                ItemStack.of(Material.EMERALD, 5),
-                ItemStack.of(Material.IRON_INGOT, 24)));
-        playerItemStats.put(offlinePlayerId, java.util.List.of(
-                ItemStack.of(Material.AMETHYST_SHARD, 8)));
-
-        return new DungeonStats(
-                UUID.randomUUID(),
-                "ashen_crypt",
-                "forgotten_realm",
-                7,
-                startTime,
-                finishTime,
-                DungeonResult.SUCCESS,
-                teamStats,
-                playerStats,
-                participatingPlayers,
-                playerItemStats);
-
-    }
-
 
 }

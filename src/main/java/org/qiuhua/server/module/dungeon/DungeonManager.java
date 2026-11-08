@@ -11,6 +11,7 @@ import org.qiuhua.server.module.dungeon.config.DungeonThemeFileConfig;
 import org.qiuhua.server.module.dungeon.database.DungeonRecordRepository;
 import org.qiuhua.server.module.dungeon.data.DungeonThemePlayerData;
 import org.qiuhua.server.module.dungeon.database.DungeonThemePlayerDataModule;
+import org.qiuhua.server.module.dungeon.listener.DungeonListener;
 import org.qiuhua.server.module.dungeon.template.DungeonTemplate;
 import org.qiuhua.server.module.dungeon.theme.DungeonDepthInfoTemplate;
 import org.qiuhua.server.module.dungeon.ui.DungeonMainHUD;
@@ -57,10 +58,10 @@ public class DungeonManager {
         ConfigManager.loadConfig("dungeon", "main_ui", new DungeonMainUi());
         ConfigManager.loadConfig("dungeon", "main_hud", new DungeonMainHUD());
         ConfigManager.loadConfig("dungeon", "result_ui", new DungeonResultUi());
+        new DungeonListener();
         new DungeonCommand();
         DatabaseManager.register(dungeonRecordRepository);
         DatabaseManager.register(new DungeonThemePlayerDataModule());
-
     }
 
     /**
@@ -85,6 +86,25 @@ public class DungeonManager {
     public static CompletableFuture<Void> saveDungeonRecord(DungeonStats stats){
         dungeon_Records.put(stats.getUuid(), stats);
         return dungeonRecordRepository.save(stats);
+    }
+
+    /**
+     * 加载并为指定玩家打开一条地牢历史记录。
+     * @param player 查看记录的玩家
+     * @param runId 地牢对局 UUID
+     * @return 记录加载结果；记录不存在时结果为 null
+     */
+    public static CompletableFuture<DungeonStats> openDungeonRecord(RPGPlayer player, UUID runId){
+        return loadDungeonRecord(runId).thenApply(stats -> {
+            player.scheduler().scheduleNextTick(() -> {
+                if(stats == null){
+                    MSLogger.warn(player, "请求查看地牢记录 {},但记录不存在", runId);
+                    return;
+                }
+                DungeonResultUi.open(player, stats);
+            });
+            return stats;
+        });
     }
 
     /**

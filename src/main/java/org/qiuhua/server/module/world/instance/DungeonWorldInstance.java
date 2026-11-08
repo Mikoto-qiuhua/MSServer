@@ -286,10 +286,10 @@ public class DungeonWorldInstance extends AbstractWorldInstance {
     private void startFinished(){
         MSLogger.debug("地牢 {} 状态推进 {} -> {}", getDimensionName(), dungeonState, DungeonState.FINISHED);
         dungeonState = DungeonState.FINISHED;
-
         if(dungeonSettlement.getDungeonResult() != DungeonResult.SUCCESS){
             MSLogger.debug(partyData.getOwner(), "的派对通关地牢 {} 失败,深度 {}", dungeonTheme.getThemeId(), depth);
             DungeonResultUi.open(this);
+            saveDungeonRecord();
             return;
         }
 
@@ -325,7 +325,13 @@ public class DungeonWorldInstance extends AbstractWorldInstance {
             }
         });
         DungeonResultUi.open(this);
-        //将本次通关的数据写入到记录中
+        saveDungeonRecord();
+    }
+
+    /**
+     * 保存本次地牢结算记录。
+     */
+    private void saveDungeonRecord(){
         DungeonManager.saveDungeonRecord(dungeonStats).exceptionally(exception -> {
             MSLogger.error("地牢 {} 记录保存失败", exception, getUuid());
             return null;

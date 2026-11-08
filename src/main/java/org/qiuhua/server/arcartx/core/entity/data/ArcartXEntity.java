@@ -335,6 +335,11 @@ public class ArcartXEntity {
      */
     public void startSeenBy(RPGPlayer target) {
 
+        //如果是npc实体 则发送ady实体加入包
+        if(entity.getEntityType() == EntityType.MANNEQUIN){
+            NetworkMessageSender.sendAdyeshachJoin(target, uuid);
+        }
+
         //设置实体模型；子类可覆盖以发送完整状态
         sendModelOnStartSeenBy(target);
         //设置实体大小
@@ -370,10 +375,6 @@ public class ArcartXEntity {
             NetworkMessageSender.setEntityHitBoxHide(target, uuid, true);
         }
 
-        //如果是npc实体 则发送ady实体加入包
-        if(entity.getEntityType() == EntityType.MANNEQUIN){
-            NetworkMessageSender.sendAdyeshachJoin(target, uuid);
-        }
     }
 
     /**
