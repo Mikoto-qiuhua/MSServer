@@ -18,6 +18,7 @@ public class RPGPlayerProvider implements PlayerProvider {
     static {
         ConfigManager.loadConfig("player", "level", new LevelConfig());
         ConfigManager.loadConfig("player", "config", new PlayerConfig());
+        PlayerConfig.loadMessageConfig();
         ConfigManager.loadConfig("player", "backpackUi", new PlayerBackpackUi());
         ConfigManager.loadConfig("player", "hud", new PlayerMainHUD());
         new PlayerCommand();

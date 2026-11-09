@@ -3,6 +3,7 @@ package org.qiuhua.server.module.login.config;
 import net.minestom.server.utils.TickUtils;
 import org.jetbrains.annotations.Nullable;
 import org.qiuhua.server.Main;
+import org.qiuhua.server.base.config.ConfigManager;
 import org.qiuhua.server.base.config.IConfig;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.FileUtils;
@@ -18,7 +19,7 @@ import java.util.Map;
 public class LoginConfig implements IConfig {
 
     /**
-     * 登录模块消息配置，构造时自动加载 login/message.yml。
+     * 登录模块消息配置，消息文件为 login/message.yml。
      */
     private static final LoginMessageConfig MESSAGE_CONFIG = new LoginMessageConfig();
 
@@ -105,6 +106,13 @@ public class LoginConfig implements IConfig {
         timeout_attempt_wait = config.getInt("Timeout.attempt_wait", 5) * 1000;
 
         autoLoginIP = config.getStringList("AutoLoginIP");
+    }
+
+    /**
+     * 注册并加载登录消息配置，由登录模块初始化流程调用。
+     */
+    public static void loadMessageConfig() {
+        ConfigManager.loadConfig("login", "message", MESSAGE_CONFIG);
     }
 
     /**

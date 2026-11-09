@@ -53,6 +53,7 @@ public class DungeonManager {
      */
     public static void init(){
         ConfigManager.loadConfig("dungeon", "config", new DungeonConfig());
+        DungeonConfig.loadMessageConfig();
         ConfigManager.loadConfig("dungeon", "themes", new DungeonThemeFileConfig());
         ConfigManager.loadConfig("dungeon", "templates", new DungeonTemplateFileConfig());
         ConfigManager.loadConfig("dungeon", "main_ui", new DungeonMainUi());

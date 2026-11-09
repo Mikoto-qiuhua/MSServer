@@ -42,6 +42,7 @@ public class LoginManager {
     public static void init(){
         EventListenerRegistry.LOWEST.addChild(loginNode);
         ConfigManager.loadConfig("login", "config", new LoginConfig());
+        LoginConfig.loadMessageConfig();
         ConfigManager.loadConfig("login", "ui", new LoginMainUi());
         new LoginListener();
         DatabaseManager.register(new LoginDataModule());

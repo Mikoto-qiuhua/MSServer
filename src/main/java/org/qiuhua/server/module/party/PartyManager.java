@@ -10,6 +10,7 @@ public class PartyManager {
 
     public static void init() {
         ConfigManager.loadConfig("party", "config", new PartyConfig());
+        PartyConfig.loadMessageConfig();
         ConfigManager.loadConfig("party", "main_hud", new PartyMainHUD());
         new PartyCommand();
         new PartyListener();

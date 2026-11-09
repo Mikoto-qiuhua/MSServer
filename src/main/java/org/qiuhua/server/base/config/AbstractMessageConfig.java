@@ -15,15 +15,15 @@ import java.util.Map;
 
 /**
  * 模块消息配置基类。
- * <p>消息统一存放在 {@code <namespace>/message.yml}，不再占用模块 {@code config.yml} 的顶层 Message 键。</p>
- * <p>子类构造时传入命名空间，基类会自动注册并加载对应的消息文件。</p>
+ * <p>消息统一存放在 {@code <path>/message.yml}，不再占用模块 {@code config.yml} 的顶层 Message 键。</p>
+ * <p>子类构造时只传入模块目录路径，消息文件交由模块管理器在初始化时注册加载。</p>
  */
 public abstract class AbstractMessageConfig implements IConfig {
 
     /**
-     * 消息文件所属的模块命名空间。
+     * 消息文件所在目录路径。
      */
-    private final String namespace;
+    private final String path;
 
     /**
      * 已编译的消息模板。
@@ -31,13 +31,12 @@ public abstract class AbstractMessageConfig implements IConfig {
     private final Map<String, PlaceholderString> messages = new HashMap<>();
 
     /**
-     * 创建消息配置并自动加载。
+     * 创建消息配置。
      *
-     * @param namespace 模块命名空间，同时作为消息文件所在目录
+     * @param path 模块目录路径，消息文件自动拼接为 {@code path/message.yml}
      */
-    protected AbstractMessageConfig(String namespace) {
-        this.namespace = namespace;
-        ConfigManager.loadConfig(namespace, "message", this);
+    protected AbstractMessageConfig(String path) {
+        this.path = path;
     }
 
     /**
@@ -53,11 +52,11 @@ public abstract class AbstractMessageConfig implements IConfig {
      */
     @Override
     public final void load() {
-        String path = namespace + "/message.yml";
-        if (!(new File(FileUtils.getDataFolder(), path).exists())) {
-            FileUtils.saveResource(path, false);
+        String filePath = path + "/message.yml";
+        if (!(new File(FileUtils.getDataFolder(), filePath).exists())) {
+            FileUtils.saveResource(filePath, false);
         }
-        YamlConfiguration config = FileUtils.loadFile(path);
+        YamlConfiguration config = FileUtils.loadFile(filePath);
         messages.clear();
         for (String key : config.getKeys(false)) {
             String message = config.getString(key);
@@ -66,7 +65,7 @@ public abstract class AbstractMessageConfig implements IConfig {
             }
             messages.put(key, PlaceholderManager.string(message, ""));
         }
-        MSLogger.info("加载 {} 消息配置 {} 条", namespace, messages.size());
+        MSLogger.info("加载 {} 消息配置 {} 条", filePath, messages.size());
     }
 
     /**

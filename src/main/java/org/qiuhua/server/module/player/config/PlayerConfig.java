@@ -1,6 +1,7 @@
 package org.qiuhua.server.module.player.config;
 
 import org.jetbrains.annotations.Nullable;
+import org.qiuhua.server.base.config.ConfigManager;
 import org.qiuhua.server.base.config.IConfig;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.module.player.slot.SlotDefinition;
@@ -17,7 +18,7 @@ import java.util.Map;
 public class PlayerConfig implements IConfig {
 
     /**
-     * 玩家模块消息配置，构造时自动加载 player/message.yml。
+     * 玩家模块消息配置，消息文件为 player/message.yml。
      */
     private static final PlayerMessageConfig MESSAGE_CONFIG = new PlayerMessageConfig();
 
@@ -93,6 +94,13 @@ public class PlayerConfig implements IConfig {
             }
         }
         MSLogger.info("加载玩家装备槽位 {} 个", SlotDefinition.slotDefinitionMap.size());
+    }
+
+    /**
+     * 注册并加载玩家消息配置，由玩家模块初始化流程调用。
+     */
+    public static void loadMessageConfig() {
+        ConfigManager.loadConfig("player", "message", MESSAGE_CONFIG);
     }
 
     /**

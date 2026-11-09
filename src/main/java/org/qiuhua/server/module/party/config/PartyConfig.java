@@ -1,6 +1,7 @@
 package org.qiuhua.server.module.party.config;
 
 import org.jetbrains.annotations.Nullable;
+import org.qiuhua.server.base.config.ConfigManager;
 import org.qiuhua.server.base.config.IConfig;
 import org.qiuhua.server.base.meta.IMeta;
 import org.qiuhua.server.module.player.RPGPlayer;
@@ -14,7 +15,7 @@ import java.util.Map;
 public class PartyConfig implements IConfig {
 
     /**
-     * 队伍模块消息配置，构造时自动加载 party/message.yml。
+     * 队伍模块消息配置，消息文件为 party/message.yml。
      */
     private static final PartyMessageConfig MESSAGE_CONFIG = new PartyMessageConfig();
 
@@ -60,6 +61,13 @@ public class PartyConfig implements IConfig {
         inviteTime = config.getInt("InviteTime", 10);
         inviteCd = config.getInt("InviteCd", 60);
         inviteNearbyScanRadius = config.getDouble("InviteNearbyScanRadius", 64);
+    }
+
+    /**
+     * 注册并加载队伍消息配置，由队伍模块初始化流程调用。
+     */
+    public static void loadMessageConfig() {
+        ConfigManager.loadConfig("party", "message", MESSAGE_CONFIG);
     }
 
     /**
