@@ -6,6 +6,7 @@ import org.qiuhua.server.base.dungeon.AbstractDungeonTheme;
 import org.qiuhua.server.module.database.DatabaseManager;
 import org.qiuhua.server.module.dungeon.command.DungeonCommand;
 import org.qiuhua.server.module.dungeon.config.DungeonConfig;
+import org.qiuhua.server.module.dungeon.config.DungeonMessageConfig;
 import org.qiuhua.server.module.dungeon.config.DungeonTemplateFileConfig;
 import org.qiuhua.server.module.dungeon.config.DungeonThemeFileConfig;
 import org.qiuhua.server.module.dungeon.database.DungeonRecordRepository;
@@ -19,6 +20,7 @@ import org.qiuhua.server.module.dungeon.ui.DungeonMainUi;
 import org.qiuhua.server.module.dungeon.ui.DungeonResultUi;
 import org.qiuhua.server.module.party.PartyData;
 import org.qiuhua.server.module.party.command.PartyCommand;
+import org.qiuhua.server.module.party.config.PartyConfig;
 import org.qiuhua.server.module.party.listener.PartyListener;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.module.world.WorldManager;
@@ -52,6 +54,7 @@ public class DungeonManager {
      * 加载地牢配置并注册地牢与组队指令、监听器。
      */
     public static void init(){
+        ConfigManager.loadConfig("dungeon", "message", new DungeonMessageConfig());
         ConfigManager.loadConfig("dungeon", "config", new DungeonConfig());
         ConfigManager.loadConfig("dungeon", "themes", new DungeonThemeFileConfig());
         ConfigManager.loadConfig("dungeon", "templates", new DungeonTemplateFileConfig());
@@ -136,11 +139,20 @@ public class DungeonManager {
         AbstractDungeonTheme dungeonTheme = themeMap.get(themeId);
         if(dungeonTheme == null){
             MSLogger.warn(party.getOwner(), "未加载的地牢主题 {}", themeId);
+            party.forEachPlayer(player->{
+                DungeonMessageConfig.instance.sendMessage("CreateFail", player, null, Map.of(
+                        "templateId", "无",
+                        "themeId", themeId
+                ));
+            });
             return null;
         }
 
         if(party.getSize() > dungeonTheme.getPartySize()){
             MSLogger.debug(party.getOwner(), "队伍人数超过 {},无法进入", dungeonTheme.getPartySize());
+            party.forEachPlayer(player->{
+                DungeonMessageConfig.instance.sendMessage("PartySizeExceeded", player, null, Map.of("sizeMax", dungeonTheme.getPartySize(), "size", party.getSize()));
+            });
             return null;
         }
 
@@ -151,6 +163,10 @@ public class DungeonManager {
             depth = partyDepth;
         } else if (depth > partyDepth) {
             MSLogger.debug(party.getOwner(), "队伍中有低于 {} 地牢深度的玩家,可用地牢深度 {}", depth, partyDepth);
+            Integer finalDepth = depth;
+            party.forEachPlayer(player->{
+                DungeonMessageConfig.instance.sendMessage("DepthNotEnough", player, null, Map.of("depth", finalDepth, "partyDepth", partyDepth));
+            });
             return null;
         }
 
@@ -162,12 +178,27 @@ public class DungeonManager {
         DungeonTemplate dungeonTemplate = templateMap.get(templateId);
         if(dungeonTemplate == null){
             MSLogger.warn(party.getOwner(), "未加载的地牢模版 {}", templateId);
+            party.forEachPlayer(player->{
+                DungeonMessageConfig.instance.sendMessage("CreateFail", player, null, Map.of(
+                        "templateId", "无",
+                        "themeId", themeId
+                ));
+            });
             return null;
         }
 
         String worldConfigName = dungeonTemplate.getWorldConfigName();
         DungeonWorldInstance worldInstance = (DungeonWorldInstance) WorldManager.createWorld(worldConfigName);
-        if(worldInstance == null) return null;
+        if(worldInstance == null) {
+            String finalTemplateId = templateId;
+            party.forEachPlayer(player->{
+                DungeonMessageConfig.instance.sendMessage("CreateFail", player, null, Map.of(
+                        "templateId", finalTemplateId,
+                        "themeId", themeId
+                ));
+            });
+            return null;
+        }
         worldInstance.start(dungeonTheme, depthInfoTemplate, dungeonTemplate, party, depth);
         return worldInstance;
     }

@@ -6,15 +6,3 @@ InviteTime: 10
 InviteCd: 60
 #派对邀请界面中显示的玩家列表，以派对主人为中心多少格以内的玩家
 InviteNearbyScanRadius: 64
-
-#消息提示
-Message:
-  leave: "<caster.display> 离开了派对"
-  disband: "派对已解散"
-  invite: "已邀请 <caster.display> 加入派对"
-  inviteCd: "<caster.display> 的邀请冷却中"
-  refuse: "<caster.display> 拒绝加入派对"
-  join: "<caster.display> 加入派对"
-  lock: "操作失败"
-  #额外变量 <size> 当前人数
-  inviteTip: "<caster.display> 邀请你加入派对 [<size>/4]"

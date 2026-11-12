@@ -5,6 +5,7 @@ import org.qiuhua.server.base.config.IConfig;
 import org.qiuhua.server.arcartx.core.ui.ArcartXUIRegistry;
 import org.qiuhua.server.arcartx.core.ui.adapter.ArcartXUI;
 import org.qiuhua.server.arcartx.core.ui.adapter.CallBackType;
+import org.qiuhua.server.module.login.config.LoginMessageConfig;
 import org.qiuhua.server.module.login.data.LoginData;
 import org.qiuhua.server.module.login.LoginManager;
 import org.qiuhua.server.module.login.config.LoginConfig;
@@ -77,15 +78,6 @@ public class LoginMainUi implements IConfig {
                             //如果注册成功就关掉界面
                             if(LoginManager.register(rpgPlayer, data.getFirst())){
                                 arcartXUI.close(rpgPlayer);
-                                String meg = LoginConfig.getMessage("registerSuccessful", rpgPlayer);
-                                if(meg != null && !meg.isEmpty()){
-                                    rpgPlayer.sendTopMessage(5, meg);
-                                }
-                            }else {
-                                String meg = LoginConfig.getMessage("registerFail", rpgPlayer);
-                                if(meg != null && !meg.isEmpty()){
-                                    rpgPlayer.sendTopMessage(5, meg);
-                                }
                             }
                         }
                         break;
@@ -94,15 +86,6 @@ public class LoginMainUi implements IConfig {
                             //如果登入成功就关掉界面
                             if(LoginManager.login(rpgPlayer, data.getFirst())){
                                 arcartXUI.close(rpgPlayer);
-                                String meg = LoginConfig.getMessage("loginSuccessful", rpgPlayer);
-                                if(meg != null && !meg.isEmpty()){
-                                    rpgPlayer.sendTopMessage(5, meg);
-                                }
-                            }else {
-                                String meg = LoginConfig.getMessage("loginFail", rpgPlayer, Map.of("attempts", (LoginConfig.timeout_max_attempts - rpgPlayer.getLoginData().getAttempts())));
-                                if(meg != null && !meg.isEmpty()){
-                                    rpgPlayer.sendTopMessage(5, meg);
-                                }
                             }
                         }
                         break;

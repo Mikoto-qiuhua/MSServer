@@ -13,6 +13,7 @@ import org.qiuhua.server.base.enchantment.IEnchantment;
 import org.qiuhua.server.base.trigger.ITriggerProfile;
 import org.qiuhua.server.base.trigger.TriggerRegistry;
 import org.qiuhua.server.module.enchantment.config.EnchantmentsConfig;
+import org.qiuhua.server.module.enchantment.config.EnchantmentMessageConfig;
 import org.qiuhua.server.module.enchantment.event.EnchantmentEvent;
 import org.qiuhua.server.module.enchantment.event.EnchantmentLevelChangeEvent;
 import org.qiuhua.server.module.player.RPGPlayer;
@@ -25,6 +26,7 @@ public class EnchantmentManager {
     public static Map<String, EnchantmentDefinition> enchantments = new HashMap<>();
 
     public static void init(){
+        ConfigManager.loadConfig("enchantment", "message", new EnchantmentMessageConfig());
         ConfigManager.loadConfig("enchantment", "enchantments", new EnchantmentsConfig());
     }
 
@@ -66,8 +68,7 @@ public class EnchantmentManager {
             String conflictId = checkEnchantmentConflict(iEnchantment, enchantmentId);
             if(conflictId != null){
                 if(entity instanceof RPGPlayer player){
-                    player.sendTopMessage(5, "附魔「" + enchantmentId + "」与已生效的附魔「"
-                            + conflictId + "」冲突,当前附魔未生效");
+                    EnchantmentMessageConfig.instance.sendMessage("Conflict", player, null, Map.of("enchantmentId", enchantmentId, "conflictId", conflictId));
                 }
                 return;
             }
@@ -111,9 +112,7 @@ public class EnchantmentManager {
         if(dispatchLevelChange && oldLevel != 0){
             dispatchEnchantmentLevelChange(entity, enchantmentId, oldLevel, 0);
         }
-        if(enchantmentDefinition != null){
-            unregisterTriggerTemplates(entity, enchantmentDefinition.getTriggerTemplates());
-        }
+        unregisterTriggerTemplates(entity, enchantmentDefinition.getTriggerTemplates());
         MSLogger.debug("为实体 {} 移除附魔 {}", entity.getUuid(), enchantmentId);
     }
 

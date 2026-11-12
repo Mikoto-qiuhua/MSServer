@@ -1,0 +1,9 @@
+#<depth> 深度 <themId>进入的主题id
+CreateDungeon: "准备进入第 <depth> 层 <themeId> 地牢"
+MemberOffline: "<target.display> 已离线,无法开始地牢"
+#<size> 派对人数 <sizeMax>主题的最大进入人数
+PartySizeExceeded: "派对人数超过该地牢上限 [<size>/<sizeMax>]"
+#<depth> 启动地牢的深度 <partyDepth>当前允许的深度
+DepthNotEnough: "中有低于 <depth> 地牢深度的玩家,可用地牢深度 <partyDepth>"
+CreateFail: "地牢主题<themeId> | 地牢模版<templateId> 创建失败,请稍后重试,若长期出现此异常请反馈开发组"
+LeaveDungeon: "<target.display> 想立即结束地牢" #未实现 要在地牢世界中增加一个按钮 用于开启结束地牢的投票 投票成功后判定为失败

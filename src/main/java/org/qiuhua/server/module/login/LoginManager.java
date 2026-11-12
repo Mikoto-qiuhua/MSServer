@@ -10,6 +10,7 @@ import org.qiuhua.server.base.database.AbstractDataModule;
 import org.qiuhua.server.base.listener.EventListenerRegistry;
 import org.qiuhua.server.module.database.DatabaseManager;
 import org.qiuhua.server.module.login.config.LoginConfig;
+import org.qiuhua.server.module.login.config.LoginMessageConfig;
 import org.qiuhua.server.module.login.data.LoginData;
 import org.qiuhua.server.module.login.database.LoginDataModule;
 import org.qiuhua.server.module.login.event.RegisterSuccessfulEvent;
@@ -19,6 +20,7 @@ import org.qiuhua.server.module.login.event.LoginSuccessfulEvent;
 import org.qiuhua.server.module.login.listener.LoginListener;
 import org.qiuhua.server.utils.logger.MSLogger;
 
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -41,6 +43,7 @@ public class LoginManager {
 
     public static void init(){
         EventListenerRegistry.LOWEST.addChild(loginNode);
+        ConfigManager.loadConfig("login", "message", new LoginMessageConfig());
         ConfigManager.loadConfig("login", "config", new LoginConfig());
         ConfigManager.loadConfig("login", "ui", new LoginMainUi());
         new LoginListener();
@@ -109,12 +112,14 @@ public class LoginManager {
         if(checkPasswordChars(password) && checkPasswordLength(password)){
             loginData.setPassword(password);
             loginData.setFirstLogin(System.currentTimeMillis());
+            LoginMessageConfig.instance.sendMessage("RegisterSuccessful", rpgPlayer);
             MSLogger.debug(rpgPlayer,"首次注册账号");
             MinecraftServer.getGlobalEventHandler().call(new RegisterSuccessfulEvent(rpgPlayer));
             //顺带触发登入
             login(rpgPlayer, password);
             return true;
         }
+        LoginMessageConfig.instance.sendMessage("RegisterFail", rpgPlayer);
         return false;
     }
 
@@ -145,16 +150,19 @@ public class LoginManager {
             }
             MinecraftServer.getGlobalEventHandler().call(new LoginSuccessfulEvent(rpgPlayer));
             MSLogger.debug(rpgPlayer,"成功登入");
+            LoginMessageConfig.instance.sendMessage("LoginSuccessful", rpgPlayer);
             return true;
         }else {
             loginData.setAttempts(loginData.getAttempts()+ 1);
             MSLogger.debug(rpgPlayer,"输入了错误的密码 {},累计次数{}/{}", password, loginData.getAttempts(), LoginConfig.timeout_max_attempts);
             if(loginData.getAttempts() >= LoginConfig.timeout_max_attempts){
-                rpgPlayer.kick("登入失败次数过多");
+                rpgPlayer.kick(LoginMessageConfig.instance.getMessage("登入失败次数过多", rpgPlayer));
                 kickTime.put(rpgPlayer.getUuid(), System.currentTimeMillis());
+            }else {
+                LoginMessageConfig.instance.sendMessage("LoginFail", rpgPlayer, null, Map.of("attempts", (LoginConfig.timeout_max_attempts - rpgPlayer.getLoginData().getAttempts())));
             }
+            return false;
         }
-        return false;
     }
 
 }

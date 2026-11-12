@@ -18,6 +18,7 @@ import org.qiuhua.server.base.dungeon.AbstractDungeonTheme;
 import org.qiuhua.server.base.listener.EventListenerRegistry;
 import org.qiuhua.server.module.dungeon.DungeonManager;
 import org.qiuhua.server.module.dungeon.config.DungeonConfig;
+import org.qiuhua.server.module.dungeon.config.DungeonMessageConfig;
 import org.qiuhua.server.module.dungeon.theme.DungeonDepthInfoTemplate;
 import org.qiuhua.server.module.login.event.LoginSuccessfulEvent;
 import org.qiuhua.server.module.party.PartyData;
@@ -214,20 +215,25 @@ public class DungeonMainUi implements IConfig {
                                     a.close(p);
                                 }
                             });
-                            String createDungeon = DungeonConfig.getMessage("createDungeon", rpgPlayer, Map.of(
-                                    "depth", depth,
-                                    "themId", themeId
-                                    ));
 
-                            partyData.startVote(rpgPlayer, DungeonConfig.vote_time, DungeonConfig.vote_cd, List.of(createDungeon == null ? "" : createDungeon), (callbackData)->{
-                                //检查玩家是否都在线
-                                for(RPGPlayer p : callbackData.getParty().getPlayer()){
-                                    if(!p.isOnline() || !p.getLoginData().isLoginSuccessful()){
-                                        return;
-                                    }
-                                }
+                            String createDungeonMessage = DungeonMessageConfig.instance.getMessage("CreateDungeon", null, rpgPlayer, Map.of(
+                                    "depth", depth,
+                                    "themeId", themeId
+                            ));
+
+
+                            partyData.startVote(rpgPlayer, DungeonConfig.vote_time, DungeonConfig.vote_cd, List.of(createDungeonMessage == null ? "" : createDungeonMessage), (callbackData)->{
                                 //全部同意了才开始
                                 if(callbackData.isAgreed()){
+                                    //检查玩家是否都在线
+                                    for(RPGPlayer p : callbackData.getParty().getPlayer()){
+                                        if(!p.isOnline() || !p.getLoginData().isLoginSuccessful()){
+                                            partyData.forEachPlayer(player1 -> {
+                                                DungeonMessageConfig.instance.sendMessage("MemberOffline", player1, p);
+                                            });
+                                            return;
+                                        }
+                                    }
                                     DungeonManager.create(themeId, null, partyData, depth);
                                 };
                             });

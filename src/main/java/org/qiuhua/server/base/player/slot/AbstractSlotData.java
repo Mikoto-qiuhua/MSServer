@@ -8,6 +8,7 @@ import org.jetbrains.annotations.Nullable;
 import org.qiuhua.server.module.itemlib.ItemManager;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.module.player.config.PlayerConfig;
+import org.qiuhua.server.module.player.config.PlayerMessageConfig;
 import org.qiuhua.server.module.player.slot.SlotDefinition;
 import org.qiuhua.server.module.player.slot.SlotType;
 import org.qiuhua.server.utils.ItemUtils;
@@ -80,8 +81,7 @@ public abstract class AbstractSlotData{
 
         //检查槽位是否被锁定
         if(isLocked()){
-            String message = PlayerConfig.getMessage("slotLocked", rpgPlayer);
-            if(message != null) rpgPlayer.sendTopMessage(5, message);
+            PlayerMessageConfig.instance.sendMessage("SlotLocked", rpgPlayer);
             return false;
         }
 
@@ -96,8 +96,7 @@ public abstract class AbstractSlotData{
                 String nowItemId = ItemManager.getItemId(slotData.itemStack);
                 //有一样的直接结束返回false
                 if(nowItemId != null && nowItemId.equals(itemId)) {
-                    String message = PlayerConfig.getMessage("slotItemRepeat", rpgPlayer);
-                    if(message != null) rpgPlayer.sendTopMessage(5, message);
+                    PlayerMessageConfig.instance.sendMessage("SlotItemRepeat", rpgPlayer);
                     return false;
                 };
             }
@@ -105,8 +104,7 @@ public abstract class AbstractSlotData{
 
         SlotDefinition.LockRule lockRule = slotDefinition.getLockRule();
         if(lockRule != null && !canApplyLockRule(slotDefinition.getSlotId(), itemStack)){
-            String message = PlayerConfig.getMessage("lockTargetOccupied", rpgPlayer);
-            if(message != null) rpgPlayer.sendTopMessage(5, message);
+            PlayerMessageConfig.instance.sendMessage("LockTargetOccupied", rpgPlayer);
             return false;
         }
 
@@ -114,8 +112,7 @@ public abstract class AbstractSlotData{
         for(String requiredSlotId : slotDefinition.getRequiredSlots()){
             AbstractSlotData requiredSlot = rpgPlayer.getSlotDataMap().get(requiredSlotId);
             if(requiredSlot == null || requiredSlot.getItemStack().isAir()){
-                String message = PlayerConfig.getMessage("requiredSlotEmpty", rpgPlayer);
-                if(message != null) rpgPlayer.sendTopMessage(5, message);
+                PlayerMessageConfig.instance.sendMessage("RequiredSlotEmpty", rpgPlayer);
                 return false;
             }
         }
@@ -129,8 +126,7 @@ public abstract class AbstractSlotData{
 
         Boolean value = JavaScript.executeInline(condition, contextBinding, Value::asBoolean);
         if(value == null || !value){
-            String message = PlayerConfig.getMessage("slotCondition", rpgPlayer);
-            if(message != null) rpgPlayer.sendTopMessage(5, message);
+            PlayerMessageConfig.instance.sendMessage("SlotCondition", rpgPlayer);
             return false;
         }
         return true;

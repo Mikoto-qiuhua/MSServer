@@ -1,0 +1,17 @@
+Create: "派对创建成功"
+#<size> 当前人数 <sizeMax> 最大人数
+Full: "<target.display> 的派对人数已满 [<size>/<sizeMax>]"
+Leave: "<target.display> 离开了派对"
+Disband: "<target.display> 的派对已解散"
+Invite: "已邀请 <target.display> 加入派对"
+InviteCd: "<target.display> 的邀请冷却中"
+Refuse: "<target.display> 拒绝加入派对"
+Join: "<target.display> 加入派对"
+Lock: "操作失败,派对处于锁定状态"
+#<size> 当前人数 <sizeMax> 最大人数
+InviteTip: "<target.target> 邀请你加入派对 [<size>/<sizeMax>]"
+#<time> 剩余秒数
+VoteCooldown: "投票冷却中,剩余<time>s"
+VoteInProgress: "已有进行中的投票,请稍后再试"
+VoteNotInParty: "你不在派对中,无法发起投票"
+VoteFailed: "派对投票未通过"

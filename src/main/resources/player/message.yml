@@ -1,0 +1,7 @@
+#<levelId> 等级名称 exp 当前经验值 expMax 当前最大经验值 level 当前等级
+LevelUp: "<levelId> 等级提升至 <level>"
+SlotLocked: "该槽位已被锁定,无法操作"
+SlotCondition: "该物品不满足槽位条件"
+LockTargetOccupied: "被锁定槽位已有物品,无法装备"
+SlotItemRepeat: "同类型槽位已有一个相同物品"
+RequiredSlotEmpty: "前置槽位还没有物品,无法装备"

@@ -1,0 +1,6 @@
+RegisterFail: "注册失败,请检查密码是否符合注册条件,长度4-16,只能使用字母、数字、下划线"
+RegisterSuccessful: "注册成功"
+#<attempts> 密码剩余尝试次数
+LoginFail: "登入失败,请检查密码是否正确,剩余尝试次数 <attempts>"
+LoginSuccessful: "登入成功"
+Kick: "登入失败次数过多"

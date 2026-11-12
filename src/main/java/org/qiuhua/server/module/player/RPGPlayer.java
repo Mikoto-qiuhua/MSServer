@@ -33,6 +33,7 @@ import org.qiuhua.server.module.combat.event.RestoreHealthCalculateEvent;
 import org.qiuhua.server.module.dungeon.DungeonManager;
 import org.qiuhua.server.module.enchantment.EnchantmentManager;
 import org.qiuhua.server.module.enchantment.EnchantmentNBTData;
+import org.qiuhua.server.module.player.config.PlayerMessageConfig;
 import org.qiuhua.server.module.player.event.PlayerMagicEvent;
 import org.qiuhua.server.module.player.level.LevelData;
 import org.qiuhua.server.module.player.config.LevelConfig;
@@ -284,8 +285,7 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
 
         //检查槽位是否被锁定
         if(slotData.isLocked()){
-            String message = PlayerConfig.getMessage("slotLocked", this);
-            if(message != null) sendTopMessage(5, message);
+            PlayerMessageConfig.instance.sendMessage("SlotLocked", this);
             return null;
         }
 

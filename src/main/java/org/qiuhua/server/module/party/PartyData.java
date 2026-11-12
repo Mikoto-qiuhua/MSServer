@@ -17,11 +17,7 @@ import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.TimeUtils;
 import org.qiuhua.server.utils.logger.MSLogger;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
@@ -70,6 +66,7 @@ public class PartyData {
 
     public PartyData(RPGPlayer owner){
         this.owner = owner;
+        PartyMessageConfig.instance.sendMessage("Create", owner, null);
         MSLogger.debug(owner, "成功创建一个派对");
     }
 
@@ -82,22 +79,10 @@ public class PartyData {
     public boolean isLocked(){
         //投票中
         if(currentVoteSession != null && !currentVoteSession.isTerminated()) {
-            String meg = PartyConfig.getMessage("lock", owner);
-            if(meg != null && !meg.isEmpty()){
-                forEachPlayer(player -> {
-                    player.sendTopMessage(5, meg);
-                });
-            };
             return true;
         }
         //地牢运行中
         if(dungeonWorldInstance != null){
-            String meg = PartyConfig.getMessage("lock", owner);
-            if(meg != null && !meg.isEmpty()){
-                forEachPlayer(player -> {
-                    player.sendTopMessage(5, meg);
-                });
-            };
             return true;
         }
         return false;
@@ -119,12 +104,9 @@ public class PartyData {
         Long nowTime = TimeUtils.systemTimestamp();
         inviteMap.put(rpgPlayer, nowTime + (PartyConfig.inviteCd * 1000L));
 
-        String meg = PartyConfig.getMessage("refuse", rpgPlayer);
-        if(meg != null && !meg.isEmpty()){
-            forEachPlayer(player -> {
-                player.sendTopMessage(5, meg);
-            });
-        };
+        forEachPlayer(player -> {
+            PartyMessageConfig.instance.sendMessage("Refuse", player, rpgPlayer);
+        });
 
         PartyPostEvent.Refuse partyPostEvent = new PartyPostEvent.Refuse(rpgPlayer, this);
         MinecraftServer.getGlobalEventHandler().call(partyPostEvent);
@@ -140,10 +122,14 @@ public class PartyData {
     public boolean join(RPGPlayer rpgPlayer){
         if(isLocked()){
             MSLogger.debug(rpgPlayer, "派对已锁定,无法加入 {} 的派对", owner.getUsername());
+            PartyMessageConfig.instance.sendMessage("Lock", rpgPlayer);
             return false;
         }
 
-        if(getSize() >= PartyConfig.size) return false;
+        if(getSize() >= PartyConfig.size) {
+            PartyMessageConfig.instance.sendMessage("Full", rpgPlayer, owner, Map.of("sizeMax", PartyConfig.size, "size", getSize()));
+            return false;
+        }
 
         if(memberList.contains(rpgPlayer) || rpgPlayer == owner) return false;
 
@@ -165,13 +151,9 @@ public class PartyData {
         PartyPostEvent.Join partyPostEvent = new PartyPostEvent.Join(rpgPlayer, this);
         MinecraftServer.getGlobalEventHandler().call(partyPostEvent);
 
-        String meg = PartyConfig.getMessage("join", rpgPlayer);
-        if(meg != null && !meg.isEmpty()){
-            forEachPlayer(player -> {
-                if(player == rpgPlayer) return;
-                player.sendTopMessage(5, meg);
-            });
-        };
+        forEachPlayer(player -> {
+            PartyMessageConfig.instance.sendMessage("Join", player, rpgPlayer);
+        });
 
         MSLogger.debug(rpgPlayer, "加入 {} 的派对", owner.getUsername());
         return true;
@@ -185,6 +167,7 @@ public class PartyData {
     public boolean inviteJoin(RPGPlayer rpgPlayer){
         if(isLocked()){
             MSLogger.debug("派对已锁定,无法邀请玩家 {} 加入 {} 的派对", rpgPlayer.getUsername(), owner.getUsername());
+            PartyMessageConfig.instance.sendMessage("Lock", rpgPlayer);
             return false;
         }
         if(rpgPlayer == owner || memberList.contains(rpgPlayer)) return false;
@@ -202,23 +185,13 @@ public class PartyData {
             PartyPostEvent.Invite partyPostEvent = new PartyPostEvent.Invite(rpgPlayer, this);
             MinecraftServer.getGlobalEventHandler().call(partyPostEvent);
 
-            String meg = PartyConfig.getMessage("invite", rpgPlayer);
-            if(meg != null && !meg.isEmpty()){
-                forEachPlayer(player -> {
-                    player.sendTopMessage(5, meg);
-                });
-            };
+            PartyMessageConfig.instance.sendMessage("Invite", owner, rpgPlayer);
 
             MSLogger.debug("成功邀请玩家 {} 加入 {} 的派对", rpgPlayer.getUsername(), owner.getUsername());
             return true;
         }
 
-        String meg = PartyConfig.getMessage("inviteCd", rpgPlayer);
-        if(meg != null && !meg.isEmpty()){
-            forEachPlayer(player -> {
-                player.sendTopMessage(5, meg);
-            });
-        };
+        PartyMessageConfig.instance.sendMessage("InviteCd", owner, rpgPlayer);
 
         MSLogger.debug("无法邀请玩家 {} 加入 {} 的派对,邀请过期剩余时间 {}s", rpgPlayer.getUsername(), owner.getUsername(), (inviteMap.get(rpgPlayer) - nowTime)/1000);
         return false;
@@ -233,6 +206,7 @@ public class PartyData {
     public boolean leave(RPGPlayer rpgPlayer){
         if(isLocked()){
             MSLogger.debug(rpgPlayer,"派对已锁定,无法离开 {} 的派对", owner.getUsername());
+            PartyMessageConfig.instance.sendMessage("Lock", rpgPlayer);
             return false;
         }
 
@@ -254,12 +228,10 @@ public class PartyData {
         PartyPostEvent.Leave partyPostEvent = new PartyPostEvent.Leave(rpgPlayer, this);
         MinecraftServer.getGlobalEventHandler().call(partyPostEvent);
 
-        String meg = PartyConfig.getMessage("leave", rpgPlayer);
-        if(meg != null && !meg.isEmpty()){
-            forEachPlayer(player -> {
-                player.sendTopMessage(5, meg);
-            });
-        };
+        forEachPlayer(player -> {
+            PartyMessageConfig.instance.sendMessage("Leave", player, rpgPlayer);
+        });
+
 
         MSLogger.debug(rpgPlayer, "已离开 {} 的派对", owner.getUsername());
         return true;
@@ -279,6 +251,7 @@ public class PartyData {
     public void disband(){
         if(isLocked()){
             MSLogger.debug("派对已锁定,无法解散 {} 的派对", owner.getUsername());
+            PartyMessageConfig.instance.sendMessage("Lock", owner);
             return;
         }
 
@@ -286,12 +259,9 @@ public class PartyData {
         MinecraftServer.getGlobalEventHandler().call(partyPreEvent);
         if(partyPreEvent.isCancelled()) return;
 
-        String meg = PartyConfig.getMessage("disband", owner);
-        if(meg != null && !meg.isEmpty()){
-            forEachPlayer(player -> {
-                player.sendTopMessage(5, meg);
-            });
-        };
+        forEachPlayer(player -> {
+            PartyMessageConfig.instance.sendMessage("Disband", player, owner);
+        });
 
         //清理所有成员的队伍引用
         for(RPGPlayer member : memberList){
@@ -358,12 +328,14 @@ public class PartyData {
         //校验发起者是否在队伍中
         if(!getPlayer().contains(initiator)){
             MSLogger.debug(initiator, "玩家不在队伍中,无法发起投票");
+            PartyMessageConfig.instance.sendMessage("VoteNotInParty", initiator);
             return null;
         }
 
         //已有进行中的投票，一次只能触发一个投票
         if(currentVoteSession != null && !currentVoteSession.isTerminated()){
             MSLogger.debug(initiator, "队伍已有进行中的投票,无法再次发起");
+            PartyMessageConfig.instance.sendMessage("VoteInProgress", initiator);
             return null;
         }
 
@@ -371,6 +343,7 @@ public class PartyData {
         long now = TimeUtils.currentTimestamp();
         if(voteCooldownUntilMillis > now){
             MSLogger.debug(initiator, "投票冷却中,剩余 {} 秒", (voteCooldownUntilMillis - now) / 1000);
+            PartyMessageConfig.instance.sendMessage("VoteCooldown", initiator, null, Map.of("time", (voteCooldownUntilMillis - now) / 1000));
             return null;
         }
 
@@ -395,6 +368,11 @@ public class PartyData {
             if(!data.isAgreed()){
                 //投票失败，设置冷却
                 voteCooldownUntilMillis = TimeUtils.currentTimestamp() + cooldownSeconds * 1000;
+                for(RPGPlayer player : getPlayer()){
+                    if(player.isOnline()){
+                        PartyMessageConfig.instance.sendMessage("VoteFailed", player);
+                    }
+                }
             }
             //取消超时任务（投票提前完成时）
             if(taskHolder[0] != null && taskHolder[0].isAlive()){

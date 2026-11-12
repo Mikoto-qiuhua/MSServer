@@ -8,6 +8,7 @@ import org.qiuhua.server.base.config.ConfigManager;
 import org.qiuhua.server.module.player.command.PlayerCommand;
 import org.qiuhua.server.module.player.config.LevelConfig;
 import org.qiuhua.server.module.player.config.PlayerConfig;
+import org.qiuhua.server.module.player.config.PlayerMessageConfig;
 import org.qiuhua.server.module.player.listener.PlayerListener;
 import org.qiuhua.server.module.player.ui.PlayerBackpackUi;
 import org.qiuhua.server.module.player.ui.PlayerMainHUD;
@@ -16,6 +17,7 @@ import org.qiuhua.server.module.player.database.PlayerDataModule;
 
 public class RPGPlayerProvider implements PlayerProvider {
     static {
+        ConfigManager.loadConfig("player", "message", new PlayerMessageConfig());
         ConfigManager.loadConfig("player", "level", new LevelConfig());
         ConfigManager.loadConfig("player", "config", new PlayerConfig());
         ConfigManager.loadConfig("player", "backpackUi", new PlayerBackpackUi());

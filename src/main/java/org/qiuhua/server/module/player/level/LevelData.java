@@ -2,6 +2,7 @@ package org.qiuhua.server.module.player.level;
 
 import lombok.Getter;
 import net.minestom.server.MinecraftServer;
+import org.qiuhua.server.module.player.config.PlayerMessageConfig;
 import org.qiuhua.server.module.player.event.PlayerAddExpEvent;
 import org.qiuhua.server.module.player.event.PlayerLevelUpEvent;
 import org.qiuhua.server.module.player.RPGPlayer;
@@ -142,9 +143,8 @@ public class LevelData {
             MSLogger.debug(rpgPlayer,"等级 {} 达到最高等级", levelId);
         }
         currentData.runActions(rpgPlayer);
-        String message = org.qiuhua.server.module.player.config.PlayerConfig.getMessage("levelUp", rpgPlayer, Map.of("levelId", levelId));
-        if(message != null && !message.isEmpty()) rpgPlayer.sendTopMessage(5, message);
-        MSLogger.debug(rpgPlayer,"等级 {} 升级成功 经验值: {}/{} | 当前等级 {}", levelId, exp, getExpMax(), level);
+        PlayerMessageConfig.instance.sendMessage("SlotLocked", rpgPlayer, rpgPlayer, Map.of("levelId", levelId, "exp", exp, "level", level, "expMax", getExpMax()));
+        MSLogger.debug(rpgPlayer,"等级配置 {} 升级成功 经验值: {}/{} | 当前等级 {}", levelId, exp, getExpMax(), level);
         return true;
     }
 

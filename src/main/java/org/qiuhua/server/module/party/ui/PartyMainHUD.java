@@ -9,6 +9,7 @@ import org.qiuhua.server.arcartx.core.ui.adapter.CallBackType;
 import org.qiuhua.server.base.config.IConfig;
 import org.qiuhua.server.base.listener.EventListenerRegistry;
 import org.qiuhua.server.module.party.PartyData;
+import org.qiuhua.server.module.party.PartyMessageConfig;
 import org.qiuhua.server.module.party.PartyVoteSession;
 import org.qiuhua.server.module.party.config.PartyConfig;
 import org.qiuhua.server.module.party.event.PartyPostEvent;
@@ -221,7 +222,9 @@ public class PartyMainHUD implements IConfig {
     public static void sendInviteJoinPacket(PartyData partyData, RPGPlayer targetPlayer){
         Map<String, Object> packet = new HashMap<>();
         RPGPlayer owner = partyData.getOwner();
-        String message = PartyConfig.getMessage("inviteTip", partyData.getOwner(), Map.of("size", partyData.getSize()));
+
+        String message = PartyMessageConfig.instance.getMessage("InviteTip", targetPlayer, owner, Map.of("size", partyData.getSize(), "sizeMax", PartyConfig.size));
+
         packet.put("message", message);
         packet.put("time", PartyConfig.inviteTime);
         Map<String,Object> ownerPacker = new HashMap<>();

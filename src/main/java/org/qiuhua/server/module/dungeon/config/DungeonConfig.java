@@ -40,11 +40,6 @@ public class DungeonConfig implements IConfig {
     public static int vote_cd = 10;
 
     /**
-     * 存储消息使用
-     */
-    public static Map<String, PlaceholderString> message = new HashMap<>();
-
-    /**
      * 重载配置
      */
     @Override
@@ -65,26 +60,5 @@ public class DungeonConfig implements IConfig {
         ui_displayDepth = config.getInt("UI.displayDepth", ui_displayDepth);
         vote_time = config.getInt("Vote.time", vote_time);
         vote_cd = config.getInt("Vote.cd", vote_cd);
-
-        message.clear();
-        ConfigurationSection messageSection = config.getConfigurationSection("Message");
-        if(messageSection != null){
-            for(String key : messageSection.getKeys(false) ){
-                String m = messageSection.getString(key);
-                message.put(key, PlaceholderManager.string(m, ""));
-            }
-        }
-    }
-
-    @Nullable
-    public static String getMessage(String key, RPGPlayer rpgPlayer, Map<String, Object> variables) {
-        PlaceholderString placeholderString = message.get(key);
-        if(placeholderString == null) return null;
-        return placeholderString.get(rpgPlayer, null, variables);
-    }
-
-    @Nullable
-    public static String getMessage(String key, RPGPlayer rpgPlayer) {
-        return getMessage(key, rpgPlayer, Map.of());
     }
 }

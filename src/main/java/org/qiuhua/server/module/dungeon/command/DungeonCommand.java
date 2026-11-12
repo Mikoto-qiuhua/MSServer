@@ -20,6 +20,7 @@ import org.qiuhua.server.module.dungeon.data.DungeonThemePlayerData;
 import org.qiuhua.server.module.dungeon.entry.DungeonEntryLimitType;
 import org.qiuhua.server.module.dungeon.ui.DungeonMainUi;
 import org.qiuhua.server.module.party.PartyData;
+import org.qiuhua.server.module.party.PartyMessageConfig;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.module.world.instance.DungeonWorldInstance;
 import org.qiuhua.server.utils.logger.MSLogger;

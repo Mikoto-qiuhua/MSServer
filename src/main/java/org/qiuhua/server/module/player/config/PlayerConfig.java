@@ -50,11 +50,6 @@ public class PlayerConfig implements IConfig {
     public static int skillSlotCoolDown = 10;
 
     /**
-     * 玩家装备槽操作失败消息。
-     */
-    public static Map<String, PlaceholderString> message = new HashMap<>();
-
-    /**
      * 重载配置
      */
     @Override
@@ -78,14 +73,6 @@ public class PlayerConfig implements IConfig {
         defaultController = config.getString("DefaultController", "");
         skillSlotCoolDown = config.getInt("SkillSlotCoolDown", 10);
 
-        message.clear();
-        ConfigurationSection messageSection = config.getConfigurationSection("Message");
-        if(messageSection != null){
-            for(String key : messageSection.getKeys(false)){
-                message.put(key, PlaceholderManager.string(messageSection.getString(key), ""));
-            }
-        }
-
         //读取槽位
         SlotDefinition.slotDefinitionMap.clear();
         ConfigurationSection slotIdSection = config.getConfigurationSection("Slots");
@@ -106,23 +93,4 @@ public class PlayerConfig implements IConfig {
         MSLogger.info("加载玩家装备槽位 {} 个", SlotDefinition.slotDefinitionMap.size());
     }
 
-    /**
-     * 获取玩家装备槽操作消息。
-     * @param key 消息键
-     * @param rpgPlayer 接收消息的玩家
-     * @return 解析后的消息，不存在时返回 null
-     */
-    @Nullable
-    public static String getMessage(String key, RPGPlayer rpgPlayer){
-        PlaceholderString placeholderString = message.get(key);
-        if(placeholderString == null) return null;
-        return placeholderString.get(rpgPlayer, null, Map.of());
-    }
-
-    @Nullable
-    public static String getMessage(String key, RPGPlayer rpgPlayer, Map<String, Object> map){
-        PlaceholderString placeholderString = message.get(key);
-        if(placeholderString == null) return null;
-        return placeholderString.get(rpgPlayer, null, map);
-    }
 }

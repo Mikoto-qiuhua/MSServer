@@ -38,11 +38,6 @@ public class PartyConfig implements IConfig {
 
 
     /**
-     * 存储消息使用
-     */
-    public static Map<String, PlaceholderString> message = new HashMap<>();
-
-    /**
      * 重载配置
      */
     @Override
@@ -64,27 +59,7 @@ public class PartyConfig implements IConfig {
         inviteCd = config.getInt("InviteCd", 60);
         inviteNearbyScanRadius = config.getDouble("InviteNearbyScanRadius", 64);
 
-        message.clear();
-        ConfigurationSection messageSection = config.getConfigurationSection("Message");
-        if(messageSection != null){
-            for(String key : messageSection.getKeys(false) ){
-                String m = messageSection.getString(key);
-                message.put(key, PlaceholderManager.string(m, ""));
-            }
-        }
-    }
 
-    @Nullable
-    public static String getMessage(String key, RPGPlayer rpgPlayer, Map<String, Object> variables) {
-        PlaceholderString placeholderString = message.get(key);
-        if(placeholderString == null) return null;
-        return placeholderString.get(rpgPlayer, null, variables);
     }
-
-    @Nullable
-    public static String getMessage(String key, RPGPlayer rpgPlayer) {
-        return getMessage(key, rpgPlayer, Map.of());
-    }
-
 
 }
