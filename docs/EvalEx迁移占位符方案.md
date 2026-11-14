@@ -380,7 +380,7 @@ public List<ILootResult> getLootResult(RPGPlayer rpgPlayer,
                                        Map<String, Object> variables,
                                        Map<String, Object> data) {
     return getLootResult(rpgPlayer, lootList,
-            (int) amountPlaceholder.get(rpgPlayer, null, variables),
+            (int) (double) amountPlaceholder.get(rpgPlayer, null, variables),
             repeat, variables, data);
 }
 ```
@@ -397,7 +397,7 @@ List<ILootResult> lootResults = getLootResult(rpgPlayer, variables, new HashMap<
 #### ExpLoot / ItemLoot
 
 ```java
-int amount = (int) amountPlaceholder.get(rpgPlayer, null, variables);
+int amount = (int) (double) amountPlaceholder.get(rpgPlayer, null, variables);
 ```
 
 `ItemLoot` 的 `level` 单独预编译：
@@ -494,7 +494,7 @@ AttributeCompileGroup attributeCompileGroup =
 
 ```java
 return AttributeManager.getListAttributeNBTData(
-        attributes, context.getPlayer(), new HashMap<>(createVariables(context)));
+        attributes, context.getPlayer(), createVariables(context));
 ```
 
 `createVariables` 的返回值建议从 `Map<String, Number>` 改为 `Map<String, Object>`，避免泛型不匹配。
@@ -517,7 +517,7 @@ public List<AbstractMonsterEntity<?>> random(Map<String, Object> variables) {
     EnumeratedDistribution<Entry> distribution =
             new EnumeratedDistribution<>(weightedEntries);
     Object[] sampleArray = distribution.sample(
-            (int) amountPlaceholder.get(null, null, variables));
+            (int) (double) amountPlaceholder.get(null, null, variables));
     // 其余不变
 }
 
@@ -816,3 +816,108 @@ weight: "5 + <caster.attribute.寻魔率> * 0.5"
 ## 14. 推荐落地顺序（一句话版）
 
 先改 `EvalExUtil` 返回值并删除 `EvalExContext` 重载，再统一 `PlaceholderParser` / `PlaceholderDouble` 的求值配置，随后新增 `caster.dungeon.*`、`target.dungeon.*` 与无实体 `dungeon.*` 占位符（幸运值复用属性占位符），按“战利品 → 属性 → 地牢 → 物品节点”逐组把 `EvalExContext` 参数替换为 `caster + variables`，最后删除 `EvalExContext.java`、同步示例配置并做行为验证。
+
+## 15. 实际修改的类
+
+### 15.1 核心求值
+
+| 类/文件 | 修改内容 |
+|---|---|
+| `utils/script/evalex/EvalExUtil.java` | `evalEvalEx` 返回 `EvaluationValue`；空公式、空变量、异常统一返回 `NULL_VALUE`；删除 `EvalExContext` 重载 |
+| `utils/script/evalex/EvalExContext.java` | **删除** |
+| `module/placeholder/PlaceholderParser.java` | 花括号表达式改用 `EvalExUtil.CONFIGURATION`，支持 `RAND_INT` |
+| `module/placeholder/PlaceholderDouble.java` | 修复 `null`/空白配置；无占位符公式复用 `EvalExUtil.evalEvalEx`；动态公式使用 `CONFIGURATION` 并处理 `EvaluationValue` |
+| `module/placeholder/PlaceholderManager.java` | 新增 `caster.dungeon.depth`、`caster.dungeon.party-size`、`target.dungeon.depth`、`target.dungeon.party-size`、`dungeon.depth`、`dungeon.party-size` |
+
+### 15.2 战利品
+
+| 类/文件 | 修改内容 |
+|---|---|
+| `base/loot/AbstractLoot.java` | 预编译 `amountPlaceholder` / `weightPlaceholder`；删除上下文参数，`getWeight` 改为 `RPGPlayer + variables` |
+| `base/loot/LootTable.java` | 预编译 `amountPlaceholder`；删除上下文参数；`distribute` 直接构造变量表 |
+| `base/loot/loots/ExpLoot.java` | 使用基类 `amountPlaceholder` |
+| `base/loot/loots/ItemLoot.java` | 使用基类 `amountPlaceholder`；新增 `levelPlaceholder` |
+
+### 15.3 属性
+
+| 类/文件 | 修改内容 |
+|---|---|
+| `module/attribute/config/AttributeConfig.java` | `VanillaAttributeConfig` 预编译 `valuePlaceholder`；`total` 改为 `Entity + variables` |
+| `module/attribute/AttributeManager.java` | `getAttributeNBTData`、`getStringAttributeGroup`、`getListAttributeNBTData` 改为 `Entity + variables`；公式分支改用 `PlaceholderManager.doubleValue` |
+| `base/attribute/IAttribute.java` | `updateVanilla` 传入 `getEntity()` + 空变量表 |
+| `module/player/RPGPlayer.java` | `updateAttribute` 传入 `this` + 空变量表 |
+| `base/entity/monster/AbstractMonsterEntity.java` | 属性初始化传入 `this` + `dungeon` 变量 |
+| `module/buff/AttributeBuffEffect.java` | 属性解析传入 `source` + `aura` 变量 |
+| `module/itemlib/render/ItemAttributeRenderer.java` | 属性解析传入玩家 + itemlib 变量；`createVariables` 改为 `Map<String, Object>` |
+
+### 15.4 地牢
+
+| 类/文件 | 修改内容 |
+|---|---|
+| `module/dungeon/template/DungeonSpawnGroup.java` | 预编译 `amount` / `weight` / `level` / `score`；`random`、`spawn`、`Entry` 改为接收 `variables` |
+| `module/world/instance/DungeonWorldInstance.java` | 生成组调用传入 `Map.of("dungeon", this)` |
+| `module/dungeon/DungeonSettlement.java` | 通关奖励传入 `dungeon` 变量表 |
+| `module/dungeon/theme/DungeonDepthInfoTemplate.java` | `getCompletionReward` 改为 `variables + data` |
+
+### 15.5 物品节点
+
+| 类/文件 | 修改内容 |
+|---|---|
+| `module/itemlib/node/parser/CalculationNodeParser.java` | 改用 `PlaceholderManager.doubleValue(formula, NaN)`；非法结果抛出配置错误 |
+
+### 15.6 资源
+
+| 文件 | 修改内容 |
+|---|---|
+| `resources/attribute/config.yml` | `attribute_*` 改为 `<caster.attribute.*>` |
+| `resources/dungeon/templates/示例地牢模版/spawn_groups.yml` | `dungeon_depth` / `party_size` 改为 `<dungeon.depth>` / `<dungeon.party-size>` |
+| `resources/dungeon/theme/示例主题.yml` | `player_luck` 改为 `<caster.attribute.寻魔率>`；移除 `world_luck` |
+| `resources/enchantment/script/示例附魔脚本.js` | 移除 `EvalExContext`，改用 `HashMap` 变量并调用新的 `getStringAttributeGroup(attributes, entity, variables)` |
+
+### 15.7 测试与文档
+
+| 文件 | 修改内容 |
+|---|---|
+| `test/build.gradle.kts` | 新建常驻测试模块构建文件，依赖根项目并复用依赖 |
+| `test/src/main/java/org/qiuhua/server/test/test.java` | 固定验证主类，覆盖 `EvalExUtil`、`PlaceholderDouble`、`PlaceholderParser`、`PlaceholderManager`、`AttributeManager` |
+| `docs/占位符模块使用手册.md` | 补充 `caster.dungeon.*`、`target.dungeon.*`、`dungeon.*` 与队伍人数来源说明 |
+| `docs/EvalEx迁移占位符方案.md` | 本方案与实际修改记录 |
+
+## 16. 验证结果
+
+### 16.1 编译验证
+
+- 根项目 `:compileJava` 通过。
+- `test` 模块 `:test:compileJava` 通过。
+- 当前沙箱环境未提供 IDEA MCP，按 AGENTS.md 回退到 Gradle 编译验证，并记录回退原因。
+- 沙箱中 `net.minestom:minestom:1.21.11` 仓库不可用，编译时使用临时 init script 将 Minestom 替换为 Maven Central 的 `2026.04.13-1.21.11`；**未修改项目构建文件**，该替换只用于本机编译验证。
+
+### 16.2 行为测试
+
+已在 `test` 模块固定主类中编写验证代码，覆盖：
+
+- `EvalExUtil` 数值、空公式、非法公式、空变量返回 `NULL_VALUE`；
+- `PlaceholderDouble` 静态值、`null`/空白配置、花括号表达式、`RAND_INT`、未解析占位符、占位符与表达式组合；
+- `PlaceholderParser` 变量键回退、花括号内 `RAND_INT`、未解析占位符保留；
+- `PlaceholderInt` 向零截断；
+- `AttributeManager` 花括号公式、占位符公式、百分比、非法数字返回 `null`。
+
+**执行状态：已执行（沙箱回退）。** 当前环境没有 IDEA MCP 的 `get_run_configurations` / `execute_run_configuration`；为完成本次验证，使用 Gradle 任务 `:test:runVerification -PverificationMain=org.qiuhua.server.test.test` 运行固定主类，结果为 **passed=21, failed=0**。正式环境仍建议通过 IDEA 运行配置执行。
+
+说明：测试输出中的 `EvalExUtil` 错误日志和 `ParseException` 堆栈来自“非法公式返回 `NULL_VALUE`”用例，属于预期日志，不影响断言结果。
+
+### 16.3 未覆盖的运行时场景
+
+以下场景依赖完整服务端运行时，当前验证主类未覆盖，需要在正式服务端或 IDEA 运行环境中补充冒烟测试：
+
+- `<caster.dungeon.depth>` / `<caster.dungeon.party-size>` 需要真实玩家、队伍和 `DungeonWorldInstance`；
+- `<target.dungeon.*>` 需要真实目标实体；
+- 战利品抽取、地牢生成组刷怪、物品 `calculation` 节点需要完整配置和实体管理流程。
+
+### 16.4 静态检查
+
+- `src/main/java` 中已无 `EvalExContext` 引用；
+- 资源中已无 `EvalExContext` 引用，修改后的 `示例附魔脚本.js` 通过 `node --check` 语法检查；
+- `EvalExUtil` 仅被占位符模块引用；
+- 资源文件中已无 `player_luck`、`dungeon_depth`、`monster_level`、`buff_stacks`、`world_luck`、`attribute_*` 旧写法；
+- `dungeon/ui/main.yml` 中的 `party_size` 属于 JavaScript HUD 数据，未改动。

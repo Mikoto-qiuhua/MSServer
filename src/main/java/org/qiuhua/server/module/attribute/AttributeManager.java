@@ -14,10 +14,9 @@ import org.qiuhua.server.base.config.ConfigManager;
 import org.qiuhua.server.module.attribute.config.AttributeConfig;
 import org.qiuhua.server.module.attribute.config.AttributeInfoConfig;
 import org.qiuhua.server.module.attribute.command.AttributeCommand;
+import org.qiuhua.server.module.placeholder.PlaceholderManager;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.logger.MSLogger;
-import org.qiuhua.server.utils.script.evalex.EvalExContext;
-import org.qiuhua.server.utils.script.evalex.EvalExUtil;
 
 import java.util.*;
 import java.util.regex.Matcher;
@@ -105,11 +104,12 @@ public class AttributeManager {
      * "最大生命值:{5 + (11 * level}"
      * "最大生命值:5%"
      * @param attributeString 属性字符串
-     * @param evalExContext 计算使用的占位符
+     * @param caster 占位符施法者
+     * @param variables 占位符变量
      * @return
      */
     @Nullable
-    public static AttributeNBTData getAttributeNBTData(String attributeString, EvalExContext evalExContext){
+    public static AttributeNBTData getAttributeNBTData(String attributeString, Entity caster, Map<String, Object> variables){
         ReadPattern readPattern = ReadPattern.DEFAULT;
         if(attributeString.endsWith("%")){
             readPattern = ReadPattern.PERCENT;
@@ -129,8 +129,8 @@ public class AttributeManager {
 
             //尝试使用公式解析
             Matcher matcher = PLACEHOLDER_PATTERN.matcher(parts[1]);
-            if(matcher.find()) {
-                amount = EvalExUtil.evalEvalEx(matcher.group(1), evalExContext);
+            if(matcher.find() || parts[1].indexOf('<') >= 0) {
+                amount = PlaceholderManager.doubleValue(parts[1], 0.0).get(caster, null, variables);
             }else {
                 try {
                     amount = Double.parseDouble(parts[1]);
@@ -152,13 +152,14 @@ public class AttributeManager {
     /**
      * 从字符列表中获取属性组
      * @param attributes 字符串属性列表
-     * @param evalExContext 计算使用的占位符
+     * @param caster 占位符施法者
+     * @param variables 占位符变量
      * @return
      */
-    public static AttributeCompileGroup getStringAttributeGroup(List<String> attributes, EvalExContext evalExContext){
+    public static AttributeCompileGroup getStringAttributeGroup(List<String> attributes, Entity caster, Map<String, Object> variables){
         List<AttributeNBTData> attributeNBTDataList = new ArrayList<>();
         attributes.forEach(string -> {
-            attributeNBTDataList.add(getAttributeNBTData(string, evalExContext));
+            attributeNBTDataList.add(getAttributeNBTData(string, caster, variables));
         });
         return new AttributeCompileGroup(attributeNBTDataList);
     }
@@ -166,13 +167,14 @@ public class AttributeManager {
     /**
      * 从字符列表中获取属性
      * @param attributes 字符串属性列表
-     * @param evalExContext 计算使用的占位符
+     * @param caster 占位符施法者
+     * @param variables 占位符变量
      * @return
      */
-    public static List<AttributeNBTData> getListAttributeNBTData(List<String> attributes, EvalExContext evalExContext){
+    public static List<AttributeNBTData> getListAttributeNBTData(List<String> attributes, Entity caster, Map<String, Object> variables){
         List<AttributeNBTData> attributeNBTDataList = new ArrayList<>();
         attributes.forEach(s -> {
-            AttributeNBTData attributeNBTData = AttributeManager.getAttributeNBTData(s, evalExContext);
+            AttributeNBTData attributeNBTData = AttributeManager.getAttributeNBTData(s, caster, variables);
             if(attributeNBTData != null){
                 attributeNBTDataList.add(attributeNBTData);
             }

@@ -5,7 +5,6 @@ import org.qiuhua.server.base.loot.loots.ILootResult;
 import org.qiuhua.server.base.loot.loots.ItemLoot;
 import org.qiuhua.server.module.dungeon.data.DungeonThemePlayerData;
 import org.qiuhua.server.module.world.instance.DungeonWorldInstance;
-import org.qiuhua.server.utils.script.evalex.EvalExContext;
 
 import java.util.*;
 
@@ -43,10 +42,10 @@ public class DungeonSettlement {
                 List<ILootResult> results = new ArrayList<>();
                 //这里给在线玩家 生成奖励
                 if(rpgPlayer.isOnline()){
-                    EvalExContext evalExContext = new EvalExContext().addInstance(dungeonWorldInstance).addEntity(rpgPlayer).addAttributes(rpgPlayer);
-                    Map<String, Object> data = new HashMap<>(evalExContext.getVariables());
-                    data.put("dungeon", dungeonWorldInstance);
-                    results.addAll(dungeonWorldInstance.getDungeonInfo().getCompletionReward(rpgPlayer, evalExContext, data));
+                    Map<String, Object> variables = new HashMap<>();
+                    variables.put("dungeon", dungeonWorldInstance);
+                    Map<String, Object> data = new HashMap<>(variables);
+                    results.addAll(dungeonWorldInstance.getDungeonInfo().getCompletionReward(rpgPlayer, variables, data));
                 }
                 lootResultMap.put(rpgPlayer.getUuid(), results);
             });

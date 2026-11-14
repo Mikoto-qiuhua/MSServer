@@ -11,10 +11,11 @@ import org.apache.commons.math3.util.Pair;
 import org.jetbrains.annotations.Nullable;
 import org.qiuhua.server.base.entity.monster.AbstractMonsterEntity;
 import org.qiuhua.server.module.monster.MonsterManager;
+import org.qiuhua.server.module.placeholder.PlaceholderDouble;
+import org.qiuhua.server.module.placeholder.PlaceholderInt;
+import org.qiuhua.server.module.placeholder.PlaceholderManager;
 import org.qiuhua.server.utils.StringUtils;
 import org.qiuhua.server.utils.logger.MSLogger;
-import org.qiuhua.server.utils.script.evalex.EvalExContext;
-import org.qiuhua.server.utils.script.evalex.EvalExUtil;
 import org.qiuhua.server.utils.yaml.ConfigurationSection;
 
 import java.util.*;
@@ -35,6 +36,9 @@ public class DungeonSpawnGroup {
 
     /** 本次生成总数量表达式。 */
     private final String amount;
+
+    /** 预编译的生成总数量占位符。 */
+    private final PlaceholderDouble amountPlaceholder;
 
     /** 生成位置的中心坐标。 */
     private final Pos spawnPoint;
@@ -64,6 +68,7 @@ public class DungeonSpawnGroup {
         this.id = id;
         this.autoStart = config.getBoolean("autoStart", false);
         this.amount = config.getString("amount", "0");
+        this.amountPlaceholder = PlaceholderManager.doubleValue(amount, 0.0);
         this.spawnPoint = StringUtils.parsePosition(config.getString("spawnPoint","0,0,0"));
         this.spawnRadius = config.getInt("spawnRadius", 0);
         this.entries = parseEntries(config.getMapList("entries"));
@@ -74,21 +79,22 @@ public class DungeonSpawnGroup {
 
     /**
      * 获取一次随机的怪物列表
-     * @param evalExContext
+     * @param variables 占位符变量
      * @return
      */
-    public List<AbstractMonsterEntity<?>> random(EvalExContext evalExContext){
+    public List<AbstractMonsterEntity<?>> random(Map<String, Object> variables){
         List<Pair<Entry, Double>> weightedEntries = new ArrayList<>();
         for(Entry entry : entries){
-            weightedEntries.add(new Pair<>(entry, entry.getWeight(evalExContext)));
+            weightedEntries.add(new Pair<>(entry, entry.getWeight(variables)));
         }
         EnumeratedDistribution<Entry> enumeratedDistribution = new EnumeratedDistribution<>(weightedEntries);
-        Object[] sampleArray = enumeratedDistribution.sample((int) EvalExUtil.evalEvalEx(amount, evalExContext));
+        Object[] sampleArray = enumeratedDistribution.sample(
+                (int) (double) amountPlaceholder.get(null, null, variables));
         List<Entry> randomEntryList = Arrays.stream(sampleArray).map(Entry.class::cast).toList();
 
         List<AbstractMonsterEntity<?>> monsters = new ArrayList<>();
         for(Entry entry : randomEntryList){
-            AbstractMonsterEntity<?> monsterEntity = entry.getMonsterEntity(evalExContext);
+            AbstractMonsterEntity<?> monsterEntity = entry.getMonsterEntity(variables);
             if(monsterEntity == null){
                 MSLogger.warn("地牢怪物生成组 {} 创建怪物失败,未注册的怪物 ID: {}", id, entry.monsterId);
                 continue;
@@ -103,13 +109,13 @@ public class DungeonSpawnGroup {
     /**
      * 异步创建并挂载本组随机抽取的所有怪物。
      *
-     * @param evalExContext 本次怪物生成使用的表达式上下文
      * @param instance 怪物将挂载到的目标世界实例
      * @param spawnPos 本次生成的中心位置
+     * @param variables 占位符变量
      * @return 所有怪物挂载完成后返回已生成实体列表的异步结果
      */
-    public CompletableFuture<List<AbstractMonsterEntity<?>>> spawn(EvalExContext evalExContext, Instance instance, Pos spawnPos){
-        List<AbstractMonsterEntity<?>> monsterEntities = random(evalExContext);
+    public CompletableFuture<List<AbstractMonsterEntity<?>>> spawn(Instance instance, Pos spawnPos, Map<String, Object> variables){
+        List<AbstractMonsterEntity<?>> monsterEntities = random(variables);
         List<CompletableFuture<Void>> spawnFutures = new ArrayList<>();
         List<AbstractMonsterEntity<?>> spawnedEntities = new ArrayList<>();
         for(AbstractMonsterEntity<?> monsterEntity : monsterEntities){
@@ -130,8 +136,8 @@ public class DungeonSpawnGroup {
                 .thenApply(ignored -> spawnedEntities);
     }
 
-    public CompletableFuture<List<AbstractMonsterEntity<?>>> spawn(EvalExContext evalExContext, Instance instance){
-        return spawn(evalExContext, instance, spawnPoint);
+    public CompletableFuture<List<AbstractMonsterEntity<?>>> spawn(Instance instance, Map<String, Object> variables){
+        return spawn(instance, spawnPoint, variables);
     }
 
 
@@ -222,40 +228,52 @@ public class DungeonSpawnGroup {
         /** 怪物击杀后写入地牢统计的积分表达式。 */
         private final String score;
 
+        /** 预编译的抽取权重占位符。 */
+        private final PlaceholderDouble weightPlaceholder;
+
+        /** 预编译的怪物等级占位符。 */
+        private final PlaceholderInt levelPlaceholder;
+
+        /** 预编译的怪物积分占位符。 */
+        private final PlaceholderInt scorePlaceholder;
+
 
         private Entry(Map<String, Object> config) {
             this.monsterId = config.getOrDefault("monsterId", "").toString();
             this.weight = config.getOrDefault("weight", "1").toString();
             this.level = config.getOrDefault("level", "1").toString();
             this.score = config.getOrDefault("score", "0").toString();
+            this.weightPlaceholder = PlaceholderManager.doubleValue(weight, 0.0);
+            this.levelPlaceholder = PlaceholderManager.intValue(level, 0);
+            this.scorePlaceholder = PlaceholderManager.intValue(score, 0);
         }
 
 
-        public double getWeight(EvalExContext evalExContext){
-            return EvalExUtil.evalEvalEx(weight, evalExContext);
+        public double getWeight(Map<String, Object> variables){
+            return weightPlaceholder.get(null, null, variables);
         }
 
-        public int getLevel(EvalExContext evalExContext){
-            return (int) EvalExUtil.evalEvalEx(level, evalExContext);
+        public int getLevel(Map<String, Object> variables){
+            return levelPlaceholder.get(null, null, variables);
         }
 
-        public int getScore(EvalExContext evalExContext){
-            return (int) EvalExUtil.evalEvalEx(score, evalExContext);
+        public int getScore(Map<String, Object> variables){
+            return scorePlaceholder.get(null, null, variables);
         }
 
 
         /**
          * 获取创建的怪物实体
-         * @param evalExContext
+         * @param variables 占位符变量
          * @return
          */
         @Nullable
-        public AbstractMonsterEntity<?> getMonsterEntity(EvalExContext evalExContext){
+        public AbstractMonsterEntity<?> getMonsterEntity(Map<String, Object> variables){
             AbstractMonsterEntity<?> monsterEntity = MonsterManager.getMonsterEntity(monsterId);
             if(monsterEntity == null) return null;
             //先计算等级
-            int level = getLevel(evalExContext);
-            int score = getScore(evalExContext);
+            int level = getLevel(variables);
+            int score = getScore(variables);
             //设置等级
             monsterEntity.setLevel(level);
             //写入分数字段

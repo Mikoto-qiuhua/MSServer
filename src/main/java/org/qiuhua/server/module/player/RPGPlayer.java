@@ -60,7 +60,6 @@ import org.qiuhua.server.module.player.event.PlayerEquipEvent;
 import org.qiuhua.server.module.attribute.EntityAttributesData;
 import org.qiuhua.server.utils.TimeUtils;
 import org.qiuhua.server.utils.logger.MSLogger;
-import org.qiuhua.server.utils.script.evalex.EvalExContext;
 import org.qiuhua.server.utils.yaml.ConfigurationSection;
 
 import java.util.*;
@@ -533,7 +532,6 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
         //装备属性的nbt
         List<AttributeNBTData> equip_attributeNBTDataList = new ArrayList<>();
 
-        EvalExContext evalExContext = new EvalExContext().addEntity(this).addAttributes(this);
         LevelData levelData = levelDataMap.get(PlayerConfig.mainLevel);
         int level;
         if(levelData != null) {
@@ -544,7 +542,7 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
 
         //先获取自身的属性
         attributesDataMap.values().forEach(attributesData -> {
-            base_attributeNBTDataList.add(AttributeManager.getAttributeNBTData(attributesData.getStringResult(level), evalExContext));
+            base_attributeNBTDataList.add(AttributeManager.getAttributeNBTData(attributesData.getStringResult(level), this, Map.of()));
         });
 
         //获取物品的

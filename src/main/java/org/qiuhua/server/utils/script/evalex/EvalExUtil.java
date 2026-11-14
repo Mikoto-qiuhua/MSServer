@@ -3,6 +3,7 @@ package org.qiuhua.server.utils.script.evalex;
 import com.ezylang.evalex.EvaluationException;
 import com.ezylang.evalex.Expression;
 import com.ezylang.evalex.config.ExpressionConfiguration;
+import com.ezylang.evalex.data.EvaluationValue;
 import com.ezylang.evalex.parser.ParseException;
 import org.qiuhua.server.utils.logger.MSLogger;
 import org.qiuhua.server.utils.script.evalex.function.RandIntFunction;
@@ -25,19 +26,29 @@ public class EvalExUtil {
 
     private static final Map<String, Expression> expressionCache = new ConcurrentHashMap<>();
 
-    public static double evalEvalEx(String formula, Map<String, Object> variables) {
-        if (formula == null || formula.isEmpty()) return 0.0;
+    /**
+     * 计算表达式并返回原始求值结果。
+     * 公式为空、变量缺失或求值失败时返回 {@link EvaluationValue#NULL_VALUE}，由调用方决定默认值。
+     *
+     * @param formula 表达式文本
+     * @param variables 表达式变量，可为空
+     * @return 原始求值结果
+     */
+    public static EvaluationValue evalEvalEx(String formula, Map<String, Object> variables) {
+        if (formula == null || formula.isEmpty()) {
+            return EvaluationValue.NULL_VALUE;
+        }
         Expression expr = expressionCache.computeIfAbsent(formula, f -> new Expression(f, CONFIGURATION));
         try {
-            return expr.copy().withValues(filterUsedValues(expr, variables)).evaluate().getNumberValue().doubleValue();
-        } catch (EvaluationException | ParseException e) {
+            Map<String, Object> values = filterUsedValues(expr, variables);
+            if (values.containsValue(null)) {
+                return EvaluationValue.NULL_VALUE;
+            }
+            return expr.copy().withValues(values).evaluate();
+        } catch (EvaluationException | ParseException | RuntimeException e) {
             MSLogger.error("计算错误 {}", e, formula);
-            return 0.0;
+            return EvaluationValue.NULL_VALUE;
         }
-    }
-
-    public static double evalEvalEx(String formula, EvalExContext context) {
-        return evalEvalEx(formula, context.getVariables());
     }
 
     /**

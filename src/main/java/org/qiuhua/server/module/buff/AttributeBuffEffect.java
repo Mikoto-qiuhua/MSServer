@@ -7,13 +7,12 @@ import org.qiuhua.server.base.buff.AbstractBuffEffect;
 import org.qiuhua.server.module.attribute.AttributeCompileGroup;
 import org.qiuhua.server.module.attribute.AttributeManager;
 import org.qiuhua.server.module.player.RPGPlayer;
-import org.qiuhua.server.utils.script.evalex.EvalExContext;
-
 import org.qiuhua.server.module.attribute.AttributeNBTData;
 import org.qiuhua.server.module.attribute.ReadPattern;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 属性Buff：为持有实体叠加指定持续时间的属性加成，属性值复用物品公式解析，以单一属性源 buff:<id> 按层数线性放大。
@@ -58,10 +57,8 @@ public class AttributeBuffEffect extends AbstractBuffEffect {
     @Override
     protected void onStart(){
         if(source instanceof IAttribute attribute){
-            EvalExContext context = new EvalExContext();
-            context.addBuffEffect(this);
-            context.addEntity(source).addAttributes(attribute);
-            AttributeCompileGroup attributeCompileGroup = AttributeManager.getStringAttributeGroup(attributes, context);
+            AttributeCompileGroup attributeCompileGroup = AttributeManager.getStringAttributeGroup(
+                    attributes, source, Map.of("aura", this));
             attribute.addAttribute(attributeCompileGroup, sourceKey);
             attribute.updateAttribute();
         }
@@ -88,10 +85,8 @@ public class AttributeBuffEffect extends AbstractBuffEffect {
         if(source instanceof IAttribute attribute){
             attribute.removeAttribute(sourceKey);
 
-            EvalExContext context = new EvalExContext();
-            context.addBuffEffect(this);
-            context.addEntity(source).addAttributes(attribute);
-            AttributeCompileGroup attributeCompileGroup = AttributeManager.getStringAttributeGroup(attributes, context);
+            AttributeCompileGroup attributeCompileGroup = AttributeManager.getStringAttributeGroup(
+                    attributes, source, Map.of("aura", this));
             attribute.addAttribute(attributeCompileGroup, sourceKey);
             attribute.updateAttribute();
         }

@@ -6,9 +6,9 @@ import net.minestom.server.item.Material;
 import org.graalvm.polyglot.Value;
 import org.qiuhua.server.base.loot.loots.ILootResult;
 import org.qiuhua.server.module.itemlib.ItemManager;
+import org.qiuhua.server.module.placeholder.PlaceholderDouble;
+import org.qiuhua.server.module.placeholder.PlaceholderManager;
 import org.qiuhua.server.module.player.RPGPlayer;
-import org.qiuhua.server.utils.script.evalex.EvalExContext;
-import org.qiuhua.server.utils.script.evalex.EvalExUtil;
 import org.qiuhua.server.utils.script.JavaScript;
 
 import java.util.Map;
@@ -47,6 +47,16 @@ public abstract class AbstractLoot {
     @Getter
     protected String condition = "";
 
+    /**
+     * 预编译的数量占位符
+     */
+    protected final PlaceholderDouble amountPlaceholder;
+
+    /**
+     * 预编译的权重占位符
+     */
+    protected final PlaceholderDouble weightPlaceholder;
+
 
     public AbstractLoot(LootType lootType, Map<?,?> data){
         this.lootType = lootType;
@@ -63,6 +73,8 @@ public abstract class AbstractLoot {
             condition = data.get("condition").toString();
             JavaScript.precompile(condition);
         }
+        amountPlaceholder = PlaceholderManager.doubleValue(amount, 0.0);
+        weightPlaceholder = PlaceholderManager.doubleValue(weight, 0.0);
     }
 
 
@@ -73,6 +85,8 @@ public abstract class AbstractLoot {
         this.weight = weight;
         this.condition = condition;
         JavaScript.precompile(condition);
+        amountPlaceholder = PlaceholderManager.doubleValue(amount, 0.0);
+        weightPlaceholder = PlaceholderManager.doubleValue(weight, 0.0);
     }
 
 
@@ -91,20 +105,21 @@ public abstract class AbstractLoot {
     /**
      * 获取战利品结果
      * @param rpgPlayer 玩家对象
-     * @param evalExContext 战利品计算
+     * @param variables 占位符变量
      * @param data 临时变量
      * @return
      */
-    public abstract ILootResult result(RPGPlayer rpgPlayer, EvalExContext evalExContext, Map<String, Object> data);
+    public abstract ILootResult result(RPGPlayer rpgPlayer, Map<String, Object> variables, Map<String, Object> data);
 
 
     /**
      * 获取计算完成的权重结果
-     * @param evalExContext
+     * @param rpgPlayer 玩家对象
+     * @param variables 占位符变量
      * @return
      */
-    public double getWeight(EvalExContext evalExContext){
-        return EvalExUtil.evalEvalEx(weight, evalExContext);
+    public double getWeight(RPGPlayer rpgPlayer, Map<String, Object> variables){
+        return weightPlaceholder.get(rpgPlayer, null, variables);
     }
 
 

@@ -1,10 +1,11 @@
 package org.qiuhua.server.module.attribute.config;
 
 import lombok.Getter;
+import net.minestom.server.entity.Entity;
 import org.qiuhua.server.base.config.IConfig;
+import org.qiuhua.server.module.placeholder.PlaceholderDouble;
+import org.qiuhua.server.module.placeholder.PlaceholderManager;
 import org.qiuhua.server.utils.FileUtils;
-import org.qiuhua.server.utils.script.evalex.EvalExContext;
-import org.qiuhua.server.utils.script.evalex.EvalExUtil;
 import org.qiuhua.server.utils.yaml.ConfigurationSection;
 import org.qiuhua.server.utils.yaml.file.YamlConfiguration;
 
@@ -42,7 +43,7 @@ public class AttributeConfig implements IConfig {
         /**
          * 属性值公式
          */
-        private final String expression;
+        private final PlaceholderDouble valuePlaceholder;
 
         /**
          * 是否关闭原版属性
@@ -59,18 +60,20 @@ public class AttributeConfig implements IConfig {
 
 
         public VanillaAttributeConfig(ConfigurationSection config, String attributeId){
-            this.expression = config.getString("value");
+            this.valuePlaceholder = PlaceholderManager.doubleValue(
+                    config.getString("value", "0"), 0.0);
             this.vanilla = config.getBoolean("vanilla",false);
             this.attributeId = attributeId;
         }
 
         /**
          * 计算结果
-         * @param evalExContext
+         * @param caster 施法者
+         * @param variables 占位符变量
          * @return
          */
-        public Double total(EvalExContext evalExContext){
-            return EvalExUtil.evalEvalEx(expression, evalExContext);
+        public Double total(Entity caster, Map<String, Object> variables){
+            return valuePlaceholder.get(caster, null, variables);
         }
     }
 

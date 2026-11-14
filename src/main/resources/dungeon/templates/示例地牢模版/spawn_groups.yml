@@ -2,8 +2,8 @@
 示例生成组:
   # true 表示在 PREPARING 阶段自动执行；脚本仍然可以通过 ID 主动调用本组。
   autoStart: true
-  # 本次触发总共生成的怪物数量，支持 dungeon_depth 和 party_size。
-  amount: "3 + dungeon_depth + party_size - 1"
+  # 本次触发总共生成的怪物数量，支持 <dungeon.depth> 和 <dungeon.party-size>。
+  amount: "3 + <dungeon.depth> + <dungeon.party-size> - 1"
   # x,y,z 格式的坐标字符串
   spawnPoint: "112,21,14"
   # 生成半径，单位为块。
@@ -18,11 +18,11 @@
       # 非负权重；权重越高，被抽中的概率越高；0 表示不会被抽中。
       weight: "80"
       # 生成等级表达式。
-      level: "1 + dungeon_depth"
+      level: "1 + <dungeon.depth>"
       # 击杀该怪物时写入本局统计的基础积分表达式。
       score: "1"
 
     - monsterId: "默认怪物"
       weight: "20"
-      level: "dungeon_depth * 2"
-      score: "10 + dungeon_depth"
+      level: "<dungeon.depth> * 2"
+      score: "10 + <dungeon.depth>"

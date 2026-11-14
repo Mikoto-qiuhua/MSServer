@@ -16,10 +16,10 @@ import org.qiuhua.server.base.loot.loots.ExpLoot;
 import org.qiuhua.server.base.loot.loots.ILootResult;
 import org.qiuhua.server.base.loot.loots.ItemLoot;
 import org.qiuhua.server.module.party.config.PartyConfig;
+import org.qiuhua.server.module.placeholder.PlaceholderDouble;
+import org.qiuhua.server.module.placeholder.PlaceholderManager;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.logger.MSLogger;
-import org.qiuhua.server.utils.script.evalex.EvalExContext;
-import org.qiuhua.server.utils.script.evalex.EvalExUtil;
 import org.qiuhua.server.utils.yaml.ConfigurationSection;
 
 import java.util.*;
@@ -131,6 +131,11 @@ public class LootTable {
     private final String amount;
 
     /**
+     * 预编译的抽取次数占位符
+     */
+    private final PlaceholderDouble amountPlaceholder;
+
+    /**
      * 构建一个战利品表
      * @param repeat 是否重复随机
      * @param share 共享战利品的范围
@@ -142,6 +147,7 @@ public class LootTable {
         this.repeat = repeat;
         this.amount = amount;
         this.isDrop = isDrop;
+        this.amountPlaceholder = PlaceholderManager.doubleValue(amount, 0.0);
     }
 
     public LootTable(ConfigurationSection config){
@@ -156,6 +162,7 @@ public class LootTable {
             if(loot == null) return;
             lootList.add(loot);
         });
+        this.amountPlaceholder = PlaceholderManager.doubleValue(amount, 0.0);
     }
 
 
@@ -170,11 +177,11 @@ public class LootTable {
      * @param lootList 抽取的战利品列表
      * @param amount 抽取的数量
      * @param repeat 是否重复抽取
-     * @param evalExContext 用于计算抽取次数、权重和战利品数量的上下文
+     * @param variables 用于计算抽取次数、权重和战利品数量的占位符变量
      * @param data 条件脚本和物品创建使用的临时变量
      * @return 已生成的战利品结果列表；没有可用战利品时返回空列表
      */
-    public static List<ILootResult> getLootResult(RPGPlayer rpgPlayer, List<AbstractLoot> lootList, int amount, boolean repeat, EvalExContext evalExContext, Map<String, Object> data){
+    public static List<ILootResult> getLootResult(RPGPlayer rpgPlayer, List<AbstractLoot> lootList, int amount, boolean repeat, Map<String, Object> variables, Map<String, Object> data){
         //战利品结果列表
         List<ILootResult> resultList = new ArrayList<>();
 
@@ -193,10 +200,10 @@ public class LootTable {
 
         List<AbstractLoot> availableLootList = new ArrayList<>(tmpLootList);
         if(repeat) {
-            EnumeratedDistribution<AbstractLoot> distribution = createDistribution(availableLootList, evalExContext);
+            EnumeratedDistribution<AbstractLoot> distribution = createDistribution(availableLootList, rpgPlayer, variables);
             if(distribution == null) return resultList;
             for(int draw = 0; draw < amount; draw++) {
-                ILootResult lootResult = distribution.sample().result(rpgPlayer, evalExContext, data);
+                ILootResult lootResult = distribution.sample().result(rpgPlayer, variables, data);
                 if(lootResult != null) resultList.add(lootResult);
             }
             return resultList;
@@ -204,18 +211,20 @@ public class LootTable {
 
         //不重复抽取时每轮移除已选项，因此需要重新计算剩余候选项的权重。
         for(int draw = 0; draw < amount && !availableLootList.isEmpty(); draw++) {
-            EnumeratedDistribution<AbstractLoot> distribution = createDistribution(availableLootList, evalExContext);
+            EnumeratedDistribution<AbstractLoot> distribution = createDistribution(availableLootList, rpgPlayer, variables);
             if(distribution == null) break;
             AbstractLoot selectedLoot = distribution.sample();
-            ILootResult lootResult = selectedLoot.result(rpgPlayer, evalExContext, data);
+            ILootResult lootResult = selectedLoot.result(rpgPlayer, variables, data);
             if(lootResult != null) resultList.add(lootResult);
             availableLootList.remove(selectedLoot);
         }
         return resultList;
     }
 
-    public List<ILootResult> getLootResult(RPGPlayer rpgPlayer, EvalExContext evalExContext, Map<String, Object> data){
-        return getLootResult(rpgPlayer, lootList, (int) EvalExUtil.evalEvalEx(amount, evalExContext), repeat, evalExContext, data);
+    public List<ILootResult> getLootResult(RPGPlayer rpgPlayer, Map<String, Object> variables, Map<String, Object> data){
+        return getLootResult(rpgPlayer, lootList,
+                (int) (double) amountPlaceholder.get(rpgPlayer, null, variables),
+                repeat, variables, data);
     }
 
 
@@ -235,10 +244,8 @@ public class LootTable {
         };
         players.forEach(rpgPlayer -> {
             try {
-                EvalExContext evalExContext = new EvalExContext();
-                evalExContext.getVariables().putAll(data);
-                evalExContext.addEntity(rpgPlayer).addInstance(rpgPlayer.getInstance()).addAttributes(rpgPlayer);
-                List<ILootResult> lootResults = getLootResult(rpgPlayer, evalExContext, new HashMap<>());
+                Map<String, Object> variables = new HashMap<>(data);
+                List<ILootResult> lootResults = getLootResult(rpgPlayer, variables, new HashMap<>());
                 LootsDistributeEvent lootsDistributeEvent = new LootsDistributeEvent(rpgPlayer, lootResults);
                 MinecraftServer.getGlobalEventHandler().call(lootsDistributeEvent);
                 if(lootsDistributeEvent.isCancelled()) return;
@@ -274,10 +281,8 @@ public class LootTable {
         };
         players.forEach(rpgPlayer -> {
             try {
-                EvalExContext evalExContext = new EvalExContext();
-                evalExContext.getVariables().putAll(data);
-                evalExContext.addEntity(rpgPlayer).addInstance(instance).addAttributes(rpgPlayer);
-                List<ILootResult> lootResults = getLootResult(rpgPlayer, evalExContext, new HashMap<>());
+                Map<String, Object> variables = new HashMap<>(data);
+                List<ILootResult> lootResults = getLootResult(rpgPlayer, variables, new HashMap<>());
                 LootsDistributeEvent lootsDistributeEvent = new LootsDistributeEvent(rpgPlayer, lootResults);
                 MinecraftServer.getGlobalEventHandler().call(lootsDistributeEvent);
                 if(lootsDistributeEvent.isCancelled()) return;
@@ -306,12 +311,13 @@ public class LootTable {
      * 根据候选战利品和动态权重创建一次加权随机分布。
      *
      * @param lootList 候选战利品列表
-     * @param evalExContext 权重计算上下文
+     * @param rpgPlayer 玩家对象
+     * @param variables 权重计算变量
      * @return 随机分布；没有正权重候选项时返回 null
      */
     @Nullable
-    private static EnumeratedDistribution<AbstractLoot> createDistribution(List<AbstractLoot> lootList, EvalExContext evalExContext) {
-        List<Pair<AbstractLoot, Double>> weightedLootList = calculateWeights(lootList, evalExContext);
+    private static EnumeratedDistribution<AbstractLoot> createDistribution(List<AbstractLoot> lootList, RPGPlayer rpgPlayer, Map<String, Object> variables) {
+        List<Pair<AbstractLoot, Double>> weightedLootList = calculateWeights(lootList, rpgPlayer, variables);
         if(weightedLootList.isEmpty()) return null;
         return new EnumeratedDistribution<>(weightedLootList);
     }
@@ -321,10 +327,10 @@ public class LootTable {
      * @param originalLootRewardList
      * @return
      */
-    private static List<Pair<AbstractLoot, Double>> calculateWeights(List<AbstractLoot> originalLootRewardList, EvalExContext evalExContext) {
+    private static List<Pair<AbstractLoot, Double>> calculateWeights(List<AbstractLoot> originalLootRewardList, RPGPlayer rpgPlayer, Map<String, Object> variables) {
         List<Pair<AbstractLoot, Double>> result = new ArrayList<>();
         for(AbstractLoot lootReward : originalLootRewardList) {
-            double weight = lootReward.getWeight(evalExContext);
+            double weight = lootReward.getWeight(rpgPlayer, variables);
             if(weight > 0 && Double.isFinite(weight)) result.add(new Pair<>(lootReward, weight));
         }
         return result;

@@ -11,7 +11,6 @@ import org.qiuhua.server.module.itemlib.ItemManager;
 import org.qiuhua.server.module.itemlib.ItemSerializer;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.logger.MSLogger;
-import org.qiuhua.server.utils.script.evalex.EvalExContext;
 import org.qiuhua.server.utils.yaml.ConfigurationSection;
 import org.qiuhua.server.utils.yaml.file.YamlConfiguration;
 
@@ -133,14 +132,14 @@ public class DungeonDepthInfoTemplate {
     /**
      * 获取通关奖励战利品
      * @param rpgPlayer 玩家对象
-     * @param evalExContext 计算的上下文
+     * @param variables 占位符变量
      * @param data 条件和物品生成的上下文
      * @return
      */
-    public List<ILootResult> getCompletionReward(RPGPlayer rpgPlayer, EvalExContext evalExContext, Map<String, Object> data){
+    public List<ILootResult> getCompletionReward(RPGPlayer rpgPlayer, Map<String, Object> variables, Map<String, Object> data){
         List<ILootResult> results = new ArrayList<>();
         if(completionReward == null) return results;
-        return completionReward.getLootResult(rpgPlayer, evalExContext, data);
+        return completionReward.getLootResult(rpgPlayer, variables, data);
     }
 
 

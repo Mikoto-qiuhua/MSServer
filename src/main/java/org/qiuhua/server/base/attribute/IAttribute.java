@@ -15,7 +15,6 @@ import org.qiuhua.server.module.attribute.event.EntityAttributeRemoveEvent;
 import org.qiuhua.server.module.attribute.event.EntityAttributeUpdateEvent;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.logger.MSLogger;
-import org.qiuhua.server.utils.script.evalex.EvalExContext;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -130,13 +129,12 @@ public interface IAttribute {
         if(getEntity() == null) return;
         Map<String, Double> map = new HashMap<>(getEntityAttributesData().getAttributeMap());
         if(map.isEmpty()) return;
-        EvalExContext evalExContext = new EvalExContext().addAttributes(this);
         AttributeConfig.vanillaAttributeConfigMap.forEach((key, value) -> {
             Attribute attribute = Attribute.fromKey(key);
             if(attribute != null){
                 AttributeInstance attributeInstance = getEntity().getAttribute(attribute);
                 attributeInstance.clearModifiers();
-                Double result = value.total(evalExContext);
+                Double result = value.total(getEntity(), Map.of());
                 AttributeModifier attributeModifier = new AttributeModifier("custom:" + key, result, AttributeOperation.ADD_VALUE);
                 attributeInstance.addModifier(attributeModifier);
                 if(!value.getVanilla()){

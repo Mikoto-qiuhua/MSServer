@@ -1,7 +1,7 @@
 const message = "这是一个"
 const AttributeManager = Java.type("org.qiuhua.server.module.attribute.AttributeManager");
-const EvalExContext = Java.type("org.qiuhua.server.utils.script.evalex.EvalExContext");
 const ArrayList = Java.type("java.util.ArrayList");
+const HashMap = Java.type("java.util.HashMap");
 
 //@TriggerType(onSkillCastPre,5)
 function onSkillCastPreA(event, enchantmentId, level, parameters){
@@ -28,12 +28,11 @@ function onEnchantmentLevelChange(event, enchantmentId, parameters){
     const source = "enchantment:" + enchantmentId;
     entity.removeAttribute(source);
     if (level > 0) {
-        const evalContext = new EvalExContext()
-            .addEntity(entity)
-            .addVariable("enchantment_level", level);
+        const variables = new HashMap();
+        variables.put("enchantment_level", level);
         const attributes = new ArrayList();
         attributes.add("移动速度:{0.01 * enchantment_level}");
-        entity.addAttribute(AttributeManager.getStringAttributeGroup(attributes, evalContext), source);
+        entity.addAttribute(AttributeManager.getStringAttributeGroup(attributes, entity, variables), source);
     }
     AttributeManager.updateAttribute(entity);
 }

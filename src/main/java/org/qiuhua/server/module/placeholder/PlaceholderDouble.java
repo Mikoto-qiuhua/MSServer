@@ -1,9 +1,11 @@
 package org.qiuhua.server.module.placeholder;
 
+import java.util.Collections;
 import java.util.Map;
 
 import com.ezylang.evalex.EvaluationException;
 import com.ezylang.evalex.Expression;
+import com.ezylang.evalex.data.EvaluationValue;
 import com.ezylang.evalex.parser.ParseException;
 import net.minestom.server.entity.Entity;
 import org.jetbrains.annotations.Nullable;
@@ -22,7 +24,7 @@ public class PlaceholderDouble implements IPlaceholder<Double> {
     private final Double staticValue;
 
     private PlaceholderDouble(String raw, double defaultValue, Double staticValue) {
-        this.raw = raw;
+        this.raw = raw == null ? "" : raw;
         this.defaultValue = defaultValue;
         this.staticValue = staticValue;
     }
@@ -35,6 +37,9 @@ public class PlaceholderDouble implements IPlaceholder<Double> {
      * @return 预编译对象
      */
     public static PlaceholderDouble of(String raw, double defaultValue) {
+        if (raw == null || raw.isBlank()) {
+            return new PlaceholderDouble("", defaultValue, null);
+        }
         try {
             return new PlaceholderDouble(raw, defaultValue, Double.parseDouble(raw));
         } catch (NumberFormatException e) {
@@ -55,15 +60,26 @@ public class PlaceholderDouble implements IPlaceholder<Double> {
         if (staticValue != null) {
             return staticValue;
         }
+        if (raw.isEmpty()) {
+            return defaultValue;
+        }
+        Map<String, Object> values = variables == null ? Collections.emptyMap() : variables;
         try {
-            String expression = PlaceholderManager.parse(caster, target, variables, raw);
+            // 无占位符、无花括号的原始公式沿用 EvalExUtil 的表达式缓存
+            if (raw.indexOf('<') < 0 && raw.indexOf('{') < 0) {
+                EvaluationValue value = EvalExUtil.evalEvalEx(raw, values);
+                return value.isNumberValue() ? value.getNumberValue().doubleValue() : defaultValue;
+            }
+            // 含占位符或花括号时先做文本解析，再直接求值，不进入缓存
+            String expression = PlaceholderManager.parse(caster, target, values, raw);
             if (expression.contains("<") || expression.contains(">")) {
                 MSLogger.warn("占位符表达式未完全解析: {}", raw);
                 return defaultValue;
             }
-            Expression evaluator = new Expression(expression);
-            return evaluator.withValues(EvalExUtil.filterUsedValues(evaluator, variables))
-                    .evaluate().getNumberValue().doubleValue();
+            Expression evaluator = new Expression(expression, EvalExUtil.CONFIGURATION);
+            EvaluationValue value = evaluator.withValues(EvalExUtil.filterUsedValues(evaluator, values))
+                    .evaluate();
+            return value.isNumberValue() ? value.getNumberValue().doubleValue() : defaultValue;
         } catch (EvaluationException | ParseException | RuntimeException e) {
             MSLogger.error("占位符数值表达式无效: {}", e, raw);
             return defaultValue;
