@@ -9,7 +9,7 @@
 **整体可行，且可以彻底移除 `EvalExContext`。** 但这不是机械替换，需要同时完成三件事：
 
 1. **删除 `EvalExContext`**：调用链改为显式的 `Entity caster + Map<String, Object> variables`，不再保留任何上下文对象替代类。
-2. **新增占位符**：`<caster.luck>`、`<caster.dungeon.depth>`、`<caster.dungeon.party-size>`、`<target.dungeon.depth>`、`<target.dungeon.party-size>`；无可用实体世界或实体尚未挂载的上下文（地牢生成组、怪物属性初始化、异步结算）保留 `<dungeon.depth>`、`<dungeon.party-size>`，从 `variables["dungeon"]` 读取。其余能力复用现有 `<caster.level>`、`<caster.attribute.*>`、`<skill.var.aura-stacks>`。
+2. **新增占位符**：`<caster.dungeon.depth>`、`<caster.dungeon.party-size>`、`<target.dungeon.depth>`、`<target.dungeon.party-size>`；无可用实体世界或实体尚未挂载的上下文（地牢生成组、怪物属性初始化、异步结算）保留 `<dungeon.depth>`、`<dungeon.party-size>`，从 `variables["dungeon"]` 读取。幸运值不新增占位符，直接使用属性 `<caster.attribute.寻魔率>`；其余能力复用现有 `<caster.level>`、`<caster.attribute.*>`、`<skill.var.aura-stacks>`。
 3. **修改公共签名**：`AbstractLoot`、`LootTable`、`AttributeManager`、`AttributeConfig`、`DungeonSpawnGroup`、`DungeonDepthInfoTemplate` 中所有 `EvalExContext` 参数统一替换为 `Map<String, Object> variables`，需要实体的方法额外增加 `Entity caster`。
 
 实施原则：
@@ -42,9 +42,9 @@
 
 | 位置 | 当前构造 | 当前提供的数据 | 迁移后数据来源 |
 |---|---|---|---|
-| [LootTable.java](../src/main/java/org/qiuhua/server/base/loot/LootTable.java#L238-L240) `distribute(RPGPlayer, ...)` | `data` + `addEntity` + `addInstance` + `addAttributes` | 业务数据、等级、属性、地牢深度/人数 | `variables = new HashMap<>(data)`；地牢信息从 `caster.getInstance()` 读取 |
-| [LootTable.java](../src/main/java/org/qiuhua/server/base/loot/LootTable.java#L277-L279) `distribute(Instance, ...)` | 同上 | 同上 | 同上；玩家来自该实例，`caster.getInstance()` 可取得地牢信息 |
-| [AbstractMonsterEntity.java](../src/main/java/org/qiuhua/server/base/entity/monster/AbstractMonsterEntity.java#L155-L156) 属性初始化 | `addEntity` + `addInstance` | 怪物等级、地牢深度/人数 | `caster = this`；`variables` 写入 `dungeon`（此时尚未 `super.setInstance` 挂载，`getInstance()` 不可用） |
+| [LootTable.java](../src/main/java/org/qiuhua/server/base/loot/LootTable.java#L238-L240) `distribute(RPGPlayer, ...)` | `data` + `addEntity` + `addInstance` + `addAttributes` | 业务数据、等级、属性、地牢深度/人数 | `variables = new HashMap<>(data)`；地牢深度从 `caster.getInstance()` 读取，队伍人数从 `caster` 自身 `PartyData` 读取 |
+| [LootTable.java](../src/main/java/org/qiuhua/server/base/loot/LootTable.java#L277-L279) `distribute(Instance, ...)` | 同上 | 同上 | 同上；玩家来自该实例，`caster.getInstance()` 可取得地牢深度 |
+| [AbstractMonsterEntity.java](../src/main/java/org/qiuhua/server/base/entity/monster/AbstractMonsterEntity.java#L155-L156) 属性初始化 | `addEntity` + `addInstance` | 怪物等级、地牢深度 | `caster = this`；`variables` 写入 `dungeon`（此时尚未 `super.setInstance` 挂载，`getInstance()` 不可用） |
 | [IAttribute.java](../src/main/java/org/qiuhua/server/base/attribute/IAttribute.java#L133) `updateVanilla` | `addAttributes` | 自定义属性快照 | `caster = getEntity()`；`variables` 为空 |
 | [AttributeBuffEffect.java](../src/main/java/org/qiuhua/server/module/buff/AttributeBuffEffect.java#L61-L64) `onStart` | `addBuffEffect` + `addEntity` + `addAttributes` | buff 层数、实体等级/属性 | `caster = source`；`variables = Map.of("aura", this)` |
 | [AttributeBuffEffect.java](../src/main/java/org/qiuhua/server/module/buff/AttributeBuffEffect.java#L91-L94) `onStacksChanged` | 同上 | 同上 | 同上 |
@@ -82,8 +82,10 @@
         ▼
 PlaceholderManager.parse / PlaceholderDouble
   ├── <caster.*> / <target.*>        从 caster / target 读取
-  ├── <caster.dungeon.*> / <target.dungeon.*>
-  │                                   从 caster/target 的 getInstance() 读取世界和派对
+  ├── <caster.dungeon.depth> / <target.dungeon.depth>
+  │                                   从 caster/target 的 getInstance() 读取地牢深度
+  ├── <caster.dungeon.party-size> / <target.dungeon.party-size>
+  │                                   从 caster/target 实体自身的 PartyData 读取队伍人数
   ├── <dungeon.*>                    无实体或实体尚未挂载时从 variables["dungeon"] 读取
   ├── <skill.var.*>                  从 variables 读取
   └── {a + b} 裸变量公式             从 variables 读取
@@ -95,7 +97,7 @@ EvalExUtil.evalEvalEx / new Expression(..., EvalExUtil.CONFIGURATION)
 原则：
 
 - 不再新增 `EvalExContext` 的替代类；需要实体就传 `caster`，需要额外数据就传 `variables`；
-- 由实体能推导的数据不再写入变量表：等级、属性、幸运值走 `<caster.*>`，地牢深度和队伍人数走 `<caster.dungeon.*>` / `<target.dungeon.*>`；
+- 由实体能推导的数据不再写入变量表：等级、属性、幸运值走 `<caster.*>`，地牢深度走 `<caster.dungeon.depth>`，队伍人数直接走 `<caster.dungeon.party-size>`；
 - 只有没有实体或实体尚未挂载的上下文（地牢生成组、怪物属性初始化、异步结算）才通过 `variables["dungeon"]` 使用 `<dungeon.*>`；
 - 所有表达式统一使用 `EvalExUtil.CONFIGURATION`，保证 `RAND_INT` 等自定义函数一致可用。
 
@@ -108,7 +110,7 @@ EvalExUtil.evalEvalEx / new Expression(..., EvalExUtil.CONFIGURATION)
 | 业务 `data` 中的键 | 任意 | 战利品、物品生成 | 继续作为 EvalEx 裸变量或 `<key>` 回退 |
 | `level` | 数值 | `ItemLoot.createVariables` | itemlib 节点变量，不改成占位符 |
 
-有实体的上下文不需要写入 `dungeon`：占位符会通过 `caster.getInstance()` / `target.getInstance()` 自动取得 `DungeonWorldInstance`，再读取深度和队伍人数。
+有实体的上下文不需要写入 `dungeon`：地牢深度通过 `caster.getInstance()` / `target.getInstance()` 取得 `DungeonWorldInstance` 后读取；队伍人数直接通过 `caster` / `target` 自身的 `PartyData` 读取。
 
 ## 4. 变量与占位符映射
 
@@ -118,99 +120,107 @@ EvalExUtil.evalEvalEx / new Expression(..., EvalExUtil.CONFIGURATION)
 |---|---|---|
 | `player_level` | `<caster.level>` | `RPGPlayer` 与非玩家实体都支持 |
 | `monster_level` | `<caster.level>` | `AbstractMonsterEntity` 也实现等级读取 |
-| `player_luck` | `<caster.luck>` | **新增**，读取原版 `Attribute.LUCK` |
+| `player_luck` | `<caster.attribute.寻魔率>` | 复用属性占位符，不新增幸运值占位符 |
 | `attribute_xxx` | `<caster.attribute.xxx>` | 复用现有动态前缀，要求 `caster instanceof IAttribute` |
 | `dungeon_depth` | `<caster.dungeon.depth>` | **新增**，从施法者所在世界读取；无实体时用 `<dungeon.depth>` |
-| `party_size` | `<caster.dungeon.party-size>` | **新增**，从施法者所在世界的队伍读取；无实体时用 `<dungeon.party-size>` |
+| `party_size` | `<caster.dungeon.party-size>` | **新增**，直接从施法者自身的 `PartyData` 读取；无实体时用 `<dungeon.party-size>` |
 | `buff_stacks` | `<skill.var.aura-stacks>` | 复用现有光环占位符，`variables` 需包含 `aura` |
 | 业务 `data` 键 | 保持变量名 | 条件脚本、物品生成仍使用变量表 |
 
 说明：
 
-- 有实体参与的场景优先使用 `<caster.dungeon.depth>` / `<caster.dungeon.party-size>`；需要读取目标所在地牢时使用 `<target.dungeon.*>`。
+- 有实体参与时，地牢深度使用 `<caster.dungeon.depth>`；队伍人数使用 `<caster.dungeon.party-size>`，直接从实体自身的 `PartyData` 读取，与实体当前所在世界无关。
+- 需要读取目标所在地牢深度/队伍人数时使用 `<target.dungeon.depth>` / `<target.dungeon.party-size>`。
 - 地牢生成组没有实体，继续使用 `<dungeon.depth>` / `<dungeon.party-size>`，并由 `DungeonWorldInstance` 把自身写入 `variables["dungeon"]`。
-- 怪物属性初始化发生在挂载之前，同样使用 `<dungeon.*>`；其余已挂载实体优先使用 `<caster.dungeon.*>`。
+- 怪物属性初始化发生在挂载之前，地牢深度同样使用 `<dungeon.depth>`；队伍人数对怪物无意义，不适用。
 - `PlaceholderParser` 已有“变量键回退”逻辑：未注册的 `<key>` 会尝试从 `variables` 中取值。因此旧变量名可以通过 `<player_level>` 这种写法继续工作，但新配置应优先使用第 4 节列出的语义化占位符。
-- `world_luck` 在 [示例主题.yml](../src/main/resources/dungeon/theme/示例主题.yml#L48) 中出现，但仓库内没有任何写入点，属于无效变量。本次迁移一并移除或替换为实际变量。
+- `world_luck` 在 [示例主题.yml](../src/main/resources/dungeon/theme/示例主题.yml#L48) 中出现，但仓库内没有任何写入点，属于无效变量。本次迁移直接移除。
 
 ## 5. 新增占位符
 
-### 5.1 `caster.luck`
+### 5.1 不新增幸运值占位符
 
-在 `PlaceholderManager.createCasterPlaceholder()` 中追加：
+原计划新增的 `caster.luck` 不再实现。幸运值统一通过属性占位符获取：
 
-```java
-// 返还施法者的原版幸运值
-registerExact("caster.luck", (caster, target, variables, placeholder) -> {
-    if (caster instanceof RPGPlayer rpgPlayer) {
-        return PlaceholderResult.resolved(String.valueOf(
-                rpgPlayer.getAttribute(Attribute.LUCK).getValue()));
-    }
-    return PlaceholderResult.unresolved();
-});
+```yaml
+weight: "25 + <caster.attribute.寻魔率>"
 ```
+
+说明：
+
+- `寻魔率` 是 [attributes.yml](../src/main/resources/attribute/attributes.yml#L129-L135) 中注册的属性 key；
+- `<caster.attribute.*>` 已存在，要求 `caster instanceof IAttribute`，`RPGPlayer` / `AbstractMonsterEntity` 都满足；
+- 不再读取原版 `Attribute.LUCK`，避免同一语义出现两套来源。
 
 ### 5.2 `caster.dungeon.*` / `target.dungeon.*` / `dungeon.*`
 
-新增 `createDungeonPlaceholder()`，并在 `init()` 中调用。有实体且已挂载时从实体当前所在世界读取；没有实体或实体尚未挂载时从 `variables["dungeon"]` 读取：
+新增 `createDungeonPlaceholder()`，并在 `init()` 中调用。地牢深度从实体当前所在世界读取，队伍人数直接从实体自身的 `PartyData` 读取；没有实体或实体尚未挂载时从 `variables["dungeon"]` 读取：
 
 ```java
 private static void createDungeonPlaceholder() {
-    // 从施法者/目标所在世界读取地牢信息
+    // 地牢深度：从施法者/目标当前所在世界读取
     registerExact("caster.dungeon.depth",
-            (caster, target, variables, placeholder) -> resolveDungeon(caster, "depth"));
-    registerExact("caster.dungeon.party-size",
-            (caster, target, variables, placeholder) -> resolveDungeon(caster, "party-size"));
+            (caster, target, variables, placeholder) -> resolveDungeonDepth(caster));
     registerExact("target.dungeon.depth",
-            (caster, target, variables, placeholder) -> resolveDungeon(target, "depth"));
+            (caster, target, variables, placeholder) -> resolveDungeonDepth(target));
+
+    // 队伍人数：直接从实体自身的 PartyData 读取，不依赖实体所在世界
+    registerExact("caster.dungeon.party-size",
+            (caster, target, variables, placeholder) -> resolvePartySize(caster));
     registerExact("target.dungeon.party-size",
-            (caster, target, variables, placeholder) -> resolveDungeon(target, "party-size"));
+            (caster, target, variables, placeholder) -> resolvePartySize(target));
 
     // 无实体或实体尚未挂载的上下文（地牢生成组、怪物属性初始化、异步结算）从 variables["dungeon"] 读取
     registerExact("dungeon.depth",
-            (caster, target, variables, placeholder) -> resolveDungeonVariable(variables, "depth"));
+            (caster, target, variables, placeholder) -> resolveDungeonDepthFromVariables(variables));
     registerExact("dungeon.party-size",
-            (caster, target, variables, placeholder) -> resolveDungeonVariable(variables, "party-size"));
+            (caster, target, variables, placeholder) -> resolveDungeonPartySizeFromVariables(variables));
 }
 
 /**
- * 从实体当前所在世界读取地牢信息。
+ * 从实体当前所在世界读取地牢深度。
  */
-private static PlaceholderResult resolveDungeon(@Nullable Entity entity, String type) {
-    if (entity == null || !(entity.getInstance() instanceof DungeonWorldInstance dungeon)) {
-        return PlaceholderResult.unresolved();
+private static PlaceholderResult resolveDungeonDepth(@Nullable Entity entity) {
+    if (entity != null && entity.getInstance() instanceof DungeonWorldInstance dungeon) {
+        return PlaceholderResult.resolved(String.valueOf(dungeon.getDepth()));
     }
-    return resolveDungeonValue(dungeon, type);
+    return PlaceholderResult.unresolved();
 }
 
 /**
- * 从变量表中的地牢实例读取地牢信息。
+ * 直接从实体自身的 PartyData 读取队伍人数；无队伍时按单人 1 处理。
  */
-private static PlaceholderResult resolveDungeonVariable(Map<String, Object> variables, String type) {
-    if (!(variables.get("dungeon") instanceof DungeonWorldInstance dungeon)) {
-        return PlaceholderResult.unresolved();
+private static PlaceholderResult resolvePartySize(@Nullable Entity entity) {
+    if (entity instanceof RPGPlayer player) {
+        PartyData party = player.getPartyData();
+        return PlaceholderResult.resolved(String.valueOf(party == null ? 1 : party.getSize()));
     }
-    return resolveDungeonValue(dungeon, type);
+    return PlaceholderResult.unresolved();
 }
 
-private static PlaceholderResult resolveDungeonValue(DungeonWorldInstance dungeon, String type) {
-    return switch (type) {
-        case "depth" -> PlaceholderResult.resolved(String.valueOf(dungeon.getDepth()));
-        case "party-size" -> dungeon.getPartyData() == null
-                ? PlaceholderResult.unresolved()
-                : PlaceholderResult.resolved(String.valueOf(dungeon.getPartyData().getSize()));
-        default -> PlaceholderResult.unresolved();
-    };
+private static PlaceholderResult resolveDungeonDepthFromVariables(Map<String, Object> variables) {
+    if (variables.get("dungeon") instanceof DungeonWorldInstance dungeon) {
+        return PlaceholderResult.resolved(String.valueOf(dungeon.getDepth()));
+    }
+    return PlaceholderResult.unresolved();
+}
+
+private static PlaceholderResult resolveDungeonPartySizeFromVariables(Map<String, Object> variables) {
+    if (variables.get("dungeon") instanceof DungeonWorldInstance dungeon
+            && dungeon.getPartyData() != null) {
+        return PlaceholderResult.resolved(String.valueOf(dungeon.getPartyData().getSize()));
+    }
+    return PlaceholderResult.unresolved();
 }
 ```
 
 要点：
 
-- `caster.dungeon.depth` 等四个路径只依赖 `Entity.getInstance()`，不要求调用方额外传变量；
-- `entity.getInstance()` 为 `null` 或不是 `DungeonWorldInstance` 时返回 `unresolved`，占位符保留原文并由数值封装回退默认值；
+- `caster.dungeon.depth` / `target.dungeon.depth` 从实体当前所在世界读取，`getInstance()` 为空或不是 `DungeonWorldInstance` 时返回 `unresolved`；
+- `caster.dungeon.party-size` / `target.dungeon.party-size` 直接读取 `RPGPlayer.getPartyData()`，不经过实体所在世界；无队伍时按 `1` 处理，非玩家实体返回 `unresolved`；
 - `dungeon.depth` / `dungeon.party-size` 只服务地牢生成组、怪物属性初始化和异步结算这类没有可用实体世界的场景。
 
-需要在 [PlaceholderManager.java](../src/main/java/org/qiuhua/server/module/placeholder/PlaceholderManager.java) 中新增 `DungeonWorldInstance` 的 import。这与原 `EvalExContext.addInstance` 的依赖方向一致，只是把依赖从 `utils` 移到占位符模块。
+需要在 [PlaceholderManager.java](../src/main/java/org/qiuhua/server/module/placeholder/PlaceholderManager.java) 中新增 `DungeonWorldInstance` 和 `PartyData` 的 import。这与原 `EvalExContext.addInstance` 的依赖方向一致，只是把依赖从 `utils` 移到占位符模块。
 
 ### 5.3 不新增的部分
 
@@ -218,6 +228,7 @@ private static PlaceholderResult resolveDungeonValue(DungeonWorldInstance dungeo
 |---|---|
 | 施法者/目标等级 | 现有 `<caster.level>`、`<target.level>` |
 | 自定义属性 | 现有 `<caster.attribute.*>`、`<target.attribute.*>` |
+| 幸运值 | 现有属性占位符 `<caster.attribute.寻魔率>` |
 | buff 层数 | 现有 `<skill.var.aura-stacks>`，`variables` 放入 `aura` |
 | 随机数 | 现有 `<random.*>`、`<random.float.*>` |
 | 业务变量 | 现有变量键回退 `<key>` 或 `{key + 1}` |
@@ -650,8 +661,8 @@ entries:
 ### 8.3 `dungeon/theme/示例主题.yml`
 
 ```yaml
-weight: "25 + <caster.luck>"
-weight: "5 + <caster.luck> * 0.5"
+weight: "25 + <caster.attribute.寻魔率>"
+weight: "5 + <caster.attribute.寻魔率> * 0.5"
 ```
 
 原 `world_luck` 没有任何写入点，直接移除；如果后续需要世界幸运值，应先在战利品分发的 `variables` 中写入真实数据，再补对应占位符。
@@ -684,10 +695,11 @@ weight: "5 + <caster.luck> * 0.5"
 
 ### 阶段 3：新增占位符
 
-1. `caster.luck`；
-2. `dungeon.depth`；
-3. `dungeon.party-size`；
-4. 验收：编译 + 用一条带 `<dungeon.depth>` 的地牢公式验证。
+1. `caster.dungeon.depth` / `target.dungeon.depth`，从实体当前世界读取；
+2. `caster.dungeon.party-size` / `target.dungeon.party-size`，直接从实体自身 `PartyData` 读取；
+3. `dungeon.depth` / `dungeon.party-size`，从 `variables["dungeon"]` 读取，服务无实体上下文；
+4. 不新增 `caster.luck`，幸运值使用 `<caster.attribute.寻魔率>`；
+5. 验收：编译 + 用一条带 `<caster.dungeon.depth>` 和一条带 `<dungeon.depth>` 的地牢公式验证。
 
 ### 阶段 4：迁移战利品与属性
 
@@ -712,7 +724,7 @@ weight: "5 + <caster.luck> * 0.5"
 ### 阶段 7：文档与行为验证
 
 1. 更新 [占位符模块使用手册.md](./占位符模块使用手册.md)：
-   - 施法者占位符清单增加 `caster.luck`、`caster.dungeon.depth`、`caster.dungeon.party-size`；
+   - 施法者占位符清单增加 `caster.dungeon.depth`、`caster.dungeon.party-size`；
    - 目标占位符清单增加 `target.dungeon.depth`、`target.dungeon.party-size`；
    - 无实体上下文占位符清单增加 `dungeon.depth`、`dungeon.party-size`；
    - 补充“实体世界由 `getInstance()` 推导，地牢/光环上下文通过 variables 传入”的说明；
@@ -726,10 +738,11 @@ weight: "5 + <caster.luck> * 0.5"
 | 场景 | 输入 | 期望 |
 |---|---|---|
 | 施法者等级 | `<caster.level> * 2`，玩家等级 10 | `20.0` |
-| 施法者幸运 | `<caster.luck>`，玩家幸运 5 | `5.0` |
+| 幸运属性 | `<caster.attribute.寻魔率>`，寻魔率 5 | `5.0` |
 | 施法者属性 | `<caster.attribute.生命值> / 10`，生命值 100 | `10.0` |
 | 施法者地牢深度 | `3 + <caster.dungeon.depth>`，玩家在深度 2 的地牢 | `5.0` |
-| 施法者队伍人数 | `<caster.dungeon.party-size>`，队伍 4 人 | `4.0` |
+| 施法者队伍人数 | `<caster.dungeon.party-size>`，直接从玩家 `PartyData` 读取，队伍 4 人 | `4.0` |
+| 施法者无队伍 | `<caster.dungeon.party-size>`，玩家 `PartyData` 为 null | `1.0` |
 | 目标地牢深度 | `<target.dungeon.depth>`，目标在深度 3 的地牢 | `3.0` |
 | 无实体地牢深度 | `3 + <dungeon.depth>`，`variables["dungeon"]` 深度 2 | `5.0` |
 | 无实体队伍人数 | `<dungeon.party-size>`，`variables["dungeon"]` 队伍 4 人 | `4.0` |
@@ -749,7 +762,8 @@ weight: "5 + <caster.luck> * 0.5"
 | 属性快照与实时读取差异 | 删除 `addAttributes` 后改为 `<caster.attribute.*>` | 属性更新过程中读取到中间值 | 属性计算保持单线程顺序；必要时在调用前显式快照到 `variables` |
 | `caster` 未实现 `IAttribute` | `<caster.attribute.*>` 遇到非 `IAttribute` 实体 | 占位符 unresolved，公式回退默认值 | 只对 `RPGPlayer` / `AbstractMonsterEntity` 使用；必要时显式传 `IAttribute` 对象 |
 | `dungeon` 键缺失 | 无实体上下文忘记写入 `variables.put("dungeon", instance)` | `<dungeon.*>` 全部失效 | 地牢生成组、怪物属性初始化、异步结算统一显式写入 |
-| 实体不在副本内 | 使用 `<caster.dungeon.*>` 但实体所在世界不是 `DungeonWorldInstance` | 占位符 unresolved，公式回退默认值 | 仅在地牢内实体上使用；跨副本场景改用 `<dungeon.*>` |
+| 实体不在副本内 | 使用 `<caster.dungeon.depth>` 但实体所在世界不是 `DungeonWorldInstance` | 深度占位符 unresolved，公式回退默认值 | 仅在地牢内实体上使用；跨副本场景改用 `<dungeon.depth>`；`party-size` 不受影响 |
+| 非玩家实体读取队伍 | 对怪物使用 `<caster.dungeon.party-size>` | 占位符 unresolved | 队伍人数只用于玩家上下文；怪物属性公式不要引用 |
 | 旧配置未同步 | 仍使用 `player_level`、`attribute_*` 等裸变量 | 公式解析失败并回退默认值 | 本次不兼容旧配置；上线前全量检索并改写示例与运行目录配置 |
 | `RAND_INT` 失效 | 占位符链路继续使用默认配置 | 公式求值失败并回退默认值 | 阶段 2 统一改用 `EvalExUtil.CONFIGURATION` |
 | 表达式缓存膨胀 | 把替换后的动态文本写入 `expressionCache` | 内存持续增长 | 只有原始公式进入 `EvalExUtil` 缓存；动态文本直接求值 |
@@ -766,7 +780,7 @@ weight: "5 + <caster.luck> * 0.5"
 |---|---|
 | `utils/script/evalex/EvalExUtil.java` | 返回值、失败语义、删除 `EvalExContext` 重载 |
 | `utils/script/evalex/EvalExContext.java` | **删除** |
-| `module/placeholder/PlaceholderManager.java` | 新增 `caster.luck`、`caster.dungeon.*`、`target.dungeon.*`、无实体 `dungeon.*` |
+| `module/placeholder/PlaceholderManager.java` | 新增 `caster.dungeon.*`、`target.dungeon.*`、无实体 `dungeon.*` |
 | `module/placeholder/PlaceholderParser.java` | 使用 `EvalExUtil.CONFIGURATION` |
 | `module/placeholder/PlaceholderDouble.java` | 统一配置、动态求值路径、`null` 处理 |
 | `base/loot/AbstractLoot.java` | 预编译 `amount` / `weight`，删除上下文参数 |
@@ -787,16 +801,18 @@ weight: "5 + <caster.luck> * 0.5"
 | `module/itemlib/node/parser/CalculationNodeParser.java` | 改用 `PlaceholderDouble` 并修正失败语义 |
 | `resources/attribute/config.yml` | 公式改为 `<caster.attribute.*>` |
 | `resources/dungeon/templates/示例地牢模版/spawn_groups.yml` | 公式改为 `<dungeon.*>` |
-| `resources/dungeon/theme/示例主题.yml` | `player_luck` 改为 `<caster.luck>`，移除 `world_luck` |
+| `resources/dungeon/theme/示例主题.yml` | `player_luck` 改为 `<caster.attribute.寻魔率>`，移除 `world_luck` |
 | `docs/占位符模块使用手册.md` | 同步新增占位符与上下文说明 |
 
-## 13. 待确认事项
+## 13. 已确认事项
 
-1. `EvaluationValue` 失败时统一返回 `NULL_VALUE`（推荐），还是返回 `null`？
-2. `CalculationNodeParser` 非法公式是否确认改为抛错？
-3. `world_luck` 是直接移除，还是补一个真实的“世界幸运值”变量来源？
-4. 地牢生成组没有实体，是否接受继续使用 `<dungeon.*>`（推荐），还是改为传入队伍队长作为 `caster` 以统一走 `<caster.dungeon.*>`？
+1. `EvaluationValue` 失败统一返回 `NULL_VALUE`。
+2. `CalculationNodeParser` 非法公式抛出错误，不再静默输出 `0`。
+3. `world_luck` 直接移除。
+4. 地牢生成组继续使用 `<dungeon.*>`，不引入队伍队长作为 `caster`。
+5. 不新增幸运值占位符，`player_luck` 统一改为 `<caster.attribute.寻魔率>`。
+6. 有实体时队伍人数直接读取 `RPGPlayer.getPartyData()`，不经过实体所在世界。
 
 ## 14. 推荐落地顺序（一句话版）
 
-先改 `EvalExUtil` 返回值并删除 `EvalExContext` 重载，再统一 `PlaceholderParser` / `PlaceholderDouble` 的求值配置，随后新增 `caster.luck`、`caster.dungeon.*`、`target.dungeon.*` 与无实体 `dungeon.*` 占位符，按“战利品 → 属性 → 地牢 → 物品节点”逐组把 `EvalExContext` 参数替换为 `caster + variables`，最后删除 `EvalExContext.java`、同步示例配置并做行为验证。
+先改 `EvalExUtil` 返回值并删除 `EvalExContext` 重载，再统一 `PlaceholderParser` / `PlaceholderDouble` 的求值配置，随后新增 `caster.dungeon.*`、`target.dungeon.*` 与无实体 `dungeon.*` 占位符（幸运值复用属性占位符），按“战利品 → 属性 → 地牢 → 物品节点”逐组把 `EvalExContext` 参数替换为 `caster + variables`，最后删除 `EvalExContext.java`、同步示例配置并做行为验证。
