@@ -6,7 +6,6 @@ import com.ezylang.evalex.config.ExpressionConfiguration;
 import com.ezylang.evalex.data.EvaluationValue;
 import com.ezylang.evalex.parser.ParseException;
 import org.qiuhua.server.utils.logger.MSLogger;
-import org.qiuhua.server.utils.script.evalex.function.RandIntFunction;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -16,13 +15,11 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class EvalExUtil {
 
-    public static final ExpressionConfiguration CONFIGURATION = ExpressionConfiguration.defaultConfiguration()
-            .withAdditionalFunctions(
-                            Map.entry(
-                                    "RAND_INT", new RandIntFunction()
-                            )
-
-                    );
+    /**
+     * 表达式求值配置。
+     * 随机数统一使用占位符模块的 random 占位符，不再注册额外自定义函数。
+     */
+    public static final ExpressionConfiguration CONFIGURATION = ExpressionConfiguration.defaultConfiguration();
 
     private static final Map<String, Expression> expressionCache = new ConcurrentHashMap<>();
 

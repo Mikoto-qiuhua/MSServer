@@ -59,7 +59,7 @@
 
 | 维度 | 直接 EvalEx | 占位符链路 | 迁移影响 |
 |---|---|---|---|
-| 表达式配置 | `EvalExUtil.CONFIGURATION`，含 `RAND_INT` | `ExpressionConfiguration.defaultConfiguration()` | 占位符链路使用 `RAND_INT(...)` 会失败，必须先统一 |
+| 表达式配置 | `EvalExUtil.CONFIGURATION`（默认配置） | `ExpressionConfiguration.defaultConfiguration()` | 两处都使用默认配置；随机数统一走 `<random.*>` 占位符 |
 | 表达式缓存 | `ConcurrentHashMap<formula, Expression>` | 每次新建 | 无占位符公式继续走缓存；动态文本不进入缓存 |
 | 文本预处理 | 无，直接把变量表交给 EvalEx | 先替换 `<...>`，再计算 `{...}` | 公式中的 `<`/`>` 比较会被占位符扫描器误判 |
 | 变量过滤 | `filterUsedValues` | `PlaceholderParser` 也使用该方法 | 链路一致，可复用 |
@@ -99,7 +99,7 @@ EvalExUtil.evalEvalEx / new Expression(..., EvalExUtil.CONFIGURATION)
 - 不再新增 `EvalExContext` 的替代类；需要实体就传 `caster`，需要额外数据就传 `variables`；
 - 由实体能推导的数据不再写入变量表：等级、属性、幸运值走 `<caster.*>`，地牢深度走 `<caster.dungeon.depth>`，队伍人数直接走 `<caster.dungeon.party-size>`；
 - 只有没有实体或实体尚未挂载的上下文（地牢生成组、怪物属性初始化、异步结算）才通过 `variables["dungeon"]` 使用 `<dungeon.*>`；
-- 所有表达式统一使用 `EvalExUtil.CONFIGURATION`，保证 `RAND_INT` 等自定义函数一致可用。
+- 所有表达式统一使用 `EvalExUtil.CONFIGURATION`，保证两处使用同一套默认表达式规则；随机数统一走 `<random.*>` 占位符。
 
 ### 3.2 `variables` 约定
 
@@ -631,7 +631,7 @@ if (!Double.isFinite(result)) {
 1. 删除 [EvalExContext.java](../src/main/java/org/qiuhua/server/utils/script/evalex/EvalExContext.java)；
 2. 全仓库检索 `EvalExContext`，确保只剩文档和历史说明；
 3. 删除所有相关 import；
-4. `EvalExUtil` 所在包继续保留 `EvalExUtil`、`function/RandIntFunction` 等文件。
+4. `EvalExUtil` 所在包继续保留 `EvalExUtil`，`RandIntFunction` 已删除。
 
 ## 8. 资源文件同步
 
@@ -691,7 +691,7 @@ weight: "5 + <caster.attribute.寻魔率> * 0.5"
 1. `PlaceholderParser.evaluateExpression` 改用 `EvalExUtil.CONFIGURATION`；
 2. `PlaceholderDouble` 复用 `EvalExUtil.evalEvalEx` 与现有 `new Expression(...)` 路径；
 3. 修复 `PlaceholderDouble.of(null, default)`；
-4. 验收：编译 + 手动验证 `<caster.level> * 2`、`{1 + 0.5}`、`RAND_INT(1, 3)`。
+4. 验收：编译 + 手动验证 `<caster.level> * 2`、`{1 + 0.5}`、`<random.1to3>`。
 
 ### 阶段 3：新增占位符
 
@@ -748,7 +748,7 @@ weight: "5 + <caster.attribute.寻魔率> * 0.5"
 | 无实体队伍人数 | `<dungeon.party-size>`，`variables["dungeon"]` 队伍 4 人 | `4.0` |
 | 光环层数 | `<skill.var.aura-stacks> * 10`，层数 3 | `30.0` |
 | 花括号片段 | `{1 + 0.5}` | `1.5` |
-| 随机函数 | `RAND_INT(1, 3)` | `1..3` |
+| 随机占位符 | `<random.1to3>` | `1..3` |
 | 战利品权重失败 | `bad + ` | 权重 `0`，候选项被过滤 |
 | 属性公式失败 | `最大生命值:{bad + }` | 属性值 `0` |
 | 纯数字属性 | `最大生命值:5`、`最大生命值:5%` | `5`、`0.05` |
@@ -765,7 +765,7 @@ weight: "5 + <caster.attribute.寻魔率> * 0.5"
 | 实体不在副本内 | 使用 `<caster.dungeon.depth>` 但实体所在世界不是 `DungeonWorldInstance` | 深度占位符 unresolved，公式回退默认值 | 仅在地牢内实体上使用；跨副本场景改用 `<dungeon.depth>`；`party-size` 不受影响 |
 | 非玩家实体读取队伍 | 对怪物使用 `<caster.dungeon.party-size>` | 占位符 unresolved | 队伍人数只用于玩家上下文；怪物属性公式不要引用 |
 | 旧配置未同步 | 仍使用 `player_level`、`attribute_*` 等裸变量 | 公式解析失败并回退默认值 | 本次不兼容旧配置；上线前全量检索并改写示例与运行目录配置 |
-| `RAND_INT` 失效 | 占位符链路继续使用默认配置 | 公式求值失败并回退默认值 | 阶段 2 统一改用 `EvalExUtil.CONFIGURATION` |
+| 旧公式仍使用 `RAND_INT` | 配置未迁移 | 公式求值失败并回退默认值 | 本次不兼容旧配置，随机数统一改为 `<random.*>` |
 | 表达式缓存膨胀 | 把替换后的动态文本写入 `expressionCache` | 内存持续增长 | 只有原始公式进入 `EvalExUtil` 缓存；动态文本直接求值 |
 | 比较运算被误判 | 公式含 `<` 或 `>` | 占位符扫描失败或数值封装回退默认值 | 迁移前扫描；必要时把“含 `<`/`>` 即拒绝”改为“仅检测未解析 `<...>`” |
 | 初始化顺序 | 在 `PlaceholderManager.init()` 之前执行公式 | `parser` 为 `null`，NPE | 保持 `Main` 现有顺序；测试代码显式初始化 |
@@ -812,6 +812,7 @@ weight: "5 + <caster.attribute.寻魔率> * 0.5"
 4. 地牢生成组继续使用 `<dungeon.*>`，不引入队伍队长作为 `caster`。
 5. 不新增幸运值占位符，`player_luck` 统一改为 `<caster.attribute.寻魔率>`。
 6. 有实体时队伍人数直接读取 `RPGPlayer.getPartyData()`，不经过实体所在世界。
+7. 移除 `RAND_INT` 自定义函数，随机数统一使用占位符 `<random.*>`。
 
 ## 14. 推荐落地顺序（一句话版）
 
@@ -823,9 +824,10 @@ weight: "5 + <caster.attribute.寻魔率> * 0.5"
 
 | 类/文件 | 修改内容 |
 |---|---|
-| `utils/script/evalex/EvalExUtil.java` | `evalEvalEx` 返回 `EvaluationValue`；空公式、空变量、异常统一返回 `NULL_VALUE`；删除 `EvalExContext` 重载 |
+| `utils/script/evalex/EvalExUtil.java` | `evalEvalEx` 返回 `EvaluationValue`；空公式、空变量、异常统一返回 `NULL_VALUE`；删除 `EvalExContext` 重载；配置改为默认 `ExpressionConfiguration` |
+| `utils/script/evalex/function/RandIntFunction.java` | **删除**，随机数统一使用 `<random.*>` 占位符 |
 | `utils/script/evalex/EvalExContext.java` | **删除** |
-| `module/placeholder/PlaceholderParser.java` | 花括号表达式改用 `EvalExUtil.CONFIGURATION`，支持 `RAND_INT` |
+| `module/placeholder/PlaceholderParser.java` | 花括号表达式统一使用 `EvalExUtil.CONFIGURATION`（默认配置） |
 | `module/placeholder/PlaceholderDouble.java` | 修复 `null`/空白配置；无占位符公式复用 `EvalExUtil.evalEvalEx`；动态公式使用 `CONFIGURATION` 并处理 `EvaluationValue` |
 | `module/placeholder/PlaceholderManager.java` | 新增 `caster.dungeon.depth`、`caster.dungeon.party-size`、`target.dungeon.depth`、`target.dungeon.party-size`、`dungeon.depth`、`dungeon.party-size` |
 
@@ -897,14 +899,14 @@ weight: "5 + <caster.attribute.寻魔率> * 0.5"
 已在 `test` 模块固定主类中编写验证代码，覆盖：
 
 - `EvalExUtil` 数值、空公式、非法公式、空变量返回 `NULL_VALUE`；
-- `PlaceholderDouble` 静态值、`null`/空白配置、花括号表达式、`RAND_INT`、未解析占位符、占位符与表达式组合；
-- `PlaceholderParser` 变量键回退、花括号内 `RAND_INT`、未解析占位符保留；
+- `PlaceholderDouble` 静态值、`null`/空白配置、花括号表达式、随机占位符、已移除的 `RAND_INT`、未解析占位符、占位符与表达式组合；
+- `PlaceholderParser` 变量键回退、花括号内随机占位符、未解析占位符保留；
 - `PlaceholderInt` 向零截断；
 - `AttributeManager` 花括号公式、占位符公式、百分比、非法数字返回 `null`。
 
-**执行状态：已执行（沙箱回退）。** 当前环境没有 IDEA MCP 的 `get_run_configurations` / `execute_run_configuration`；为完成本次验证，使用 Gradle 任务 `:test:runVerification -PverificationMain=org.qiuhua.server.test.test` 运行固定主类，结果为 **passed=21, failed=0**。正式环境仍建议通过 IDEA 运行配置执行。
+**执行状态：已执行（沙箱回退）。** 当前环境没有 IDEA MCP 的 `get_run_configurations` / `execute_run_configuration`；为完成本次验证，使用 Gradle 任务 `:test:runVerification -PverificationMain=org.qiuhua.server.test.test` 运行固定主类，结果为 **passed=22, failed=0**。正式环境仍建议通过 IDEA 运行配置执行。
 
-说明：测试输出中的 `EvalExUtil` 错误日志和 `ParseException` 堆栈来自“非法公式返回 `NULL_VALUE`”用例，属于预期日志，不影响断言结果。
+说明：测试输出中的 `EvalExUtil` 错误日志和 `ParseException` 堆栈来自“非法公式返回 `NULL_VALUE`”与“`RAND_INT` 已移除”用例；其中 `Undefined function 'RAND_INT'` 是预期结果，不影响断言。
 
 ### 16.3 未覆盖的运行时场景
 
