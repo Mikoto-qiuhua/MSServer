@@ -133,7 +133,7 @@ public class ItemAttributeRenderer {
                 .toList();
         EvalExContext evalExContext = new EvalExContext();
         if(context.getPlayer() != null) {
-            evalExContext.addPlayer(context.getPlayer());
+            evalExContext.addEntity(context.getPlayer()).addAttributes(context.getPlayer());
         }
         evalExContext.getVariables().putAll(createVariables(context));
         return AttributeManager.getListAttributeNBTData(attributes, evalExContext);

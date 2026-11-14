@@ -533,7 +533,7 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
         //装备属性的nbt
         List<AttributeNBTData> equip_attributeNBTDataList = new ArrayList<>();
 
-        EvalExContext evalExContext = new EvalExContext().addPlayer(this);
+        EvalExContext evalExContext = new EvalExContext().addEntity(this).addAttributes(this);
         LevelData levelData = levelDataMap.get(PlayerConfig.mainLevel);
         int level;
         if(levelData != null) {

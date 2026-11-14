@@ -5,6 +5,7 @@ import net.minestom.server.collision.BoundingBox;
 import org.jetbrains.annotations.Nullable;
 import org.qiuhua.server.arcartx.util.AxBaseModelData;
 import org.qiuhua.server.base.config.ConfigMapper;
+import org.qiuhua.server.base.loot.LootTable;
 import org.qiuhua.server.base.meta.IMeta;
 import org.qiuhua.server.base.trigger.TriggerType;
 import org.qiuhua.server.module.monster.MonsterType;
@@ -120,9 +121,10 @@ public class MonsterConfig {
      * 包含全部触发器的配置
      */
     @Getter
-    private final  List<TriggerSkillConfig> triggerSkillConfigList = new ArrayList<>();
+    private final List<TriggerSkillConfig> triggerSkillConfigList = new ArrayList<>();
 
-
+    @Getter @Nullable
+    private LootTable lootTable = null;
 
     public MonsterConfig(String monsterId, MonsterType monsterType, YamlConfiguration config){
         this.monsterId = monsterId;
@@ -159,6 +161,12 @@ public class MonsterConfig {
             this.settings = ConfigMapper.mapToClass(settingsMap, settingsClass);
         }else {
             throw new IllegalArgumentException("怪物 " + monsterId + " 使用了未注册的settings配置,应注册对应settings配置");
+        }
+
+        //加载战利品表
+        ConfigurationSection dropSection = config.getConfigurationSection("Drops");
+        if(dropSection != null){
+            lootTable=  new LootTable(dropSection);
         }
 
         //加载AI配置

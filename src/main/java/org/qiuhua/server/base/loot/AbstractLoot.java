@@ -97,6 +97,7 @@ public abstract class AbstractLoot {
      */
     public abstract ILootResult result(RPGPlayer rpgPlayer, EvalExContext evalExContext, Map<String, Object> data);
 
+
     /**
      * 获取计算完成的权重结果
      * @param evalExContext

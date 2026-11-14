@@ -16,12 +16,14 @@ import org.jetbrains.annotations.Nullable;
 import org.qiuhua.server.arcartx.util.AxBaseModelData;
 import org.qiuhua.server.base.buff.IBuffEffect;
 import org.qiuhua.server.base.entity.AbstractAiEntity;
+import org.qiuhua.server.base.loot.LootTable;
 import org.qiuhua.server.base.meta.IMeta;
 import org.qiuhua.server.base.trigger.ITriggerProfile;
 import org.qiuhua.server.base.trigger.TriggerProfile;
 import org.qiuhua.server.base.trigger.TriggerRegistry;
 import org.qiuhua.server.module.combat.event.RestoreHealthCalculateEvent;
 import org.qiuhua.server.module.placeholder.PlaceholderManager;
+import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.module.skill.trigger.TriggerSkillData;
 import org.qiuhua.server.module.attribute.AttributeCompileGroup;
 import org.qiuhua.server.module.attribute.AttributeManager;
@@ -150,7 +152,7 @@ public abstract class AbstractMonsterEntity<T extends IMonsterSettings> extends 
         String displayName = PlaceholderManager.parse(this, this, Map.of(), monsterConfig.getDisplayName());
         setDisplayName(displayName);
         // 在生成之前完成属性的初始化
-        EvalExContext evalExContext = new EvalExContext().addMonster(this).addInstance(instance);
+        EvalExContext evalExContext = new EvalExContext().addEntity(this).addInstance(instance);
         AttributeCompileGroup attributeCompileGroup = AttributeManager.getStringAttributeGroup(monsterConfig.getAttributes(), evalExContext);
         addAttribute(attributeCompileGroup, "基础属性");
         updateAttribute();
@@ -240,8 +242,15 @@ public abstract class AbstractMonsterEntity<T extends IMonsterSettings> extends 
     }
 
 
+    /**
+     * 实体死亡之前 触发战利品生成
+     */
     @Override
     public void kill() {
+        LootTable lootTable = monsterConfig.getLootTable();
+        if(lootTable != null && getLastDamageSource() instanceof CombatData combatData && combatData.getAttacker() instanceof RPGPlayer rpgPlayer) {
+            lootTable.distribute(rpgPlayer, getPosition(), Map.of("monster_level", level));
+        }
         super.kill();
     }
 

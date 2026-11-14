@@ -33,17 +33,15 @@ public class EvalExContext{
         return this;
     }
 
-
     /**
      * 将玩家当前等级、幸运值和属性快照写入上下文。
      *
      * @param player 需要读取的玩家
      * @return 当前上下文
      */
-    public EvalExContext addPlayer(RPGPlayer player) {
-        variables.put("level", player.getLevel());
+    private EvalExContext addPlayer(RPGPlayer player) {
+        variables.put("player_level", player.getLevel());
         variables.put("player_luck", player.getAttribute(Attribute.LUCK).getValue());
-        addAttributes(player);
         return this;
     }
 
@@ -53,9 +51,8 @@ public class EvalExContext{
      * @param monster 需要读取的怪物
      * @return 当前上下文
      */
-    public EvalExContext addMonster(AbstractMonsterEntity<?> monster) {
-        variables.put("level", monster.getLevel());
-        addAttributes(monster);
+    private EvalExContext addMonster(AbstractMonsterEntity<?> monster) {
+        variables.put("monster_level", monster.getLevel());
         return this;
     }
 

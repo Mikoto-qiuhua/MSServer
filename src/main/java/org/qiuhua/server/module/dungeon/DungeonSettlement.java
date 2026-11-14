@@ -43,7 +43,7 @@ public class DungeonSettlement {
                 List<ILootResult> results = new ArrayList<>();
                 //这里给在线玩家 生成奖励
                 if(rpgPlayer.isOnline()){
-                    EvalExContext evalExContext = new EvalExContext().addInstance(dungeonWorldInstance).addPlayer(rpgPlayer);
+                    EvalExContext evalExContext = new EvalExContext().addInstance(dungeonWorldInstance).addEntity(rpgPlayer).addAttributes(rpgPlayer);
                     Map<String, Object> data = new HashMap<>(evalExContext.getVariables());
                     data.put("dungeon", dungeonWorldInstance);
                     results.addAll(dungeonWorldInstance.getDungeonInfo().getCompletionReward(rpgPlayer, evalExContext, data));

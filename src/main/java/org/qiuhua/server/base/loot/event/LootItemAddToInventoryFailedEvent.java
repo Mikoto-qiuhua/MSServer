@@ -25,5 +25,6 @@ public class LootItemAddToInventoryFailedEvent implements PlayerEvent {
     public LootItemAddToInventoryFailedEvent(RPGPlayer player, List<ItemStack> remainingItems) {
         this.player = player;
         this.remainingItems = List.copyOf(remainingItems);
+        MSLogger.warn("LootItemAddToInventoryFailedEvent");
     }
 }

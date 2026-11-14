@@ -23,6 +23,8 @@ public class ItemLoot extends AbstractLoot {
 
     private String itemId = "";
 
+    private String level = "1";
+
     /**
      * 物品生成时使用的战利品变量。值会在每次生成时结合 EvalEx 上下文解析。
      */
@@ -32,6 +34,9 @@ public class ItemLoot extends AbstractLoot {
         super(lootType, data);
         if(data.containsKey("itemId")){
             itemId = String.valueOf(data.get("itemId"));
+        }
+        if(data.containsKey("level")){
+            level = String.valueOf(data.get("level"));
         }
         itemData = copyItemData(data.get("itemData"));
     }
@@ -62,18 +67,14 @@ public class ItemLoot extends AbstractLoot {
         //先处理itemData的结果
         Map<String, String> variables = new HashMap<>();
 
-        //level字段要进行计算
         itemData.forEach((key, value) -> {
-            if(key.equals("level")){
-                variables.put(key, String.valueOf(EvalExUtil.evalEvalEx(value.toString(), evalExContext)));
-                return;
-            }
             variables.put(key, String.valueOf(value));
         });
 
         if(data != null) {
             data.forEach((key, value) -> variables.put(key, value == null ? "null" : value.toString()));
         }
+        variables.put("level", String.valueOf(EvalExUtil.evalEvalEx(level, evalExContext)));
         return variables;
     }
 

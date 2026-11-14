@@ -60,7 +60,7 @@ public class AttributeBuffEffect extends AbstractBuffEffect {
         if(source instanceof IAttribute attribute){
             EvalExContext context = new EvalExContext();
             context.addBuffEffect(this);
-            context.addEntity(source);
+            context.addEntity(source).addAttributes(attribute);
             AttributeCompileGroup attributeCompileGroup = AttributeManager.getStringAttributeGroup(attributes, context);
             attribute.addAttribute(attributeCompileGroup, sourceKey);
             attribute.updateAttribute();
@@ -90,7 +90,7 @@ public class AttributeBuffEffect extends AbstractBuffEffect {
 
             EvalExContext context = new EvalExContext();
             context.addBuffEffect(this);
-            context.addEntity(source);
+            context.addEntity(source).addAttributes(attribute);
             AttributeCompileGroup attributeCompileGroup = AttributeManager.getStringAttributeGroup(attributes, context);
             attribute.addAttribute(attributeCompileGroup, sourceKey);
             attribute.updateAttribute();

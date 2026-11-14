@@ -5,6 +5,7 @@ import net.minestom.server.MinecraftServer;
 import net.minestom.server.coordinate.Pos;
 import net.minestom.server.event.item.PickupItemEvent;
 import net.minestom.server.instance.EntityTracker;
+import net.minestom.server.instance.Instance;
 import org.apache.commons.math3.distribution.EnumeratedDistribution;
 import org.apache.commons.math3.util.Pair;
 import org.jetbrains.annotations.Nullable;
@@ -223,22 +224,21 @@ public class LootTable {
      * @param trigger 触发的玩家
      * @param originPos 原始生成坐标
      */
-    public void distribute(RPGPlayer trigger, Pos originPos){
+    public void distribute(RPGPlayer trigger, Pos originPos, Map<String, Object> data){
         //可以获取战利品的玩家列表
         Set<RPGPlayer> players = new HashSet<>();
         players.add(trigger);
         if(share > 0){
-            trigger.getInstance().getEntityTracker().nearbyEntities(trigger.getPosition(), share, EntityTracker.Target.PLAYERS, player -> {
+            trigger.getInstance().getEntityTracker().nearbyEntities(originPos, share, EntityTracker.Target.PLAYERS, player -> {
                 players.add((RPGPlayer) player);
             });
         };
-
         players.forEach(rpgPlayer -> {
             try {
                 EvalExContext evalExContext = new EvalExContext();
-                evalExContext.addPlayer(rpgPlayer);
-                evalExContext.addInstance(rpgPlayer.getInstance());
-                List<ILootResult> lootResults = getLootResult(rpgPlayer, evalExContext, Map.of());
+                evalExContext.getVariables().putAll(data);
+                evalExContext.addEntity(rpgPlayer).addInstance(rpgPlayer.getInstance()).addAttributes(rpgPlayer);
+                List<ILootResult> lootResults = getLootResult(rpgPlayer, evalExContext, new HashMap<>());
                 LootsDistributeEvent lootsDistributeEvent = new LootsDistributeEvent(rpgPlayer, lootResults);
                 MinecraftServer.getGlobalEventHandler().call(lootsDistributeEvent);
                 if(lootsDistributeEvent.isCancelled()) return;
@@ -254,10 +254,52 @@ public class LootTable {
                     }
                 });
             } catch (Exception e) {
-                MSLogger.warn(rpgPlayer, "生成战利品失败");
+                MSLogger.error(rpgPlayer, "生成战利品失败", e);
             }
         });
     }
+
+    /**
+     * 分发这个战利品池
+     * @param instance 触发的世界
+     * @param originPos 原始生成坐标
+     */
+    public void distribute(Instance instance, Pos originPos, Map<String, Object> data){
+        //可以获取战利品的玩家列表
+        Set<RPGPlayer> players = new HashSet<>();
+        if(share > 0){
+            instance.getEntityTracker().nearbyEntities(originPos, share, EntityTracker.Target.PLAYERS, player -> {
+                players.add((RPGPlayer) player);
+            });
+        };
+        players.forEach(rpgPlayer -> {
+            try {
+                EvalExContext evalExContext = new EvalExContext();
+                evalExContext.getVariables().putAll(data);
+                evalExContext.addEntity(rpgPlayer).addInstance(instance).addAttributes(rpgPlayer);
+                List<ILootResult> lootResults = getLootResult(rpgPlayer, evalExContext, new HashMap<>());
+                LootsDistributeEvent lootsDistributeEvent = new LootsDistributeEvent(rpgPlayer, lootResults);
+                MinecraftServer.getGlobalEventHandler().call(lootsDistributeEvent);
+                if(lootsDistributeEvent.isCancelled()) return;
+                lootResults = lootsDistributeEvent.getLootResults();
+
+                lootResults.forEach(lootResult -> {
+                    //如果是掉落模式
+                    if(isDrop) {
+                        DropItemEntity dropItemEntity = new DropItemEntity(lootResult.getDisplayItem(), Set.of(rpgPlayer)).setLootResult(lootResult);
+                        dropItemEntity.setInstance(rpgPlayer.getInstance(), originPos);
+                    }else {
+                        lootResult.run(rpgPlayer);
+                    }
+                });
+            } catch (Exception e) {
+                MSLogger.error(rpgPlayer, "生成战利品失败", e);
+            }
+        });
+    }
+
+
+
 
 
     /**
