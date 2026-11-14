@@ -4,7 +4,7 @@
 
 ## 1. 结论摘要
 
-**整体可行，但不能做机械替换。** 当前两条求值链路存在 5 个必须先对齐的差异，否则会在随机函数、缓存、错误语义和配置兼容性上产生回归：
+**整体可行，但不能做机械替换。** 当前两条求值链路存在 5 个必须先对齐的差异，否则会在随机函数、缓存和错误语义上产生回归：
 
 1. `EvalExUtil` 使用带 `RAND_INT` 的 `ExpressionConfiguration`，占位符内部却使用默认配置；
 2. `EvalExUtil` 按公式字符串缓存 `Expression`，占位符每次重新 `new Expression`；
@@ -12,7 +12,7 @@
 4. 占位符会先做 `<...>` 文本替换和 `{...}` 片段计算，再求值；
 5. 占位符数值封装当前拒绝包含 `<` 或 `>` 的表达式，与 EvalEx 的比较运算能力冲突。
 
-推荐采用“**先统一底层求值能力，再迁移业务调用，最后清理直接依赖**”的分阶段方案。现有 YAML 公式（如 `attribute_生命值 / 10`、`3 + dungeon_depth + party_size - 1`）可以**不改写**继续生效，因为占位符解析后仍是原始表达式，EvalEx 仍按变量名求值。
+推荐采用“**先统一底层求值能力，再迁移业务调用，最后清理直接依赖**”的分阶段方案。实施原则是：**优先复用 `PlaceholderDouble` / `PlaceholderInt` 等现有能力，不新增求值 API；只有在现有方法确实无法完成时才新增最小签名。** 本次改动不要求兼容旧配置，因此不为旧公式保留双语法分支，也不提供 `double` 返回值兼容重载。
 
 ## 2. 现状盘点
 
@@ -65,9 +65,8 @@
         ▼
 占位符模块（PlaceholderParser / PlaceholderDouble）
         │  负责 <...> 替换、{...} 片段、默认值与告警
-        ▼
-EvalExUtil（唯一表达式入口）
-        │  负责 ExpressionConfiguration、缓存、变量过滤、EvaluationValue
+        ├── 原始公式 ──► EvalExUtil.evalEvalEx（现有缓存）
+        └── 动态文本 ──► new Expression(..., CONFIGURATION)（现有路径）
         ▼
 EvalEx
 ```
@@ -75,13 +74,14 @@ EvalEx
 原则：
 
 - 业务模块不再直接 import `EvalExUtil`；
-- `EvalExUtil` 只做“表达式 → `EvaluationValue`”，不负责占位符文本替换；
+- `EvalExUtil` 继续负责通用表达式求值和缓存，不负责占位符文本替换；
 - 占位符模块负责“文本 → 表达式文本 → `EvaluationValue` → 类型化结果”；
-- 所有公式统一使用 `EvalExUtil.CONFIGURATION`，保证 `RAND_INT` 等自定义函数一致可用。
+- 所有表达式统一使用 `EvalExUtil.CONFIGURATION`，保证 `RAND_INT` 等自定义函数一致可用；
+- 不为求值新增方法：能复用 `PlaceholderDouble` / `PlaceholderInt` / `EvalExUtil.evalEvalEx` 的，一律复用。
 
 ### 3.2 `EvalExUtil` 改造
 
-建议签名：
+建议签名（只改返回值，不新增方法）：
 
 ```java
 /**
@@ -89,24 +89,7 @@ EvalEx
  * 公式为空、变量缺失或求值失败时返回 EvaluationValue.NULL_VALUE。
  */
 public static EvaluationValue evalEvalEx(String formula, Map<String, Object> variables) {
-    return evalEvalEx(formula, variables, true);
-}
-
-/**
- * 计算已经过占位符替换的动态表达式，不写入表达式缓存。
- */
-public static EvaluationValue evalEvalExDynamic(String formula, Map<String, Object> variables) {
-    return evalEvalEx(formula, variables, false);
-}
-
-/**
- * 兼容旧调用方的数值入口；失败时返回 0。
- */
-public static double evalEvalExDouble(String formula, Map<String, Object> variables) {
-    EvaluationValue value = evalEvalEx(formula, variables);
-    return value != null && value.isNumberValue()
-            ? value.getNumberValue().doubleValue()
-            : 0.0;
+    // 原有实现保持不变，只把 evaluate() 的结果直接返回
 }
 
 public static EvaluationValue evalEvalEx(String formula, EvalExContext context) {
@@ -119,10 +102,10 @@ public static EvaluationValue evalEvalEx(String formula, EvalExContext context) 
 1. 公式为 `null` 或空串时返回 `EvaluationValue.NULL_VALUE`，不再返回 `0.0`，由上层决定默认值。
 2. 捕获 `EvaluationException`、`ParseException` 和运行时异常，记录公式与异常后返回 `EvaluationValue.NULL_VALUE`。
 3. 继续使用 `filterUsedValues`，并在求值前检查被引用变量是否存在 `null`；存在时返回 `NULL_VALUE`，与 `PlaceholderParser` 现有“保留花括号原文”的行为保持一致。
-4. `evalEvalEx(formula, variables)` 使用缓存；`evalEvalExDynamic` 不写入缓存，避免占位符替换后的无限 key 增长。
+4. 表达式缓存保持现状，只服务无占位符的原始公式。占位符替换后的动态文本**不进入 `EvalExUtil` 缓存**，继续由 `PlaceholderDouble` / `PlaceholderParser` 现有的 `new Expression(...)` 路径直接求值，因此不需要新增动态求值方法，也不需要改缓存实现。
 5. `EvaluationValue.NULL_VALUE` 与 `isNumberValue()` 的具体 API 以当前 `EvalEx 3.6.0` 依赖为准，落地时用 IDE 校验一次。
 
-不建议保留同名的 `double evalEvalEx(...)`：Java 不能只靠返回值重载。若外部脚本或插件仍需要数值结果，统一使用新增的 `evalEvalExDouble` 或直接读取 `EvaluationValue`。
+不再提供 `evalEvalExDouble` 兼容入口。仓库内调用点全部迁移后，数值默认值统一由 `PlaceholderDouble` 的 `defaultValue` 负责；外部若需要数值，可通过 `EvaluationValue.getNumberValue()` 自行取值。
 
 ### 3.3 不新增公共求值入口，复用 PlaceholderDouble / PlaceholderInt
 
@@ -137,18 +120,16 @@ public static EvaluationValue evalEvalEx(String formula, EvalExContext context) 
 需要调整的是 `PlaceholderDouble` 的内部实现，而不是新增 API：
 
 - 构造时保留静态值快速路径；
-- 非静态且不含 `<`、`{` 的公式直接走 `EvalExUtil.evalEvalEx` 缓存；
-- 含占位符或花括号的公式先 `PlaceholderManager.parse`，再走 `evalEvalExDynamic`；
+- 非静态且不含 `<`、`{` 的公式直接调用现有 `EvalExUtil.evalEvalEx`，沿用其表达式缓存；
+- 含占位符或花括号的公式先 `PlaceholderManager.parse`，再沿用 `PlaceholderDouble` 现有的 `new Expression(expression, EvalExUtil.CONFIGURATION)` 直接求值，不进入缓存；
 - `EvaluationValue` 不是数值时记录告警并返回 `defaultValue`；
 - `PlaceholderDouble.of(null, default)` 直接返回默认值，避免当前 `Double.parseDouble(null)` 抛 `NullPointerException`。
 
-`PlaceholderParser.evaluateExpression` 改为调用 `EvalExUtil.evalEvalExDynamic(formula, variables)`，保留现有“只输出数值、其余保留花括号原文”的规则。这样三处数值求值共用同一份配置、变量过滤和异常处理。
+`PlaceholderParser.evaluateExpression` 保留现有 `new Expression(...)` 写法，只把配置换成 `EvalExUtil.CONFIGURATION`，继续使用 `isNumberValue()` 判断并输出数值文本。这样两处占位符内部求值都复用现有代码路径，只是补齐了自定义函数和失败语义。
 
 ### 3.4 上下文适配
 
-业务侧目前只持有 `EvalExContext`，没有施法者/目标实体。两种选择：
-
-**方案 A（推荐，改动最小）**：给 `EvalExContext` 增加只读的实体引用：
+业务侧目前只持有 `EvalExContext`，没有施法者/目标实体。现有 `getVariables()` 只能拿到变量表，无法取得实体，因此这里属于“现有方法无法完成”的必要新增：给 `EvalExContext` 增加只读实体引用。
 
 ```java
 @Getter
@@ -160,22 +141,18 @@ public EvalExContext addEntity(Entity entity) {
 }
 ```
 
-迁移后的调用统一传 `evalExContext.getEntity()` 作为 `caster`，`target` 为 `null`。这样 `<caster.level>`、`<caster.attribute.xxx>` 等占位符在战利品、属性、地牢公式中也能生效，且不改变现有变量名。
-
-**方案 B**：不扩展 `EvalExContext`，所有调用传 `null` 施法者，只使用变量表。改动更小，但 `<caster.*>` 不会生效，公式只能依赖 `player_level`、`attribute_xxx` 等变量。
-
-建议采用 A；如果要求严格最小改动，可先按 B 上线，再单独补 A。
+迁移后的调用统一传 `evalExContext.getEntity()` 作为 `caster`，`target` 为 `null`。这样 `<caster.level>`、`<caster.attribute.xxx>` 等占位符在战利品、属性、地牢公式中也能生效，公式仍可继续使用 `player_level`、`attribute_xxx` 等变量名。没有实体上下文的地牢生成组传 `null`，行为与只传变量表一致。
 
 ### 3.5 缓存策略
 
 | 公式类型 | 示例 | 策略 |
 |---|---|---|
 | 静态数值 | `"5"` | 创建时直接保存，不求值 |
-| 无占位符公式 | `"attribute_生命值 / 10"` | `EvalExUtil` 按原公式缓存 `Expression`，与现状一致 |
-| 含 `<...>` 占位符 | `"<caster.level> * 2"` | 每次替换后表达式不同，**不缓存** |
-| 含 `{...}` 片段 | `"{1 + 2} * 3"` | 同上，按替换后文本求值，不缓存 |
+| 无占位符公式 | `"attribute_生命值 / 10"` | 调用现有 `EvalExUtil.evalEvalEx`，沿用表达式缓存 |
+| 含 `<...>` 占位符 | `"<caster.level> * 2"` | 替换后用现有 `new Expression(...)` 直接求值，不进入缓存 |
+| 含 `{...}` 片段 | `"{1 + 2} * 3"` | 同上 |
 
-`EvalExUtil` 现有缓存没有容量上限。若把所有替换后的文本都送入缓存，会随属性值、等级、随机数持续增长，形成内存泄漏。因此必须保留“动态表达式不入缓存”的分支，而不是简单把占位符结果交给现有 `evalEvalEx`。
+`EvalExUtil` 的缓存只接收原始公式，条目数量由配置数量决定；占位符替换后的动态文本不会进入缓存，因此现有缓存不需要改成 LRU，也不会随属性值、等级、随机数增长。
 
 ## 4. 逐文件修改方案
 
@@ -244,21 +221,18 @@ variables.put("level", String.valueOf(
 private final PlaceholderDouble valuePlaceholder;
 
 public VanillaAttributeConfig(ConfigurationSection config, String attributeId) {
-    String expression = config.getString("value");
-    this.valuePlaceholder = expression == null
-            ? null
-            : PlaceholderManager.doubleValue(expression, 0.0);
+    // 不为缺失字段保留旧行为，直接使用明确的缺省公式
+    this.valuePlaceholder = PlaceholderManager.doubleValue(
+            config.getString("value", "0"), 0.0);
     // 其余字段不变
 }
 
 public Double total(EvalExContext context) {
-    return valuePlaceholder == null
-            ? 0.0
-            : valuePlaceholder.get(context.getEntity(), null, context.getVariables());
+    return valuePlaceholder.get(context.getEntity(), null, context.getVariables());
 }
 ```
 
-这里必须显式处理 `value` 缺失。当前 `EvalExUtil` 对 `null` 公式返回 `0.0`；如果直接 `PlaceholderDouble.of(null, 0.0)`，会在配置加载阶段抛异常，属于回归。
+不再需要“表达式为 null 时跳过”的兼容分支；缺失 `value` 时按 `0` 处理，配置语义更直接。
 
 如需支持 `<caster.attribute.xxx>`，在 [IAttribute.updateVanilla](../src/main/java/org/qiuhua/server/base/attribute/IAttribute.java#L129-L133) 中把上下文改为：
 
@@ -363,21 +337,21 @@ if (!Double.isFinite(result)) {
 ### 阶段 1：改造 `EvalExUtil`
 
 1. 将 `evalEvalEx` 返回值改为 `EvaluationValue`。
-2. 增加 `evalEvalExDynamic` 和 `evalEvalExDouble`。
-3. 统一空公式、空变量、异常和 `null` 变量的返回语义。
-4. 在本阶段临时保留旧业务调用所需的数值转换，确保编译通过。
+2. 统一空公式、空变量、异常和 `null` 变量的返回语义。
+3. 保持现有表达式缓存实现不变；确认无占位符的原始公式仍走缓存。
+4. 同步修改仓库内现有调用点，使其适配新的返回类型；不保留兼容重载。
 5. 验收：仅编译。
 
 ### 阶段 2：统一占位符内部求值
 
-1. `PlaceholderParser.evaluateExpression` 改用 `EvalExUtil`。
-2. `PlaceholderDouble` 内部改用 `EvalExUtil`，不新增公共 API。
+1. `PlaceholderParser.evaluateExpression` 的 `new Expression(...)` 改用 `EvalExUtil.CONFIGURATION`。
+2. `PlaceholderDouble` 内部复用 `EvalExUtil.evalEvalEx` 与现有 `new Expression(...)` 路径，不新增公共 API。
 3. 修复 `PlaceholderDouble.of(null, default)`。
 4. 验收：编译 + 手动验证 `<caster.level> * 2`、`{1 + 0.5}`、`RAND_INT(1, 3)`。
 
 ### 阶段 3：补齐上下文
 
-1. 按方案 A 给 `EvalExContext` 增加 `getEntity()`。
+1. 给 `EvalExContext` 增加 `getEntity()`，并在 `addEntity` 中保存实体。
 2. 验收：编译，并用一条带 `<caster.level>` 的战利品权重公式验证。
 
 ### 阶段 4：迁移业务调用
@@ -396,11 +370,10 @@ if (!Double.isFinite(result)) {
 1. 全仓库检索 `EvalExUtil`，目标只剩：
    - `utils/script/evalex/EvalExUtil.java`；
    - `module/placeholder/PlaceholderParser.java`；
-   - `module/placeholder/PlaceholderDouble.java`（如仍直接引用）；
-   - `module/placeholder/PlaceholderManager.java`。
+   - `module/placeholder/PlaceholderDouble.java`。
 2. 更新 [占位符模块使用手册.md](./占位符模块使用手册.md)：
    - 1.3 返回规则：补充“无占位符的变量公式仍可直接求值”；
-   - 6.3 Double 与 Integer：补充缓存、`RAND_INT`、失败默认值；
+   - 6.3 Double 与 Integer：补充 `RAND_INT`、动态求值路径、失败默认值；
    - 9 源码与维护入口：补充 `EvalExUtil.evalEvalEx` 返回类型变化。
 3. 验收：编译 + 检索结果核对。
 
@@ -425,49 +398,48 @@ if (!Double.isFinite(result)) {
 
 | 风险 | 触发条件 | 影响 | 规避 |
 |---|---|---|---|
-| 配置缺省导致加载失败 | `AttributeConfig` 的 `value` 缺失，直接调用 `PlaceholderDouble.of(null, ...)` | 启动阶段 NPE | 在 `of` 中处理 `null`；属性配置显式判空 |
+| 配置缺省导致加载失败 | `AttributeConfig` 的 `value` 缺失 | 启动阶段异常 | 用 `config.getString("value", "0")` 给出明确缺省值；`PlaceholderDouble.of` 仍保留 `null` 防御 |
 | `RAND_INT` 失效 | 占位符链路继续使用默认配置 | 公式求值失败并回退默认值 | 阶段 2 统一改用 `EvalExUtil.CONFIGURATION` |
-| 表达式缓存膨胀 | 把替换后的动态文本写入 `expressionCache` | 内存持续增长 | 动态表达式走 `evalEvalExDynamic`，不入缓存 |
+| 表达式缓存膨胀 | 把替换后的动态文本写入 `expressionCache` | 内存持续增长 | 只有原始公式进入 `EvalExUtil` 缓存；动态文本沿用 `PlaceholderDouble` 现有直接求值路径 |
 | 比较运算被误判 | 公式含 `<` 或 `>` | 占位符扫描失败或数值封装回退默认值 | 迁移前扫描；必要时把“含 `<`/`>` 即拒绝”改为“仅检测未解析 `<...>`” |
 | 初始化顺序 | 在 `PlaceholderManager.init()` 之前执行公式 | `parser` 为 `null`，NPE | 保持 `Main` 现有顺序；测试代码显式初始化；必要时增加明确的状态检查 |
 | 静默 0 值 | `CalculationNodeParser` 语法错误 | 物品属性错误但不报错 | 用 `Double.NaN` 默认值 + 原有 `Double.isFinite` 校验抛配置异常 |
 | 非数值变量被字符串化 | 公式引用对象类型变量 | `String.valueOf` 后无法参与运算 | 约束公式只引用数值变量；保留 `filterUsedValues` |
 | 性能回退 | 所有公式都走文本扫描 + 重新解析 | 高频属性/伤害路径变慢 | 预编译 `PlaceholderDouble`；无占位符公式走缓存 |
-| API 破坏 | 外部脚本或插件调用 `evalEvalEx` 并期待 `double` | 编译或运行失败 | 提供 `evalEvalExDouble`；发布说明标注返回值变化 |
+| API 破坏 | 外部脚本或插件调用 `evalEvalEx` 并期待 `double` | 编译或运行失败 | 不提供兼容重载；仓库内调用点一次性迁移，并在变更说明中标注 |
 | 线程安全 | 异步线程求值时读取实体状态 | Minestom 状态异常 | 公式求值所需变量应使用快照；实体读取保持在 tick 线程 |
 
 ## 7. 兼容性与回滚
 
-- **配置兼容**：现有 YAML 不需要改写。无 `<...>`、`{...}` 的公式在占位符解析阶段原样返回，仍由 EvalEx 按变量名求值。
-- **行为兼容**：除 `CalculationNodeParser` 的“非法公式从静默 0 改为抛错”外，其余调用保持原有失败默认值。
-- **API 兼容**：`evalEvalEx` 返回值变化属于源码级不兼容；通过 `evalEvalExDouble` 提供数值兼容入口。
+本次改动**不考虑旧配置兼容**，也不为旧调用方保留兼容 API：
+
+- **配置**：公式统一按占位符模块规则解析，不再为旧写法保留额外分支；如运行目录中的用户配置需要调整，直接同步修改。
+- **行为**：除 `CalculationNodeParser` 的“非法公式从静默 0 改为抛错”外，其余调用保持原有失败默认值。
+- **API**：`evalEvalEx` 返回值改为 `EvaluationValue`，不提供 `double` 兼容重载；仓库内调用点全部迁移。
 - **回滚粒度**：按阶段回滚。阶段 4 的业务迁移可逐文件回退；底层 `EvalExUtil` 与占位符统一建议保留，因为它们是迁移的前提。
 
 ## 8. 待确认事项
 
-1. `EvaluationValue` 失败时统一返回 `NULL_VALUE`，还是保留一个“返回 0”的重载？
-2. 是否需要保留 `evalEvalExDouble` 作为长期兼容 API，还是仅在迁移期保留？
-3. `CalculationNodeParser` 非法公式是否确认改为抛错？
-4. `EvalExContext` 是否增加实体引用，以支持 `<caster.*>`（方案 A），还是先按方案 B 仅使用变量？
-5. 是否允许公式中的比较运算？如果允许，需要把 `PlaceholderDouble` 的 `<`/`>` 检查改成更精确的“未解析占位符”判断。
-6. 动态表达式的缓存是否需要引入有界 LRU，还是直接不缓存？
+1. `EvaluationValue` 失败时统一返回 `NULL_VALUE`（推荐），还是返回 `null`？
+2. `CalculationNodeParser` 非法公式是否确认改为抛错？
+3. 是否允许公式中的比较运算？如果允许，需要把 `PlaceholderDouble` 的 `<`/`>` 检查改成更精确的“未解析占位符”判断。
 
 ## 9. 文件影响清单
 
 | 文件 | 改动类型 |
 |---|---|
-| `utils/script/evalex/EvalExUtil.java` | 返回值、动态求值入口、失败语义 |
-| `utils/script/evalex/EvalExContext.java` | 可选：保存实体引用 |
+| `utils/script/evalex/EvalExUtil.java` | 返回值、失败语义（缓存实现不变） |
+| `utils/script/evalex/EvalExContext.java` | 新增只读 `getEntity()` |
 | `module/placeholder/PlaceholderManager.java` | 无改动（不新增公共求值入口） |
-| `module/placeholder/PlaceholderParser.java` | 统一使用 `EvalExUtil` |
-| `module/placeholder/PlaceholderDouble.java` | 统一配置、缓存策略、`null` 处理 |
+| `module/placeholder/PlaceholderParser.java` | 使用 `EvalExUtil.CONFIGURATION` |
+| `module/placeholder/PlaceholderDouble.java` | 统一配置、动态求值路径、`null` 处理 |
 | `base/loot/AbstractLoot.java` | 预编译 `amount` / `weight` |
 | `base/loot/LootTable.java` | 预编译 `amount` |
 | `base/loot/loots/ExpLoot.java` | 使用基类占位符 |
 | `base/loot/loots/ItemLoot.java` | 使用基类占位符 + `level` 占位符 |
 | `module/attribute/config/AttributeConfig.java` | 预编译 `value` |
 | `module/attribute/AttributeManager.java` | 公式分支改用 `PlaceholderDouble` |
-| `module/attribute/IAttribute.java` | 可选：上下文补充实体 |
+| `module/attribute/IAttribute.java` | 上下文补充实体（配合 `getEntity()`） |
 | `module/dungeon/template/DungeonSpawnGroup.java` | 预编译 `amount` / `weight` / `level` / `score` |
 | `module/itemlib/node/parser/CalculationNodeParser.java` | 改用 `PlaceholderDouble` 并修正失败语义 |
 | `docs/占位符模块使用手册.md` | 同步行为说明 |
