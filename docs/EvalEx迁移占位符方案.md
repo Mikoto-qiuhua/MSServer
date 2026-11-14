@@ -124,34 +124,17 @@ public static EvaluationValue evalEvalEx(String formula, EvalExContext context) 
 
 不建议保留同名的 `double evalEvalEx(...)`：Java 不能只靠返回值重载。若外部脚本或插件仍需要数值结果，统一使用新增的 `evalEvalExDouble` 或直接读取 `EvaluationValue`。
 
-### 3.3 占位符侧统一求值入口
+### 3.3 不新增公共求值入口，复用 PlaceholderDouble / PlaceholderInt
 
-在 `PlaceholderManager` 增加一个“文本 + 上下文 → `EvaluationValue`”的入口，供 `PlaceholderDouble` 和少数需要区分失败状态的调用方使用：
+不需要新增 `PlaceholderManager.evaluateNumber`。现有类型化占位符已经覆盖全部调用方式：
 
-```java
-/**
- * 解析占位符后求值，仅返回数值结果；无法解析或结果不是数值时返回 NULL_VALUE。
- */
-public static EvaluationValue evaluateNumber(@Nullable Entity caster,
-                                             @Nullable Entity target,
-                                             Map<String, Object> variables,
-                                             String raw) {
-    if (raw == null || raw.isBlank()) {
-        return EvaluationValue.NULL_VALUE;
-    }
-    boolean dynamic = raw.indexOf('<') >= 0 || raw.indexOf('{') >= 0;
-    String expression = dynamic ? parse(caster, target, variables, raw) : raw;
-    if (expression == null) {
-        return EvaluationValue.NULL_VALUE;
-    }
-    EvaluationValue value = dynamic
-            ? EvalExUtil.evalEvalExDynamic(expression, variables)
-            : EvalExUtil.evalEvalEx(expression, variables);
-    return value.isNumberValue() ? value : EvaluationValue.NULL_VALUE;
-}
-```
+- **配置加载期可确定的公式**：预编译 `PlaceholderDouble` / `PlaceholderInt` 字段，执行时只调用 `get(...)`。这是 `MappingData`、技能机制、粒子机制已在使用的模式；
+- **运行期临时出现的公式**（`CalculationNodeParser`）：用 `PlaceholderManager.doubleValue(formula, Double.NaN)` 求值，沿用该节点已有的 `Double.isFinite` 校验；
+- **需要整数结果**：`PlaceholderInt` 内部已委托 `PlaceholderDouble`，并保持向零截断。
 
-配套调整 `PlaceholderDouble`：
+只有未来出现“业务需要直接获取布尔/字符串 `EvaluationValue`”的场景时，才值得新增返回 `EvaluationValue` 的公共入口；当前 10 个调用点都只需要数值或整数。
+
+需要调整的是 `PlaceholderDouble` 的内部实现，而不是新增 API：
 
 - 构造时保留静态值快速路径；
 - 非静态且不含 `<`、`{` 的公式直接走 `EvalExUtil.evalEvalEx` 缓存；
@@ -290,20 +273,14 @@ EvalExContext evalExContext = new EvalExContext().addEntity(getEntity()).addAttr
 ```java
 String valueText = parts[1];
 if (valueText.indexOf('{') >= 0 || valueText.indexOf('<') >= 0) {
-    EvaluationValue value = PlaceholderManager.evaluateNumber(
-            evalExContext.getEntity(), null, evalExContext.getVariables(), valueText);
-    if (!value.isNumberValue()) {
-        MSLogger.warn("属性 {} 公式解析失败", attributeString);
-        amount = 0.0; // 保持现有公式失败返回 0 的行为
-    } else {
-        amount = value.getNumberValue().doubleValue();
-    }
+    amount = PlaceholderManager.doubleValue(valueText, 0.0)
+            .get(evalExContext.getEntity(), null, evalExContext.getVariables());
 } else {
     // 原有 Double.parseDouble，失败返回 null
 }
 ```
 
-不要直接把纯文本也交给占位符数值入口，否则当前“非法数字返回 `null`、跳过该属性”的行为会变成“生成 0 值属性”。
+不要直接把纯文本也交给 `PlaceholderDouble`，否则当前“非法数字返回 `null`、跳过该属性”的行为会变成“生成 0 值属性”。公式分支失败仍返回 `0.0`，与现状一致。
 
 ### 4.3 地牢
 
@@ -356,19 +333,18 @@ public int getScore(EvalExContext context) {
 该节点的公式已经由 `NodeEngine.resolveText` 处理过 `<...>` 节点引用，剩余内容应是纯公式。迁移时建议同时修复“解析失败被当成 0”的隐患：
 
 ```java
-EvaluationValue value = PlaceholderManager.evaluateNumber(
-        context.getPlayer(), null,
-        new HashMap<>(context.getVariables()),
-        formula);
-if (!value.isNumberValue()) {
+double result = PlaceholderManager.doubleValue(formula, Double.NaN)
+        .get(context.getPlayer(), null, new HashMap<>(context.getVariables()));
+if (!Double.isFinite(result)) {
     throw new IllegalArgumentException("calculation 节点计算结果无效");
 }
-double result = value.getNumberValue().doubleValue();
 ```
+
+这里用 `Double.NaN` 作为“无法计算”的哨兵值，沿用节点原有的 `Double.isFinite` 校验，不需要新增返回 `EvaluationValue` 的公共方法。EvalEx 的有效数值结果都是有限值，因此 NaN 只会来自 `PlaceholderDouble` 的失败默认值。
 
 行为变化：当前公式语法错误时 `EvalExUtil` 返回 `0.0`，`Double.isFinite(0.0)` 通过，最终静默输出 `0`。迁移后会抛出配置错误，属于**有意修复**，需要在变更说明中标注。
 
-同时注意：`NodeEngine` 的 `<...>` 是节点语法，不是占位符语法。公式经过 `resolveText` 后通常已不含 `<`；若配置中保留了无法解析的节点引用，`PlaceholderManager.evaluateNumber` 会返回 `NULL_VALUE`，最终抛错，而不是继续计算。
+同时注意：`NodeEngine` 的 `<...>` 是节点语法，不是占位符语法。公式经过 `resolveText` 后通常已不含 `<`；若配置中保留了无法解析的节点引用，`PlaceholderDouble` 会返回默认值 `NaN`，最终抛错，而不是继续计算。
 
 ## 5. 实施步骤
 
@@ -395,15 +371,14 @@ double result = value.getNumberValue().doubleValue();
 ### 阶段 2：统一占位符内部求值
 
 1. `PlaceholderParser.evaluateExpression` 改用 `EvalExUtil`。
-2. `PlaceholderDouble` 改用 `PlaceholderManager.evaluateNumber` / `EvalExUtil`。
+2. `PlaceholderDouble` 内部改用 `EvalExUtil`，不新增公共 API。
 3. 修复 `PlaceholderDouble.of(null, default)`。
 4. 验收：编译 + 手动验证 `<caster.level> * 2`、`{1 + 0.5}`、`RAND_INT(1, 3)`。
 
-### 阶段 3：补齐上下文与公共入口
+### 阶段 3：补齐上下文
 
-1. 增加 `PlaceholderManager.evaluateNumber`。
-2. 按方案 A 给 `EvalExContext` 增加 `getEntity()`。
-3. 验收：编译，并用一条带 `<caster.level>` 的战利品权重公式验证。
+1. 按方案 A 给 `EvalExContext` 增加 `getEntity()`。
+2. 验收：编译，并用一条带 `<caster.level>` 的战利品权重公式验证。
 
 ### 阶段 4：迁移业务调用
 
@@ -455,7 +430,7 @@ double result = value.getNumberValue().doubleValue();
 | 表达式缓存膨胀 | 把替换后的动态文本写入 `expressionCache` | 内存持续增长 | 动态表达式走 `evalEvalExDynamic`，不入缓存 |
 | 比较运算被误判 | 公式含 `<` 或 `>` | 占位符扫描失败或数值封装回退默认值 | 迁移前扫描；必要时把“含 `<`/`>` 即拒绝”改为“仅检测未解析 `<...>`” |
 | 初始化顺序 | 在 `PlaceholderManager.init()` 之前执行公式 | `parser` 为 `null`，NPE | 保持 `Main` 现有顺序；测试代码显式初始化；必要时增加明确的状态检查 |
-| 静默 0 值 | `CalculationNodeParser` 语法错误 | 物品属性错误但不报错 | 改为 `EvaluationValue` 判定后抛配置异常 |
+| 静默 0 值 | `CalculationNodeParser` 语法错误 | 物品属性错误但不报错 | 用 `Double.NaN` 默认值 + 原有 `Double.isFinite` 校验抛配置异常 |
 | 非数值变量被字符串化 | 公式引用对象类型变量 | `String.valueOf` 后无法参与运算 | 约束公式只引用数值变量；保留 `filterUsedValues` |
 | 性能回退 | 所有公式都走文本扫描 + 重新解析 | 高频属性/伤害路径变慢 | 预编译 `PlaceholderDouble`；无占位符公式走缓存 |
 | API 破坏 | 外部脚本或插件调用 `evalEvalEx` 并期待 `double` | 编译或运行失败 | 提供 `evalEvalExDouble`；发布说明标注返回值变化 |
@@ -483,7 +458,7 @@ double result = value.getNumberValue().doubleValue();
 |---|---|
 | `utils/script/evalex/EvalExUtil.java` | 返回值、动态求值入口、失败语义 |
 | `utils/script/evalex/EvalExContext.java` | 可选：保存实体引用 |
-| `module/placeholder/PlaceholderManager.java` | 新增 `evaluateNumber` |
+| `module/placeholder/PlaceholderManager.java` | 无改动（不新增公共求值入口） |
 | `module/placeholder/PlaceholderParser.java` | 统一使用 `EvalExUtil` |
 | `module/placeholder/PlaceholderDouble.java` | 统一配置、缓存策略、`null` 处理 |
 | `base/loot/AbstractLoot.java` | 预编译 `amount` / `weight` |
@@ -491,12 +466,12 @@ double result = value.getNumberValue().doubleValue();
 | `base/loot/loots/ExpLoot.java` | 使用基类占位符 |
 | `base/loot/loots/ItemLoot.java` | 使用基类占位符 + `level` 占位符 |
 | `module/attribute/config/AttributeConfig.java` | 预编译 `value` |
-| `module/attribute/AttributeManager.java` | 公式分支改用占位符数值入口 |
+| `module/attribute/AttributeManager.java` | 公式分支改用 `PlaceholderDouble` |
 | `module/attribute/IAttribute.java` | 可选：上下文补充实体 |
 | `module/dungeon/template/DungeonSpawnGroup.java` | 预编译 `amount` / `weight` / `level` / `score` |
-| `module/itemlib/node/parser/CalculationNodeParser.java` | 改用占位符数值入口并修正失败语义 |
+| `module/itemlib/node/parser/CalculationNodeParser.java` | 改用 `PlaceholderDouble` 并修正失败语义 |
 | `docs/占位符模块使用手册.md` | 同步行为说明 |
 
 ## 10. 推荐落地顺序（一句话版）
 
-先改 `EvalExUtil` 的返回值和缓存/错误语义，再让 `PlaceholderParser` 与 `PlaceholderDouble` 复用它，随后补 `PlaceholderManager.evaluateNumber` 和上下文实体，最后按“战利品 → 属性 → 地牢 → 物品节点”逐组迁移并编译验收。
+先改 `EvalExUtil` 的返回值和缓存/错误语义，再让 `PlaceholderParser` 与 `PlaceholderDouble` 复用它，随后补 `EvalExContext.getEntity()`，最后按“战利品 → 属性 → 地牢 → 物品节点”逐组迁移为预编译 `PlaceholderDouble` / `PlaceholderInt` 并编译验收。
