@@ -11,7 +11,7 @@ import org.qiuhua.server.module.itemlib.node.NodeEngine;
 import org.qiuhua.server.module.itemlib.node.NodeParser;
 import org.qiuhua.server.module.itemlib.node.NodeResolutionContext;
 import org.qiuhua.server.module.itemlib.node.NodeValue;
-import org.qiuhua.server.utils.script.evalex.EvalExUtil;
+import org.qiuhua.server.module.placeholder.PlaceholderManager;
 
 /**
  * 公式计算节点解析器。
@@ -37,7 +37,8 @@ public final class CalculationNodeParser implements NodeParser {
             throw new IllegalArgumentException("calculation 节点公式不能为空");
         }
         Map<String, Object> variables = new HashMap<>(context.getVariables());
-        double result = EvalExUtil.evalEvalEx(formula, variables);
+        double result = PlaceholderManager.doubleValue(formula, Double.NaN)
+                .get(context.getPlayer(), null, variables);
         if (!Double.isFinite(result)) {
             throw new IllegalArgumentException("calculation 节点计算结果无效");
         }

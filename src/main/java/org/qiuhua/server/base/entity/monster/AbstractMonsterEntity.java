@@ -35,7 +35,6 @@ import org.qiuhua.server.module.monster.settings.IMonsterSettings;
 import org.qiuhua.server.module.skill.config.TriggerSkillConfig;
 import org.qiuhua.server.utils.TimeUtils;
 import org.qiuhua.server.utils.logger.MSLogger;
-import org.qiuhua.server.utils.script.evalex.EvalExContext;
 
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
@@ -152,8 +151,8 @@ public abstract class AbstractMonsterEntity<T extends IMonsterSettings> extends 
         String displayName = PlaceholderManager.parse(this, this, Map.of(), monsterConfig.getDisplayName());
         setDisplayName(displayName);
         // 在生成之前完成属性的初始化
-        EvalExContext evalExContext = new EvalExContext().addEntity(this).addInstance(instance);
-        AttributeCompileGroup attributeCompileGroup = AttributeManager.getStringAttributeGroup(monsterConfig.getAttributes(), evalExContext);
+        Map<String, Object> variables = Map.of("dungeon", instance);
+        AttributeCompileGroup attributeCompileGroup = AttributeManager.getStringAttributeGroup(monsterConfig.getAttributes(), this, variables);
         addAttribute(attributeCompileGroup, "基础属性");
         updateAttribute();
         // 更新属性后要更新最大生命值

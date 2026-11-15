@@ -19,7 +19,6 @@ import org.qiuhua.server.module.itemlib.ItemDefinition;
 import org.qiuhua.server.module.itemlib.ItemUpdatePolicy;
 import org.qiuhua.server.module.itemlib.node.NodeEngine;
 import org.qiuhua.server.module.itemlib.node.NodeResolutionContext;
-import org.qiuhua.server.utils.script.evalex.EvalExContext;
 
 /**
  * 渲染物品属性及属性展示节点。
@@ -131,12 +130,8 @@ public class ItemAttributeRenderer {
                 .filter(attribute -> !attribute.isBlank() && !attribute.stripLeading().startsWith(":")
                         && !attribute.stripTrailing().endsWith(":"))
                 .toList();
-        EvalExContext evalExContext = new EvalExContext();
-        if(context.getPlayer() != null) {
-            evalExContext.addEntity(context.getPlayer()).addAttributes(context.getPlayer());
-        }
-        evalExContext.getVariables().putAll(createVariables(context));
-        return AttributeManager.getListAttributeNBTData(attributes, evalExContext);
+        return AttributeManager.getListAttributeNBTData(
+                attributes, context.getPlayer(), createVariables(context));
     }
 
     private Map<String, AttributeNBTData> readActualAttributes(ItemStack itemStack) {
@@ -264,8 +259,8 @@ public class ItemAttributeRenderer {
                 formatItemAttributes(list, definition.getAttributeFormat())));
     }
 
-    private Map<String, Number> createVariables(NodeResolutionContext context) {
-        Map<String, Number> variables = new LinkedHashMap<>();
+    private Map<String, Object> createVariables(NodeResolutionContext context) {
+        Map<String, Object> variables = new LinkedHashMap<>();
         for (Map.Entry<String, String> entry : context.getVariables().entrySet()) {
             try {
                 variables.put(entry.getKey(), Double.parseDouble(entry.getValue()));

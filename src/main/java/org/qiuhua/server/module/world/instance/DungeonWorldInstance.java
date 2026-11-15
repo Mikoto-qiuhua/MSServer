@@ -38,7 +38,6 @@ import org.qiuhua.server.utils.logger.MSLogger;
 import org.qiuhua.server.utils.script.ScriptFile;
 import org.qiuhua.server.utils.script.ScriptRuntime;
 import org.qiuhua.server.utils.script.ScriptType;
-import org.qiuhua.server.utils.script.evalex.EvalExContext;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -181,8 +180,7 @@ public class DungeonWorldInstance extends AbstractWorldInstance {
     public CompletableFuture<List<AbstractMonsterEntity<?>>> triggerSpawnGroup(String spawnGroupId, Pos pos){
         if(dungeonTemplate == null || !dungeonTemplate.getSpawnGroupsMap().containsKey(spawnGroupId)){ return CompletableFuture.completedFuture(null);}
         DungeonSpawnGroup dungeonSpawnGroup = dungeonTemplate.getSpawnGroupsMap().get(spawnGroupId);
-        EvalExContext evalExContext = new EvalExContext().addInstance(this);
-        return dungeonSpawnGroup.spawn(evalExContext, this, pos);
+        return dungeonSpawnGroup.spawn(this, pos, Map.of("dungeon", this));
     }
 
     /**
@@ -193,8 +191,7 @@ public class DungeonWorldInstance extends AbstractWorldInstance {
     public CompletableFuture<List<AbstractMonsterEntity<?>>> triggerSpawnGroup(String spawnGroupId){
         if(dungeonTemplate == null || !dungeonTemplate.getSpawnGroupsMap().containsKey(spawnGroupId)){ return CompletableFuture.completedFuture(null);}
         DungeonSpawnGroup dungeonSpawnGroup = dungeonTemplate.getSpawnGroupsMap().get(spawnGroupId);
-        EvalExContext evalExContext = new EvalExContext().addInstance(this);
-        return dungeonSpawnGroup.spawn(evalExContext, this);
+        return dungeonSpawnGroup.spawn(this, Map.of("dungeon", this));
     }
 
 
@@ -209,10 +206,10 @@ public class DungeonWorldInstance extends AbstractWorldInstance {
 
         scriptRuntime = new ScriptRuntime(dungeonTemplate.getScriptLoader(), this, Map.of("dungeon", this));
 
-        EvalExContext evalExContext = new EvalExContext().addInstance(this);
+        Map<String, Object> variables = Map.of("dungeon", this);
         List<CompletableFuture<List<AbstractMonsterEntity<?>>>> futures = dungeonTemplate.getSpawnGroupsMap().values().stream()
                 .filter(DungeonSpawnGroup::isAutoStart)
-                .map(dungeonSpawnGroup -> dungeonSpawnGroup.spawn(evalExContext, this))
+                .map(dungeonSpawnGroup -> dungeonSpawnGroup.spawn(this, variables))
                 .toList();
         CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new)).thenRun(() -> {
             scriptRuntime.dispatch(ScriptType.DUNGEON_LOAD, function -> true, this);

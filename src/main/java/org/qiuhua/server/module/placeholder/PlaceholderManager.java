@@ -16,8 +16,10 @@ import org.qiuhua.server.base.meta.IMeta;
 import org.qiuhua.server.base.placeholder.PlaceholderResolver;
 import org.qiuhua.server.module.combat.CombatData;
 import org.qiuhua.server.module.combat.event.CombatDamageCalculateEvent;
+import org.qiuhua.server.module.party.PartyData;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.module.skill.skills.SkillMetadata;
+import org.qiuhua.server.module.world.instance.DungeonWorldInstance;
 
 /**
  * 占位符全局管理器。
@@ -38,6 +40,7 @@ public class PlaceholderManager {
         createAttributePlaceholder();
         createVarPlaceholder();
         createRandomPlaceholder();
+        createDungeonPlaceholder();
 
 
         parser = new PlaceholderParser(registry);
@@ -364,6 +367,66 @@ public class PlaceholderManager {
             return null;
         }
         return new String[] {range.substring(0, separator), range.substring(separator + 2)};
+    }
+
+    /**
+     * 创建地牢深度与队伍人数占位符。
+     * 有实体时直接从实体读取；无实体或实体尚未挂载时从 variables["dungeon"] 读取。
+     */
+    private static void createDungeonPlaceholder() {
+        // 地牢深度：从施法者/目标当前所在世界读取
+        registerExact("caster.dungeon.depth",
+                (caster, target, variables, placeholder) -> resolveDungeonDepth(caster));
+        registerExact("target.dungeon.depth",
+                (caster, target, variables, placeholder) -> resolveDungeonDepth(target));
+
+        // 队伍人数：直接从实体自身的 PartyData 读取，不依赖实体所在世界
+        registerExact("caster.dungeon.party-size",
+                (caster, target, variables, placeholder) -> resolvePartySize(caster));
+        registerExact("target.dungeon.party-size",
+                (caster, target, variables, placeholder) -> resolvePartySize(target));
+
+        // 无实体或实体尚未挂载的上下文（地牢生成组、怪物属性初始化、异步结算）从 variables["dungeon"] 读取
+        registerExact("dungeon.depth",
+                (caster, target, variables, placeholder) -> resolveDungeonDepthFromVariables(variables));
+        registerExact("dungeon.party-size",
+                (caster, target, variables, placeholder) -> resolveDungeonPartySizeFromVariables(variables));
+    }
+
+    /**
+     * 从实体当前所在世界读取地牢深度。
+     */
+    private static PlaceholderResult resolveDungeonDepth(@Nullable Entity entity) {
+        if (entity != null && entity.getInstance() instanceof DungeonWorldInstance dungeon) {
+            return PlaceholderResult.resolved(String.valueOf(dungeon.getDepth()));
+        }
+        return PlaceholderResult.unresolved();
+    }
+
+    /**
+     * 直接从实体自身的 PartyData 读取队伍人数；无队伍时按单人 1 处理。
+     */
+    private static PlaceholderResult resolvePartySize(@Nullable Entity entity) {
+        if (entity instanceof RPGPlayer player) {
+            PartyData party = player.getPartyData();
+            return PlaceholderResult.resolved(String.valueOf(party == null ? 1 : party.getSize()));
+        }
+        return PlaceholderResult.unresolved();
+    }
+
+    private static PlaceholderResult resolveDungeonDepthFromVariables(Map<String, Object> variables) {
+        if (variables.get("dungeon") instanceof DungeonWorldInstance dungeon) {
+            return PlaceholderResult.resolved(String.valueOf(dungeon.getDepth()));
+        }
+        return PlaceholderResult.unresolved();
+    }
+
+    private static PlaceholderResult resolveDungeonPartySizeFromVariables(Map<String, Object> variables) {
+        if (variables.get("dungeon") instanceof DungeonWorldInstance dungeon
+                && dungeon.getPartyData() != null) {
+            return PlaceholderResult.resolved(String.valueOf(dungeon.getPartyData().getSize()));
+        }
+        return PlaceholderResult.unresolved();
     }
 
     /**

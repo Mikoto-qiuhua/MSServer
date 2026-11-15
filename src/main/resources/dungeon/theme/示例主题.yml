@@ -38,14 +38,14 @@ CompletionReward:
       itemId: diamond
       amount: "1"
       display: diamond
-      weight: "25 + player_luck"
+      weight: "25 + <caster.attribute.寻魔率>"
       condition:
 
     - type: ITEM
       itemId: legendary_sword
       amount: "1"
       display: legendary_sword
-      weight: "5 + player_luck * 0.5 + world_luck"
+      weight: "5 + <caster.attribute.寻魔率> * 0.5"
       condition:
 
 
