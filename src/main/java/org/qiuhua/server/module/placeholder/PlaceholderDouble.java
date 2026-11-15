@@ -65,18 +65,18 @@ public class PlaceholderDouble implements IPlaceholder<Double> {
         }
         Map<String, Object> values = variables == null ? Collections.emptyMap() : variables;
         try {
-            // 无占位符、无花括号的原始公式沿用 EvalExUtil 的表达式缓存
+            //无占位符、无花括号的原始公式沿用 EvalExUtil 的表达式缓存
             if (raw.indexOf('<') < 0 && raw.indexOf('{') < 0) {
                 EvaluationValue value = EvalExUtil.evalEvalEx(raw, values);
                 return value.isNumberValue() ? value.getNumberValue().doubleValue() : defaultValue;
             }
-            // 含占位符或花括号时先做文本解析，再直接求值，不进入缓存
+            //含占位符或花括号时先做文本解析，再直接求值，不进入缓存
             String expression = PlaceholderManager.parse(caster, target, values, raw);
             if (expression.contains("<") || expression.contains(">")) {
                 MSLogger.warn("占位符表达式未完全解析: {}", raw);
                 return defaultValue;
             }
-            Expression evaluator = new Expression(expression, EvalExUtil.CONFIGURATION);
+            Expression evaluator = new Expression(expression);
             EvaluationValue value = evaluator.withValues(EvalExUtil.filterUsedValues(evaluator, values))
                     .evaluate();
             return value.isNumberValue() ? value.getNumberValue().doubleValue() : defaultValue;

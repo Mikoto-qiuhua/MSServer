@@ -1,16 +1,20 @@
 package org.qiuhua.server.base.loot;
 
 import lombok.Getter;
+import net.minestom.server.entity.Entity;
 import net.minestom.server.item.ItemStack;
 import net.minestom.server.item.Material;
 import org.graalvm.polyglot.Value;
+import org.jetbrains.annotations.Nullable;
 import org.qiuhua.server.base.loot.loots.ILootResult;
 import org.qiuhua.server.module.itemlib.ItemManager;
 import org.qiuhua.server.module.placeholder.PlaceholderDouble;
+import org.qiuhua.server.module.placeholder.PlaceholderInt;
 import org.qiuhua.server.module.placeholder.PlaceholderManager;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.script.JavaScript;
 
+import java.util.HashMap;
 import java.util.Map;
 
 public abstract class AbstractLoot {
@@ -50,7 +54,7 @@ public abstract class AbstractLoot {
     /**
      * 预编译的数量占位符
      */
-    protected final PlaceholderDouble amountPlaceholder;
+    protected final PlaceholderInt amountPlaceholder;
 
     /**
      * 预编译的权重占位符
@@ -73,7 +77,7 @@ public abstract class AbstractLoot {
             condition = data.get("condition").toString();
             JavaScript.precompile(condition);
         }
-        amountPlaceholder = PlaceholderManager.doubleValue(amount, 0.0);
+        amountPlaceholder = PlaceholderManager.intValue(amount, 0);
         weightPlaceholder = PlaceholderManager.doubleValue(weight, 0.0);
     }
 
@@ -85,20 +89,34 @@ public abstract class AbstractLoot {
         this.weight = weight;
         this.condition = condition;
         JavaScript.precompile(condition);
-        amountPlaceholder = PlaceholderManager.doubleValue(amount, 0.0);
+        amountPlaceholder = PlaceholderManager.intValue(amount, 0);
         weightPlaceholder = PlaceholderManager.doubleValue(weight, 0.0);
     }
 
 
     /**
-     * 检查js条件
-     * @param rpgPlayer
+     * 检查 JS 条件，player 为领取玩家，entity 为来源实体；无来源实体时 entity 为 null。
+     * @param rpgPlayer 领取奖励的玩家
+     * @param data 战利品变量，caster 键中的来源实体仅用于转换为脚本的 entity 绑定
      * @return
      */
     public boolean checkCondition(RPGPlayer rpgPlayer, Map<String, Object> data){
-        data.put("player", rpgPlayer);
-        Boolean value = JavaScript.executeInline(condition, data, Value::asBoolean);
+        Map<String, Object> bindings = data == null ? new HashMap<>() : new HashMap<>(data);
+        Object entity = bindings.remove("caster");
+        bindings.remove("target");
+        bindings.put("player", rpgPlayer);
+        bindings.put("entity", entity instanceof Entity ? entity : null);
+        Boolean value = JavaScript.executeInline(condition, bindings, Value::asBoolean);
         return value == null || value;
+    }
+
+    /**
+     * 战利品以变量表中的 caster 实体为来源，以当前领取玩家为 target。
+     * 怪物死亡入口传入死亡怪物；未提供来源时回退为领取玩家，兼容地牢结算等原有奖励。
+     */
+    @Nullable
+    protected static Entity resolveCaster(RPGPlayer rpgPlayer, @Nullable Map<String, Object> variables) {
+        return variables != null && variables.get("caster") instanceof Entity entity ? entity : rpgPlayer;
     }
 
 
@@ -106,10 +124,9 @@ public abstract class AbstractLoot {
      * 获取战利品结果
      * @param rpgPlayer 玩家对象
      * @param variables 占位符变量
-     * @param data 临时变量
      * @return
      */
-    public abstract ILootResult result(RPGPlayer rpgPlayer, Map<String, Object> variables, Map<String, Object> data);
+    public abstract ILootResult result(RPGPlayer rpgPlayer, Map<String, Object> variables);
 
 
     /**
@@ -119,7 +136,7 @@ public abstract class AbstractLoot {
      * @return
      */
     public double getWeight(RPGPlayer rpgPlayer, Map<String, Object> variables){
-        return weightPlaceholder.get(rpgPlayer, null, variables);
+        return weightPlaceholder.get(resolveCaster(rpgPlayer, variables), rpgPlayer, variables);
     }
 
 

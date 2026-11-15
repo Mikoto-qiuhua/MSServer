@@ -22,7 +22,7 @@ PlayDamageAnimation: true
 PlayDamageSound: true
 #支持计算用{}包裹
 Attributes:
-  - "最大生命值:{10 + (11 * level)}"
+  - "最大生命值:{10 + (11 * <caster.level>)}"
   - "移动速度:1"
   - "物理伤害:1"
 

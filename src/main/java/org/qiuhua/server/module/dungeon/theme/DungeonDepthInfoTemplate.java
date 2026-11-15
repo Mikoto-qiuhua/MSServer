@@ -133,13 +133,12 @@ public class DungeonDepthInfoTemplate {
      * 获取通关奖励战利品
      * @param rpgPlayer 玩家对象
      * @param variables 占位符变量
-     * @param data 条件和物品生成的上下文
      * @return
      */
-    public List<ILootResult> getCompletionReward(RPGPlayer rpgPlayer, Map<String, Object> variables, Map<String, Object> data){
+    public List<ILootResult> getCompletionReward(RPGPlayer rpgPlayer, Map<String, Object> variables){
         List<ILootResult> results = new ArrayList<>();
         if(completionReward == null) return results;
-        return completionReward.getLootResult(rpgPlayer, variables, data);
+        return completionReward.getLootResult(rpgPlayer, variables);
     }
 
 

@@ -14,7 +14,6 @@ import org.qiuhua.server.base.loot.loots.ILootResult;
 import org.qiuhua.server.module.player.RPGPlayer;
 
 import java.time.Duration;
-import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ThreadLocalRandom;
@@ -44,7 +43,21 @@ public class DropItemEntity extends ItemEntity {
     @Accessors(chain = true)
     private ILootResult lootResult;
 
-    private static final Random random = ThreadLocalRandom.current();
+    /**
+     * 弹出时的水平初速度（格/秒），仅方向随机；在 setInstance 前设置，0 表示不水平移动。
+     */
+    @Setter
+    @Getter
+    @Accessors(chain = true)
+    private double horizontalSpeed = 3.0;
+
+    /**
+     * 弹出时的垂直初速度（格/秒）；在 setInstance 前设置，正值向上，负值向下。
+     */
+    @Setter
+    @Getter
+    @Accessors(chain = true)
+    private double verticalSpeed = 5.0;
 
 
     public DropItemEntity(ItemStack itemStack, Set<RPGPlayer> viewerPlayers) {
@@ -71,18 +84,12 @@ public class DropItemEntity extends ItemEntity {
 
 
     /**
-     * 应用随机速度（球形随机分布）
+     * 在水平面随机选择方向，分别应用水平和垂直初速度。
      */
     private void applyRandomVelocity() {
-        // 方法1: 球形随机分布（更自然）
-        double theta = random.nextDouble() * 2 * Math.PI; // 0-360度
-        double phi = random.nextDouble() * Math.PI / 4; // 限制垂直角度（0-45度）
-        // 随机速度大小（0.15-0.35）
-        double speed = 1 + ThreadLocalRandom.current().nextDouble() * 1.8;
-        // 计算XYZ分量
-        double x = speed * Math.sin(phi) * Math.cos(theta);
-        double y = speed * Math.cos(phi) + 1;
-        double z = speed * Math.sin(phi) * Math.sin(theta);
-        setVelocity(new Vec(x, y, z));
+        double angle = ThreadLocalRandom.current().nextDouble() * 2 * Math.PI;
+        double velocityX = horizontalSpeed * Math.cos(angle);
+        double velocityZ = horizontalSpeed * Math.sin(angle);
+        setVelocity(new Vec(velocityX, verticalSpeed, velocityZ));
     }
 }

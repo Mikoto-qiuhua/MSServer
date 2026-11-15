@@ -483,7 +483,6 @@ public class PlaceholderManager {
         //返回本次技能造成的伤害量
         registerExact("skill.var.damage-amount", (caster, target, variables, placeholder) -> {
             if(variables.get("event") instanceof CombatDamageCalculateEvent.End event){
-                CombatData combatData = event.getCombatData();
                 return PlaceholderResult.resolved(String.valueOf(event.getDamage()));
             }
             return PlaceholderResult.unresolved();

@@ -130,8 +130,7 @@ public class ItemAttributeRenderer {
                 .filter(attribute -> !attribute.isBlank() && !attribute.stripLeading().startsWith(":")
                         && !attribute.stripTrailing().endsWith(":"))
                 .toList();
-        return AttributeManager.getListAttributeNBTData(
-                attributes, context.getPlayer(), createVariables(context));
+        return AttributeManager.getListAttributeNBTData(attributes, context.getPlayer(), createVariables(context));
     }
 
     private Map<String, AttributeNBTData> readActualAttributes(ItemStack itemStack) {

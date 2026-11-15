@@ -192,7 +192,7 @@ public class PlaceholderParser {
             return null;
         }
         try {
-            Expression expression = new Expression(formula, EvalExUtil.CONFIGURATION);
+            Expression expression = new Expression(formula);
             Map<String, Object> usedValues = EvalExUtil.filterUsedValues(expression, variables);
             if (usedValues.containsValue(null)) {
                 return null;

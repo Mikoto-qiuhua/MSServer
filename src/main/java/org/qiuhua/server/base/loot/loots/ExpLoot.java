@@ -5,7 +5,6 @@ import net.minestom.server.item.ItemStack;
 import org.qiuhua.server.base.loot.AbstractLoot;
 import org.qiuhua.server.base.loot.LootType;
 import org.qiuhua.server.module.player.RPGPlayer;
-import org.qiuhua.server.module.player.level.LevelData;
 
 import java.util.Map;
 
@@ -26,12 +25,11 @@ public class ExpLoot extends AbstractLoot {
      *
      * @param rpgPlayer     玩家对象
      * @param variables     占位符变量
-     * @param data          临时变量
      * @return
      */
     @Override
-    public ILootResult result(RPGPlayer rpgPlayer, Map<String, Object> variables, Map<String, Object> data) {
-        int amount = (int) (double) amountPlaceholder.get(rpgPlayer, null, variables);
+    public ILootResult result(RPGPlayer rpgPlayer, Map<String, Object> variables) {
+        int amount = amountPlaceholder.get(resolveCaster(rpgPlayer, variables), rpgPlayer, variables);
         return new ExpILootResult(levelId, amount, getDisplay().withAmount(amount));
     }
 

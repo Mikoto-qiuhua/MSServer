@@ -11,13 +11,11 @@ import org.qiuhua.server.base.loot.event.LootItemAddToInventoryFailedEvent;
 import org.qiuhua.server.module.itemlib.ItemBuildContext;
 import org.qiuhua.server.module.itemlib.ItemManager;
 import org.qiuhua.server.module.itemlib.node.NodeResolutionContext;
-import org.qiuhua.server.module.placeholder.PlaceholderDouble;
+import org.qiuhua.server.module.placeholder.PlaceholderInt;
 import org.qiuhua.server.module.placeholder.PlaceholderManager;
 import org.qiuhua.server.module.player.RPGPlayer;
 
-import java.math.BigDecimal;
 import java.util.*;
-import java.util.regex.Pattern;
 
 public class ItemLoot extends AbstractLoot {
 
@@ -33,7 +31,7 @@ public class ItemLoot extends AbstractLoot {
     /**
      * 预编译的等级占位符
      */
-    private final PlaceholderDouble levelPlaceholder;
+    private final PlaceholderInt levelPlaceholder;
 
     public ItemLoot(LootType lootType, Map<?,?> data){
         super(lootType, data);
@@ -44,7 +42,7 @@ public class ItemLoot extends AbstractLoot {
             level = String.valueOf(data.get("level"));
         }
         itemData = copyItemData(data.get("itemData"));
-        levelPlaceholder = PlaceholderManager.doubleValue(level, 0.0);
+        levelPlaceholder = PlaceholderManager.intValue(level, 1);
     }
 
     /**
@@ -52,13 +50,12 @@ public class ItemLoot extends AbstractLoot {
      *
      * @param rpgPlayer               玩家对象
      * @param variables               占位符变量
-     * @param data                    临时变量
      * @return
      */
     @Override @Nullable
-    public ILootResult result(RPGPlayer rpgPlayer, Map<String, Object> variables, Map<String, Object> data) {
-        int amount = (int) (double) amountPlaceholder.get(rpgPlayer, null, variables);
-        Map<String, String> itemVariables = createVariables(rpgPlayer, variables, data);
+    public ILootResult result(RPGPlayer rpgPlayer, Map<String, Object> variables) {
+        int amount = amountPlaceholder.get(resolveCaster(rpgPlayer, variables), rpgPlayer, variables);
+        Map<String, String> itemVariables = createVariables(rpgPlayer, variables);
         ItemBuildContext itemBuildContext = new ItemBuildContext(itemId, amount, rpgPlayer, itemVariables, null, null, NodeResolutionContext.ParseMode.CREATE);
         List<ItemStack> itemStackList = ItemManager.create(itemId, itemBuildContext);
         return new ItemILootResult(getDisplay().withAmount(amount), itemStackList);
@@ -69,18 +66,12 @@ public class ItemLoot extends AbstractLoot {
      * itemData中的level使用计算结果
      * 其余参数使用原始文本
      */
-    private Map<String, String> createVariables(RPGPlayer rpgPlayer, Map<String, Object> variables, Map<String, Object> data) {
-        //先处理itemData的结果
+    private Map<String, String> createVariables(RPGPlayer rpgPlayer, Map<String, Object> variables) {
         Map<String, String> itemVariables = new HashMap<>();
-
         itemData.forEach((key, value) -> {
             itemVariables.put(key, String.valueOf(value));
         });
-
-        if(data != null) {
-            data.forEach((key, value) -> itemVariables.put(key, value == null ? "null" : value.toString()));
-        }
-        itemVariables.put("level", String.valueOf(levelPlaceholder.get(rpgPlayer, null, variables)));
+        itemVariables.put("level", String.valueOf(levelPlaceholder.get(resolveCaster(rpgPlayer, variables), rpgPlayer, variables)));
         return itemVariables;
     }
 

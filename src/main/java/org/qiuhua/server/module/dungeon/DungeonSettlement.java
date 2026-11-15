@@ -44,8 +44,7 @@ public class DungeonSettlement {
                 if(rpgPlayer.isOnline()){
                     Map<String, Object> variables = new HashMap<>();
                     variables.put("dungeon", dungeonWorldInstance);
-                    Map<String, Object> data = new HashMap<>(variables);
-                    results.addAll(dungeonWorldInstance.getDungeonInfo().getCompletionReward(rpgPlayer, variables, data));
+                    results.addAll(dungeonWorldInstance.getDungeonInfo().getCompletionReward(rpgPlayer, variables));
                 }
                 lootResultMap.put(rpgPlayer.getUuid(), results);
             });

@@ -15,8 +15,7 @@ import org.qiuhua.server.base.loot.event.LootsDistributeEvent;
 import org.qiuhua.server.base.loot.loots.ExpLoot;
 import org.qiuhua.server.base.loot.loots.ILootResult;
 import org.qiuhua.server.base.loot.loots.ItemLoot;
-import org.qiuhua.server.module.party.config.PartyConfig;
-import org.qiuhua.server.module.placeholder.PlaceholderDouble;
+import org.qiuhua.server.module.placeholder.PlaceholderInt;
 import org.qiuhua.server.module.placeholder.PlaceholderManager;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.logger.MSLogger;
@@ -133,7 +132,7 @@ public class LootTable {
     /**
      * 预编译的抽取次数占位符
      */
-    private final PlaceholderDouble amountPlaceholder;
+    private final PlaceholderInt amountPlaceholder;
 
     /**
      * 构建一个战利品表
@@ -147,7 +146,7 @@ public class LootTable {
         this.repeat = repeat;
         this.amount = amount;
         this.isDrop = isDrop;
-        this.amountPlaceholder = PlaceholderManager.doubleValue(amount, 0.0);
+        this.amountPlaceholder = PlaceholderManager.intValue(amount, 0);
     }
 
     public LootTable(ConfigurationSection config){
@@ -162,7 +161,7 @@ public class LootTable {
             if(loot == null) return;
             lootList.add(loot);
         });
-        this.amountPlaceholder = PlaceholderManager.doubleValue(amount, 0.0);
+        this.amountPlaceholder = PlaceholderManager.intValue(amount, 0);
     }
 
 
@@ -178,10 +177,9 @@ public class LootTable {
      * @param amount 抽取的数量
      * @param repeat 是否重复抽取
      * @param variables 用于计算抽取次数、权重和战利品数量的占位符变量
-     * @param data 条件脚本和物品创建使用的临时变量
      * @return 已生成的战利品结果列表；没有可用战利品时返回空列表
      */
-    public static List<ILootResult> getLootResult(RPGPlayer rpgPlayer, List<AbstractLoot> lootList, int amount, boolean repeat, Map<String, Object> variables, Map<String, Object> data){
+    public static List<ILootResult> getLootResult(RPGPlayer rpgPlayer, List<AbstractLoot> lootList, int amount, boolean repeat, Map<String, Object> variables){
         //战利品结果列表
         List<ILootResult> resultList = new ArrayList<>();
 
@@ -190,7 +188,7 @@ public class LootTable {
 
         //先吧符合条件的战利品取出来
         lootList.forEach(loot -> {
-            if(loot.checkCondition(rpgPlayer, data)){
+            if(loot.checkCondition(rpgPlayer, variables)){
                 tmpLootList.add(loot);
             }
         });
@@ -203,7 +201,7 @@ public class LootTable {
             EnumeratedDistribution<AbstractLoot> distribution = createDistribution(availableLootList, rpgPlayer, variables);
             if(distribution == null) return resultList;
             for(int draw = 0; draw < amount; draw++) {
-                ILootResult lootResult = distribution.sample().result(rpgPlayer, variables, data);
+                ILootResult lootResult = distribution.sample().result(rpgPlayer, variables);
                 if(lootResult != null) resultList.add(lootResult);
             }
             return resultList;
@@ -214,17 +212,15 @@ public class LootTable {
             EnumeratedDistribution<AbstractLoot> distribution = createDistribution(availableLootList, rpgPlayer, variables);
             if(distribution == null) break;
             AbstractLoot selectedLoot = distribution.sample();
-            ILootResult lootResult = selectedLoot.result(rpgPlayer, variables, data);
+            ILootResult lootResult = selectedLoot.result(rpgPlayer, variables);
             if(lootResult != null) resultList.add(lootResult);
             availableLootList.remove(selectedLoot);
         }
         return resultList;
     }
 
-    public List<ILootResult> getLootResult(RPGPlayer rpgPlayer, Map<String, Object> variables, Map<String, Object> data){
-        return getLootResult(rpgPlayer, lootList,
-                (int) (double) amountPlaceholder.get(rpgPlayer, null, variables),
-                repeat, variables, data);
+    public List<ILootResult> getLootResult(RPGPlayer rpgPlayer, Map<String, Object> variables){
+        return getLootResult(rpgPlayer, lootList, amountPlaceholder.get(AbstractLoot.resolveCaster(rpgPlayer, variables), rpgPlayer, variables), repeat, variables);
     }
 
 
@@ -232,8 +228,9 @@ public class LootTable {
      * 分发这个战利品池
      * @param trigger 触发的玩家
      * @param originPos 原始生成坐标
+     * @param variables 用于计算抽取次数、权重和战利品数量的变量；caster 键可传入来源实体，target 为当前领取玩家
      */
-    public void distribute(RPGPlayer trigger, Pos originPos, Map<String, Object> data){
+    public void distribute(RPGPlayer trigger, Pos originPos, Map<String, Object> variables){
         //可以获取战利品的玩家列表
         Set<RPGPlayer> players = new HashSet<>();
         players.add(trigger);
@@ -244,8 +241,7 @@ public class LootTable {
         };
         players.forEach(rpgPlayer -> {
             try {
-                Map<String, Object> variables = new HashMap<>(data);
-                List<ILootResult> lootResults = getLootResult(rpgPlayer, variables, new HashMap<>());
+                List<ILootResult> lootResults = getLootResult(rpgPlayer, variables);
                 LootsDistributeEvent lootsDistributeEvent = new LootsDistributeEvent(rpgPlayer, lootResults);
                 MinecraftServer.getGlobalEventHandler().call(lootsDistributeEvent);
                 if(lootsDistributeEvent.isCancelled()) return;
@@ -270,8 +266,9 @@ public class LootTable {
      * 分发这个战利品池
      * @param instance 触发的世界
      * @param originPos 原始生成坐标
+     * @param variables 用于计算抽取次数、权重和战利品数量的变量；caster 键可传入来源实体，target 为当前领取玩家
      */
-    public void distribute(Instance instance, Pos originPos, Map<String, Object> data){
+    public void distribute(Instance instance, Pos originPos, Map<String, Object> variables){
         //可以获取战利品的玩家列表
         Set<RPGPlayer> players = new HashSet<>();
         if(share > 0){
@@ -281,8 +278,7 @@ public class LootTable {
         };
         players.forEach(rpgPlayer -> {
             try {
-                Map<String, Object> variables = new HashMap<>(data);
-                List<ILootResult> lootResults = getLootResult(rpgPlayer, variables, new HashMap<>());
+                List<ILootResult> lootResults = getLootResult(rpgPlayer, variables);
                 LootsDistributeEvent lootsDistributeEvent = new LootsDistributeEvent(rpgPlayer, lootResults);
                 MinecraftServer.getGlobalEventHandler().call(lootsDistributeEvent);
                 if(lootsDistributeEvent.isCancelled()) return;

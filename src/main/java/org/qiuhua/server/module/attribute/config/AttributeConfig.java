@@ -60,8 +60,7 @@ public class AttributeConfig implements IConfig {
 
 
         public VanillaAttributeConfig(ConfigurationSection config, String attributeId){
-            this.valuePlaceholder = PlaceholderManager.doubleValue(
-                    config.getString("value", "0"), 0.0);
+            this.valuePlaceholder = PlaceholderManager.doubleValue(config.getString("value", "0"), 0.0);
             this.vanilla = config.getBoolean("vanilla",false);
             this.attributeId = attributeId;
         }

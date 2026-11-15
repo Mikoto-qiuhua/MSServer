@@ -96,12 +96,9 @@ public class AttributeManager {
         return attributesDataConfigMap.get(attribute);
     }
 
-
-    private static final Pattern PLACEHOLDER_PATTERN = Pattern.compile("\\{([^}]*)}");
-
     /**
      * 解析字符串上的属性信息
-     * "最大生命值:{5 + (11 * level}"
+     * "最大生命值:{5 + 11}"
      * "最大生命值:5%"
      * @param attributeString 属性字符串
      * @param caster 占位符施法者
@@ -110,42 +107,41 @@ public class AttributeManager {
      */
     @Nullable
     public static AttributeNBTData getAttributeNBTData(String attributeString, Entity caster, Map<String, Object> variables){
+        //先解析一次
+        String attribute = PlaceholderManager.parse(caster, null, variables, attributeString);
         ReadPattern readPattern = ReadPattern.DEFAULT;
-        if(attributeString.endsWith("%")){
+        if(attribute.endsWith("%")){
             readPattern = ReadPattern.PERCENT;
-            attributeString = attributeString.substring(0, attributeString.length() - 1);
+            attribute = attribute.substring(0, attribute.length() - 1);
         }
-        String[] parts = attributeString.split(":");
-        if(parts.length == 2){
-            String attributeName = parts[0];
-
-            AttributeDataConfig attributeDataConfig = AttributeManager.getAttributeDataConfig(attributeName);
-            if(attributeDataConfig == null) {
-                MSLogger.warn("属性 {} 未找到配置", attributeName);
-                return null;
-            }
-
-            double amount;
-
-            //尝试使用公式解析
-            Matcher matcher = PLACEHOLDER_PATTERN.matcher(parts[1]);
-            if(matcher.find() || parts[1].indexOf('<') >= 0) {
-                amount = PlaceholderManager.doubleValue(parts[1], 0.0).get(caster, null, variables);
-            }else {
-                try {
-                    amount = Double.parseDouble(parts[1]);
-                } catch (NumberFormatException e) {
-                    MSLogger.warn("属性 {} 解析失败", attributeString);
-                    return null;
-                }
-            }
-            if(readPattern == ReadPattern.PERCENT){
-                amount = amount / 100;
-            }
-            return new AttributeNBTData(attributeDataConfig.getAttributeKey(), attributeName, readPattern, amount);
+        String[] parts = attribute.split(":");
+        if (parts.length != 2) {
+            MSLogger.warn("属性 {} 格式不符合,示例(生命值:10,生命值:{10+10})", attributeString);
+            return null;
         }
-        MSLogger.warn("属性 {} 解析失败", attributeString);
-        return null;
+
+        String attributeName = parts[0];
+
+        AttributeDataConfig attributeDataConfig = AttributeManager.getAttributeDataConfig(attributeName);
+        if(attributeDataConfig == null) {
+            MSLogger.warn("属性 {} 未找到配置", attributeName);
+            return null;
+        }
+
+        double amount;
+
+        try {
+            amount = Double.parseDouble(parts[1]);
+        } catch (NumberFormatException e) {
+            MSLogger.warn("属性 {} 解析失败", attributeString);
+            return null;
+        }
+
+        if(readPattern == ReadPattern.PERCENT){
+            amount = amount / 100;
+        }
+
+        return new AttributeNBTData(attributeDataConfig.getAttributeKey(), attributeName, readPattern, amount);
     }
 
 

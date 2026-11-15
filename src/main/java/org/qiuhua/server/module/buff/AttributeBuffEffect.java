@@ -6,9 +6,6 @@ import org.qiuhua.server.base.attribute.IAttribute;
 import org.qiuhua.server.base.buff.AbstractBuffEffect;
 import org.qiuhua.server.module.attribute.AttributeCompileGroup;
 import org.qiuhua.server.module.attribute.AttributeManager;
-import org.qiuhua.server.module.player.RPGPlayer;
-import org.qiuhua.server.module.attribute.AttributeNBTData;
-import org.qiuhua.server.module.attribute.ReadPattern;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -57,8 +54,7 @@ public class AttributeBuffEffect extends AbstractBuffEffect {
     @Override
     protected void onStart(){
         if(source instanceof IAttribute attribute){
-            AttributeCompileGroup attributeCompileGroup = AttributeManager.getStringAttributeGroup(
-                    attributes, source, Map.of("aura", this));
+            AttributeCompileGroup attributeCompileGroup = AttributeManager.getStringAttributeGroup(attributes, source, Map.of("aura", this));
             attribute.addAttribute(attributeCompileGroup, sourceKey);
             attribute.updateAttribute();
         }
@@ -84,9 +80,7 @@ public class AttributeBuffEffect extends AbstractBuffEffect {
     protected void onStacksChanged() {
         if(source instanceof IAttribute attribute){
             attribute.removeAttribute(sourceKey);
-
-            AttributeCompileGroup attributeCompileGroup = AttributeManager.getStringAttributeGroup(
-                    attributes, source, Map.of("aura", this));
+            AttributeCompileGroup attributeCompileGroup = AttributeManager.getStringAttributeGroup(attributes, source, Map.of("aura", this));
             attribute.addAttribute(attributeCompileGroup, sourceKey);
             attribute.updateAttribute();
         }

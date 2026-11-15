@@ -248,7 +248,8 @@ public abstract class AbstractMonsterEntity<T extends IMonsterSettings> extends 
     public void kill() {
         LootTable lootTable = monsterConfig.getLootTable();
         if(lootTable != null && getLastDamageSource() instanceof CombatData combatData && combatData.getAttacker() instanceof RPGPlayer rpgPlayer) {
-            lootTable.distribute(rpgPlayer, getPosition(), Map.of("monster_level", level));
+            // 死亡怪物作为 caster，每位领取奖励的玩家作为 target。
+            lootTable.distribute(rpgPlayer, getPosition(), Map.of("caster", this));
         }
         super.kill();
     }

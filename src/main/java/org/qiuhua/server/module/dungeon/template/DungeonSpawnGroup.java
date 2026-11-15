@@ -21,8 +21,6 @@ import org.qiuhua.server.utils.yaml.ConfigurationSection;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.stream.Collectors;
-
 /**
  * 地牢模板中的一组怪物生成配置，负责保存生成触发条件、位置和候选怪物信息。
  */
@@ -38,7 +36,7 @@ public class DungeonSpawnGroup {
     private final String amount;
 
     /** 预编译的生成总数量占位符。 */
-    private final PlaceholderDouble amountPlaceholder;
+    private final PlaceholderInt amountPlaceholder;
 
     /** 生成位置的中心坐标。 */
     private final Pos spawnPoint;
@@ -68,7 +66,7 @@ public class DungeonSpawnGroup {
         this.id = id;
         this.autoStart = config.getBoolean("autoStart", false);
         this.amount = config.getString("amount", "0");
-        this.amountPlaceholder = PlaceholderManager.doubleValue(amount, 0.0);
+        this.amountPlaceholder = PlaceholderManager.intValue(amount, 0);
         this.spawnPoint = StringUtils.parsePosition(config.getString("spawnPoint","0,0,0"));
         this.spawnRadius = config.getInt("spawnRadius", 0);
         this.entries = parseEntries(config.getMapList("entries"));
@@ -88,8 +86,7 @@ public class DungeonSpawnGroup {
             weightedEntries.add(new Pair<>(entry, entry.getWeight(variables)));
         }
         EnumeratedDistribution<Entry> enumeratedDistribution = new EnumeratedDistribution<>(weightedEntries);
-        Object[] sampleArray = enumeratedDistribution.sample(
-                (int) (double) amountPlaceholder.get(null, null, variables));
+        Object[] sampleArray = enumeratedDistribution.sample(amountPlaceholder.get(null, null, variables));
         List<Entry> randomEntryList = Arrays.stream(sampleArray).map(Entry.class::cast).toList();
 
         List<AbstractMonsterEntity<?>> monsters = new ArrayList<>();

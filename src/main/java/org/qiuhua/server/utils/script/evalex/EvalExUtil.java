@@ -15,11 +15,6 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class EvalExUtil {
 
-    /**
-     * 表达式求值配置。
-     * 随机数统一使用占位符模块的 random 占位符，不再注册额外自定义函数。
-     */
-    public static final ExpressionConfiguration CONFIGURATION = ExpressionConfiguration.defaultConfiguration();
 
     private static final Map<String, Expression> expressionCache = new ConcurrentHashMap<>();
 
@@ -35,7 +30,7 @@ public class EvalExUtil {
         if (formula == null || formula.isEmpty()) {
             return EvaluationValue.NULL_VALUE;
         }
-        Expression expr = expressionCache.computeIfAbsent(formula, f -> new Expression(f, CONFIGURATION));
+        Expression expr = expressionCache.computeIfAbsent(formula, Expression::new);
         try {
             Map<String, Object> values = filterUsedValues(expr, variables);
             if (values.containsValue(null)) {
