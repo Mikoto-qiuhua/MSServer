@@ -37,7 +37,13 @@ public abstract class AbstractLoot {
      * 展示物品默认使用屏障
      */
     @Getter
-    protected ItemStack display = ItemStack.of(Material.BARRIER);
+    protected ItemStack displayItem = ItemStack.of(Material.BARRIER);
+
+    /**
+     * 战利品是物品类型时，如果这里为空，则使用物品本身作为展示物品
+     */
+    @Getter
+    protected String displayName = "";
 
     /**
      * 权重值
@@ -68,7 +74,8 @@ public abstract class AbstractLoot {
             amount = data.get("amount").toString();
         }
         if(data.containsKey("display")){
-            display = ItemManager.create(data.get("display").toString()).stream().findFirst().orElse(display);
+            displayName = data.get("display").toString();
+            displayItem = ItemManager.create(displayName).stream().findFirst().orElse(displayItem);
         }
         if(data.containsKey("weight")){
             weight = data.get("weight").toString();
@@ -82,10 +89,10 @@ public abstract class AbstractLoot {
     }
 
 
-    public AbstractLoot(LootType lootType, String amount, ItemStack display, String weight, String condition){
+    public AbstractLoot(LootType lootType, String amount, ItemStack displayItem, String weight, String condition){
         this.lootType = lootType;
         this.amount = amount;
-        this.display = display;
+        this.displayItem = displayItem;
         this.weight = weight;
         this.condition = condition;
         JavaScript.precompile(condition);

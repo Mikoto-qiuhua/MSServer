@@ -36,35 +36,34 @@ public class VanillaComponentRenderer {
         ItemStack result = itemStack.with(DataComponents.MAX_STACK_SIZE, definition.getMaxStackSize());
         if (definition.isHideTooltip()) {
             result = result.with(DataComponents.TOOLTIP_DISPLAY, new TooltipDisplay(true, Set.of()));
-            result = result.withTag(Tag.String("TOOLTIP_DISPLAY"), "true");
         }else {
             result = result.without(DataComponents.TOOLTIP_DISPLAY);
-            result = result.withTag(Tag.String("TOOLTIP_DISPLAY"), "false");
         }
         if (context.getParseMode() == NodeResolutionContext.ParseMode.REFRESH
                 && context.getRefreshMode() == ItemUpdatePolicy.DISPLAY_ONLY) {
-            return result;
+            return result.withTag(Tag.String("TOOLTIP_DISPLAY"), Boolean.toString(definition.isHideTooltip()));
         }
         Map<String, Object> newDefaults = resolveNbt(definition.getNbt(), definition, context, nodeEngine);
         if (context.getParseMode() == NodeResolutionContext.ParseMode.CREATE
                 || context.getParseMode() == NodeResolutionContext.ParseMode.PACK) {
             context.getRefreshResult().setNbtDefaultValues(newDefaults);
-            if (newDefaults.isEmpty()) {
-                return result;
+            if (!newDefaults.isEmpty()) {
+                result = TagMapToNbtConverter.convertTagMapToItem(result, newDefaults);
             }
-            return TagMapToNbtConverter.convertTagMapToItem(result, newDefaults);
+        }else {
+            ItemData itemData = context.getItemData();
+            Map<String, Object> oldDefaults = itemData == null ? Map.of() : itemData.getNbtDefaultValues();
+            Map<String, Object> external = itemData == null ? Map.of() : itemData.getNbtCurrentValues();
+            Map<String, Object> actual = TagMapToNbtConverter.getItemTagMap(result);
+            boolean reset = context.getRefreshMode() == ItemUpdatePolicy.RESET_EXTERNAL
+                    || context.getRefreshMode() == ItemUpdatePolicy.REBUILD
+                    || context.getParseMode() == NodeResolutionContext.ParseMode.REROLL;
+            MergeUtils.MergeResult merge = MergeUtils.mergeStructured(oldDefaults, newDefaults, external, actual, reset);
+            context.getRefreshResult().setNbtDefaultValues(newDefaults);
+            context.getRefreshResult().setNbtCurrentValues(merge.getExternal());
+            result = TagMapToNbtConverter.convertTagMapToItem(result, merge.getActual());
         }
-        ItemData itemData = context.getItemData();
-        Map<String, Object> oldDefaults = itemData == null ? Map.of() : itemData.getNbtDefaultValues();
-        Map<String, Object> external = itemData == null ? Map.of() : itemData.getNbtCurrentValues();
-        Map<String, Object> actual = TagMapToNbtConverter.getItemTagMap(result);
-        boolean reset = context.getRefreshMode() == ItemUpdatePolicy.RESET_EXTERNAL
-                || context.getRefreshMode() == ItemUpdatePolicy.REBUILD
-                || context.getParseMode() == NodeResolutionContext.ParseMode.REROLL;
-        MergeUtils.MergeResult merge = MergeUtils.mergeStructured(oldDefaults, newDefaults, external, actual, reset);
-        context.getRefreshResult().setNbtDefaultValues(newDefaults);
-        context.getRefreshResult().setNbtCurrentValues(merge.getExternal());
-        return TagMapToNbtConverter.convertTagMapToItem(result, merge.getActual());
+        return result.withTag(Tag.String("TOOLTIP_DISPLAY"), Boolean.toString(definition.isHideTooltip()));
     }
 
     /**
@@ -80,16 +79,15 @@ public class VanillaComponentRenderer {
         builder.maxStackSize(definition.getMaxStackSize());
         if (definition.isHideTooltip()) {
             builder.set(DataComponents.TOOLTIP_DISPLAY, new TooltipDisplay(true, Set.of()));
-            builder.setTag(Tag.String("TOOLTIP_DISPLAY"), "true");
         }else {
             builder.remove(DataComponents.TOOLTIP_DISPLAY);
-            builder.setTag(Tag.String("TOOLTIP_DISPLAY"), "false");
         }
         Map<String, Object> newDefaults = resolveNbt(definition.getNbt(), definition, context, nodeEngine);
         context.getRefreshResult().setNbtDefaultValues(newDefaults);
         if (!newDefaults.isEmpty()) {
             TagMapToNbtConverter.convertTagMapToItem(builder, newDefaults);
         }
+        builder.setTag(Tag.String("TOOLTIP_DISPLAY"), Boolean.toString(definition.isHideTooltip()));
     }
 
     private Map<String, Object> resolveNbt(Map<String, Object> nbt, ItemDefinition definition,

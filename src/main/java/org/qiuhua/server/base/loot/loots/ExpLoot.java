@@ -30,7 +30,7 @@ public class ExpLoot extends AbstractLoot {
     @Override
     public ILootResult result(RPGPlayer rpgPlayer, Map<String, Object> variables) {
         int amount = amountPlaceholder.get(resolveCaster(rpgPlayer, variables), rpgPlayer, variables);
-        return new ExpILootResult(levelId, amount, getDisplay().withAmount(amount));
+        return new ExpILootResult(levelId, amount, getDisplayItem().withAmount(amount));
     }
 
 

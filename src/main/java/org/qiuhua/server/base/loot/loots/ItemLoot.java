@@ -2,17 +2,17 @@ package org.qiuhua.server.base.loot.loots;
 
 import lombok.Getter;
 import net.minestom.server.MinecraftServer;
+import net.minestom.server.entity.Entity;
 import net.minestom.server.inventory.TransactionOption;
 import net.minestom.server.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 import org.qiuhua.server.base.loot.AbstractLoot;
 import org.qiuhua.server.base.loot.LootType;
 import org.qiuhua.server.base.loot.event.LootItemAddToInventoryFailedEvent;
-import org.qiuhua.server.module.itemlib.ItemBuildContext;
 import org.qiuhua.server.module.itemlib.ItemManager;
-import org.qiuhua.server.module.itemlib.node.NodeResolutionContext;
 import org.qiuhua.server.module.placeholder.PlaceholderInt;
 import org.qiuhua.server.module.placeholder.PlaceholderManager;
+import org.qiuhua.server.module.placeholder.PlaceholderString;
 import org.qiuhua.server.module.player.RPGPlayer;
 
 import java.util.*;
@@ -21,28 +21,19 @@ public class ItemLoot extends AbstractLoot {
 
     private String itemId = "";
 
-    private String level = "1";
 
     /**
-     * 物品生成时使用的战利品变量。值会在每次生成时结合占位符上下文解析。
+     * 物品节点覆盖数据。值会在每次生成时结合占位符上下文解析，并覆盖同名节点结果。
      */
-    private final Map<String, Object> itemData;
+    private final Map<String, PlaceholderString> itemData;
 
-    /**
-     * 预编译的等级占位符
-     */
-    private final PlaceholderInt levelPlaceholder;
 
     public ItemLoot(LootType lootType, Map<?,?> data){
         super(lootType, data);
         if(data.containsKey("itemId")){
             itemId = String.valueOf(data.get("itemId"));
         }
-        if(data.containsKey("level")){
-            level = String.valueOf(data.get("level"));
-        }
         itemData = copyItemData(data.get("itemData"));
-        levelPlaceholder = PlaceholderManager.intValue(level, 1);
     }
 
     /**
@@ -56,32 +47,38 @@ public class ItemLoot extends AbstractLoot {
     public ILootResult result(RPGPlayer rpgPlayer, Map<String, Object> variables) {
         int amount = amountPlaceholder.get(resolveCaster(rpgPlayer, variables), rpgPlayer, variables);
         Map<String, String> itemVariables = createVariables(rpgPlayer, variables);
-        ItemBuildContext itemBuildContext = new ItemBuildContext(itemId, amount, rpgPlayer, itemVariables, null, null, NodeResolutionContext.ParseMode.CREATE);
-        List<ItemStack> itemStackList = ItemManager.create(itemId, itemBuildContext);
-        return new ItemILootResult(getDisplay().withAmount(amount), itemStackList);
+        List<ItemStack> itemStackList = ItemManager.create(itemId, amount, rpgPlayer, itemVariables);
+        if(itemStackList.isEmpty()) return null;
+        ItemStack displayItem = getDisplayItem();
+        if(getDisplayName().isEmpty()){
+            displayItem = itemStackList.getFirst();
+        }
+        return new ItemILootResult(displayItem.withAmount(amount), itemStackList);
     }
 
     /**
-     * 合并本次物品创建所需的变量。
-     * itemData中的level使用计算结果
-     * 其余参数使用原始文本
+     * 使用来源实体（caster）、领取玩家（target）和本次变量表解析 itemData。
+     * 结果作为同名物品节点的覆盖值；为 null、空字符串或纯空白时跳过，非空结果保留原始空白。
      */
     private Map<String, String> createVariables(RPGPlayer rpgPlayer, Map<String, Object> variables) {
         Map<String, String> itemVariables = new HashMap<>();
+        Entity caster = resolveCaster(rpgPlayer, variables);
         itemData.forEach((key, value) -> {
-            itemVariables.put(key, String.valueOf(value));
+            String resolvedValue = value.get(caster, rpgPlayer, variables);
+            if (resolvedValue != null && !resolvedValue.isBlank()) {
+                itemVariables.put(key, resolvedValue);
+            }
         });
-        itemVariables.put("level", String.valueOf(levelPlaceholder.get(resolveCaster(rpgPlayer, variables), rpgPlayer, variables)));
         return itemVariables;
     }
 
 
-    private Map<String, Object> copyItemData(Object value) {
+    private Map<String, PlaceholderString> copyItemData(Object value) {
         if (!(value instanceof Map<?, ?> map) || map.isEmpty()) {
             return Map.of();
         }
-        Map<String, Object> result = new LinkedHashMap<>();
-        map.forEach((key, itemValue) -> result.put(String.valueOf(key), itemValue));
+        Map<String, PlaceholderString> result = new LinkedHashMap<>();
+        map.forEach((key, itemValue) -> result.put(String.valueOf(key), PlaceholderString.of(itemValue.toString(), "")));
         return Collections.unmodifiableMap(result);
     }
 
