@@ -84,8 +84,6 @@ public class TrainingDummies extends AbstractMonsterEntity<TrainingDummySettings
 
     public TrainingDummies(String monsterId, MonsterConfig monsterConfig) {
         this(UUID.randomUUID(), monsterId, monsterConfig);
-        //关闭实体碰撞
-        collidesWithEntities = false;
     }
 
 

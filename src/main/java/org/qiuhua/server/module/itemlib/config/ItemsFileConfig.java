@@ -40,8 +40,7 @@ public class ItemsFileConfig implements IConfig {
         MSLogger.info("物品库物品加载 {} 个", ItemManager.items.size());
     }
 
-    private void loadConfiguration(String fileId,
-                                   YamlConfiguration configuration) {
+    private void loadConfiguration(String fileId, YamlConfiguration configuration) {
         for (String id : configuration.getKeys(false)) {
             if (ItemManager.items.containsKey(id)) {
                 MSLogger.warn("物品库物品ID {} 重复,本次将越过该配置读取", id);

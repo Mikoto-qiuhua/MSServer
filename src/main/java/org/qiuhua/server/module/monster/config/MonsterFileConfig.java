@@ -38,6 +38,7 @@ public class MonsterFileConfig implements IConfig {
             FileUtils.saveResource("monster/训练假人.yml", false);
             FileUtils.saveResource("monster/NPC实体.yml", false);
             FileUtils.saveResource("monster/默认怪物.yml", false);
+            FileUtils.saveResource("monster/采集物实体.yml", false);
         }
         Map<String, YamlConfiguration> map = FileUtils.loadFiles("monster");
 

@@ -32,7 +32,7 @@ import java.util.UUID;
 public class DungeonCommand extends AbstractCommand {
 
     public DungeonCommand() {
-        super("DungeonServer", "dungeon");
+        super("DungeonSystem", "dungeon");
         addCommand(new Create(), "开始指定地牢");
         addCommand(new Info(), "查询自身/指定玩家地牢挑战数据");
         addCommand(new History(), "查询自身指定主题的地牢历史记录");

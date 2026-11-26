@@ -11,7 +11,8 @@ import java.util.*;
 public enum MonsterType {
     TRAINING_DUMMY("训练假人"),
     NPC("NPC"),
-    DEFAULT("默认怪物");
+    DEFAULT("默认怪物"),
+    GATHERABLE("采集物");
 
     private final String name;
 

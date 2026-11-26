@@ -82,7 +82,7 @@ public class FurnitureComponent {
 
         List<String> occupiedBlocks = config.getStringList("occupied_blocks");
         occupiedBlocks.forEach(string -> {
-            string = string.replaceAll(" ", "");
+            string = string.replace(" ", "");
             String[] split = string.split(",");
             if(split.length == 3){
                 int x = Integer.parseInt(split[0]);

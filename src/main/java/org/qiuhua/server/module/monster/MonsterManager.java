@@ -9,14 +9,12 @@ import org.qiuhua.server.module.monster.command.MonsterCommand;
 import org.qiuhua.server.module.monster.config.MonsterConfig;
 import org.qiuhua.server.module.monster.config.MonsterFileConfig;
 import org.qiuhua.server.module.monster.entity.DefaultMonster;
+import org.qiuhua.server.module.monster.entity.GatherableEntity;
 import org.qiuhua.server.module.monster.entity.NPCEntity;
 import org.qiuhua.server.module.monster.entity.TrainingDummies;
 import org.qiuhua.server.module.monster.listener.NPCListener;
 import org.qiuhua.server.module.monster.listener.TrainingDummiesListener;
-import org.qiuhua.server.module.monster.settings.DefaultSettings;
-import org.qiuhua.server.module.monster.settings.IMonsterSettings;
-import org.qiuhua.server.module.monster.settings.NPCEntitySettings;
-import org.qiuhua.server.module.monster.settings.TrainingDummySettings;
+import org.qiuhua.server.module.monster.settings.*;
 import org.qiuhua.server.utils.logger.MSLogger;
 
 
@@ -34,6 +32,7 @@ public class MonsterManager {
         registerMonster(MonsterType.TRAINING_DUMMY, TrainingDummies.class, TrainingDummySettings.class);
         registerMonster(MonsterType.NPC, NPCEntity.class, NPCEntitySettings.class);
         registerMonster(MonsterType.DEFAULT, DefaultMonster.class, DefaultSettings.class);
+        registerMonster(MonsterType.GATHERABLE, GatherableEntity.class, GatherableEntitySettings.class);
     }
 
     public static void init(){

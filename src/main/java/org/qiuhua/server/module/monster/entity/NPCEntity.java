@@ -17,8 +17,6 @@ public class NPCEntity extends AbstractMonsterEntity<NPCEntitySettings> implemen
 
     public NPCEntity(String monsterId, MonsterConfig monsterConfig) {
         this(UUID.randomUUID(), monsterId, monsterConfig);
-        //关闭实体碰撞
-        collidesWithEntities = false;
     }
 
     public NPCEntity(UUID uuid, String monsterId, MonsterConfig monsterConfig) {

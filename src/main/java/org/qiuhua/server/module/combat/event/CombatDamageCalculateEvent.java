@@ -22,7 +22,7 @@ public class CombatDamageCalculateEvent implements EntityEvent, CancellableEvent
     private boolean cancelled = false;
 
     @Getter
-    private final CombatData combatData;
+    protected final CombatData combatData;
 
 
     public CombatDamageCalculateEvent(Entity entity, CombatData combatData){
@@ -48,13 +48,20 @@ public class CombatDamageCalculateEvent implements EntityEvent, CancellableEvent
      * 伤害结果已经计算出来了
      */
     public static class End extends CombatDamageCalculateEvent {
-        @Getter @Setter
+        @Getter
         private float damage;
 
         public End(Entity entity, CombatData combatData, float damage) {
             super(entity, combatData);
             this.damage = damage;
         }
+
+
+        public void setDamage(float damage) {
+            this.damage = damage;
+            combatData.setAmount(damage);
+        }
+
     }
 
 

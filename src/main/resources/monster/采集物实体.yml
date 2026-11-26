@@ -1,0 +1,31 @@
+DisplayName: "示例采集物"
+Model:
+  id: "npc/blacksmith"
+  scale: 1
+  displayBox: "1,2"
+Type: "采集物"
+
+Level: 1
+HitInterval: 500
+BoundingBox: "1,2,1"
+PlayDamageAnimation: true
+PlayDamageSound: false
+
+Attributes:
+  - "最大生命值:100"
+#Drops:
+#Skills:
+
+Settings:
+  #是否启用四项旋转锁定
+  rotary_lock: true
+  #伤害来源的战斗机制id
+  #不填则允许所有来源
+  source_types:
+    - "测试"
+  #实际伤害转换为采集进度的基础倍率
+  progress_multiplier: 1.0
+  #最低有效伤害，低于该数值不触发采集
+  min_damage: 1.0
+  #单次伤害最多产生多少采集进度
+  max_damage: 20.0
