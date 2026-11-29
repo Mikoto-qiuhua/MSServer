@@ -224,7 +224,9 @@ public abstract class AbstractAiEntity extends EntityCreature implements IAttrib
     @Override
     public @NotNull CompletableFuture<Void> setInstance(@NotNull Instance instance, @NotNull Pos spawnPosition) {
         originPos = spawnPosition;
-        return super.setInstance(instance, spawnPosition);
+        return super.setInstance(instance, spawnPosition).thenRun(()->{
+            arcartXEntity.playAnimation("spawn", 1, -1, -1);
+        });
     }
 
     /**

@@ -157,14 +157,14 @@ public abstract class AbstractMonsterEntity<T extends IMonsterSettings> extends 
         updateAttribute();
         // 更新属性后要更新最大生命值
         heal();
-        return super.setInstance(instance, spawnPosition).thenRun(() -> {
-            if (axBaseModelData != null) {
-                arcartXEntity.setModel(axBaseModelData.getId(), axBaseModelData.getScale());
-                if (axBaseModelData.getDisplayBoxWidth() != 0 || axBaseModelData.getDisplayBoxHeight() != 0) {
-                    arcartXEntity.setSize(axBaseModelData.getDisplayBoxWidth(), axBaseModelData.getDisplayBoxHeight());
-                }
+        if (axBaseModelData != null) {
+            arcartXEntity.setModel(axBaseModelData.getId());
+            arcartXEntity.setScale(axBaseModelData.getScale());
+            if (axBaseModelData.getDisplayBoxWidth() > 0 && axBaseModelData.getDisplayBoxHeight() > 0) {
+                arcartXEntity.setSize(axBaseModelData.getDisplayBoxWidth(), axBaseModelData.getDisplayBoxHeight());
             }
-        });
+        }
+        return super.setInstance(instance, spawnPosition);
     }
 
 

@@ -28,9 +28,11 @@ import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.BiConsumer;
+import java.util.regex.Pattern;
 
 public abstract class AbstractCommand extends Command {
 
+    private static final Pattern UNQUOTED_STRING = Pattern.compile("[A-Za-z0-9_.+-]+");
 
     private final String cmdHeader;
 
@@ -87,6 +89,16 @@ public abstract class AbstractCommand extends Command {
         Command command = new Command(name);
         command.setDefaultExecutor(executor::accept);
         addCommand(command, description);
+    }
+
+    /** 按客户端字符串参数的规则生成补全项，必要时加引号并转义。 */
+    public static SuggestionEntry createStringSuggestion(String value) {
+        if (UNQUOTED_STRING.matcher(value).matches()) {
+            return new SuggestionEntry(value);
+        }
+
+        String escaped = value.replace("\\", "\\\\").replace("\"", "\\\"");
+        return new SuggestionEntry("\"" + escaped + "\"");
     }
 
     /**

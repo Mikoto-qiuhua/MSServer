@@ -10,6 +10,7 @@ import org.qiuhua.server.module.combat.CombatData;
 import org.qiuhua.server.module.combat.event.CombatDamageCalculateEvent;
 import org.qiuhua.server.module.monster.config.MonsterConfig;
 import org.qiuhua.server.module.monster.settings.GatherableEntitySettings;
+import org.qiuhua.server.utils.logger.MSLogger;
 
 import java.awt.*;
 import java.util.List;
@@ -18,14 +19,22 @@ import java.util.concurrent.CompletableFuture;
 
 public class GatherableEntity extends AbstractMonsterEntity<GatherableEntitySettings>{
 
+
+    public GatherableEntity(String monsterId, MonsterConfig monsterConfig) {
+        this(UUID.randomUUID(), monsterId, monsterConfig);
+    }
+
     public GatherableEntity(UUID uuid, String monsterId, MonsterConfig monsterConfig) {
-        super(GatherableEntitySettings.class, EntityType.VILLAGER, uuid, monsterId, monsterConfig);
+        super(GatherableEntitySettings.class, EntityType.MANNEQUIN, uuid, monsterId, monsterConfig);
         //关闭实体碰撞
         collidesWithEntities = false;
 
         //监听自己的受伤事件
         //这里要将结果重新处理一下
         eventNode().addListener(CombatDamageCalculateEvent.End.class, event -> {
+            if (event.isCancelled()) {
+                return;
+            }
             GatherableEntitySettings settings = getSettings();
             float multiplier = settings.getProgress_multiplier();
             float min = settings.getMin_damage();

@@ -173,8 +173,7 @@ public class DatabaseManager {
     }
 
     /**
-     * 使用单个连接加载玩家的非登录模块数据，优先 Redis 再 SQL，加载后自动应用到玩家对象。
-     * 登录模块由登录流程单独加载，此处不会重复读取。
+     * 使用单个连接读取启用自动读取的模块，优先 Redis 再 SQL，加载后自动应用到玩家对象。
      * @param player 目标玩家
      * @return 加载完成 future
      */
@@ -185,7 +184,7 @@ public class DatabaseManager {
         return CompletableFuture.runAsync(() -> {
             try(Connection conn = sqlDataSource.getConnection()){
                 for(AbstractDataModule<?> module : modules){
-                    if("LOGIN".equals(module.getModuleId()) || "DUNGEON_RECORD".equals(module.getModuleId())) continue;
+                    if(!module.isAutoLoad()) continue;
                     try{
                         Object data = module.loadDataWithConnection(player, conn);
                         ((AbstractDataModule<Object>) module).applyData(player, data);
@@ -206,7 +205,7 @@ public class DatabaseManager {
     }
 
     /**
-     * 使用单个连接保存玩家所有模块数据，先写 Redis 再写 SQL。
+     * 使用单个连接保存启用自动保存的模块数据，先写 Redis 再写 SQL。
      * 内部从玩家对象自动提取各模块数据。
      * @param player 目标玩家
      * @return 保存完成 future
@@ -218,7 +217,7 @@ public class DatabaseManager {
         return CompletableFuture.runAsync(() -> {
             try(Connection conn = sqlDataSource.getConnection()){
                 for(AbstractDataModule<?> module : modules){
-                    if("DUNGEON_RECORD".equals(module.getModuleId())) continue;
+                    if(!module.isAutoSave()) continue;
                     try{
                         Object data = module.extractData(player);
                         if(data == null) continue;

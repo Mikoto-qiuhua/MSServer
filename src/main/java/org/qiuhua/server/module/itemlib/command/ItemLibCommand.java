@@ -61,7 +61,7 @@ public class ItemLibCommand extends AbstractCommand {
             data.setDefaultValue("{}");
             itemId.setSuggestionCallback((sender, context, suggestion)->{
                 ItemManager.items.keySet().forEach(key ->{
-                    suggestion.addEntry(new SuggestionEntry("\"" + key + "\""));
+                    suggestion.addEntry(AbstractCommand.createStringSuggestion(key));
                 });
             });
             amount.setSuggestionCallback((sender, context, suggestion)->{
@@ -69,7 +69,7 @@ public class ItemLibCommand extends AbstractCommand {
             });
 
             data.setSuggestionCallback((sender, context, suggestion)->{
-                suggestion.addEntry(new SuggestionEntry("\"" + "{}" + "\""));
+                suggestion.addEntry(AbstractCommand.createStringSuggestion("{}"));
             });
 
 

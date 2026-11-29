@@ -3,7 +3,6 @@ package org.qiuhua.server.module.world.command;
 import net.minestom.server.command.builder.Command;
 import net.minestom.server.command.builder.arguments.ArgumentString;
 import net.minestom.server.command.builder.arguments.ArgumentType;
-import net.minestom.server.command.builder.suggestion.SuggestionEntry;
 import org.qiuhua.server.base.command.AbstractCommand;
 import org.qiuhua.server.base.world.AbstractWorldInstance;
 import org.qiuhua.server.module.world.WorldManager;
@@ -38,7 +37,7 @@ public class WorldCommand extends AbstractCommand {
 
             dimensionName.setSuggestionCallback((commandSender, commandContext, suggestion) -> {
                 WorldManager.allWorldInstanceMap.values().forEach(abstractWorldInstance -> {
-                    suggestion.addEntry(new SuggestionEntry("\"" + abstractWorldInstance.getDimensionName() + "\""));
+                    suggestion.addEntry(AbstractCommand.createStringSuggestion(abstractWorldInstance.getDimensionName()));
 
                 });
             });
@@ -62,7 +61,7 @@ public class WorldCommand extends AbstractCommand {
             ArgumentString worldConfigId = ArgumentType.String("worldConfigId");
             worldConfigId.setSuggestionCallback((commandSender, commandContext, suggestion) -> {
                 WorldFileConfig.allWorldConfigData.keySet().forEach(key -> {
-                    suggestion.addEntry(new SuggestionEntry("\"" + key + "\""));
+                    suggestion.addEntry(AbstractCommand.createStringSuggestion(key));
                 });
             });
             addSyntax((sender, context) -> {
@@ -81,7 +80,7 @@ public class WorldCommand extends AbstractCommand {
 
             dimensionName.setSuggestionCallback((commandSender, commandContext, suggestion) -> {
                 WorldManager.allWorldInstanceMap.values().forEach(abstractWorldInstance -> {
-                    suggestion.addEntry(new SuggestionEntry("\"" + abstractWorldInstance.getDimensionName() + "\""));
+                    suggestion.addEntry(AbstractCommand.createStringSuggestion(abstractWorldInstance.getDimensionName()));
 
                 });
             });

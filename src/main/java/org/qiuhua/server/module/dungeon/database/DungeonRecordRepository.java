@@ -32,7 +32,8 @@ public class DungeonRecordRepository extends AbstractDataModule<DungeonStats> {
      * 创建地牢记录仓储。
      */
     public DungeonRecordRepository(){
-        super(null);
+        // 地牢对局记录按对局 UUID 读写。
+        super(null, false, false);
     }
 
     @Override
@@ -51,10 +52,10 @@ public class DungeonRecordRepository extends AbstractDataModule<DungeonStats> {
                 "finish_time BIGINT NOT NULL," +
                 "clear_duration BIGINT NOT NULL," +
                 "result VARCHAR(32) NOT NULL," +
-                "team_stats TEXT NOT NULL," +
-                "player_stats TEXT NOT NULL," +
-                "participating_players TEXT NOT NULL," +
-                "player_item_stats TEXT NOT NULL" +
+                "team_stats LONGTEXT NOT NULL," +
+                "player_stats LONGTEXT NOT NULL," +
+                "participating_players LONGTEXT NOT NULL," +
+                "player_item_stats LONGTEXT NOT NULL" +
                 ")");
     }
 

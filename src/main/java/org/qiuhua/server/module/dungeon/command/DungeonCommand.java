@@ -49,7 +49,7 @@ public class DungeonCommand extends AbstractCommand {
             super("history");
             ArgumentString themeId = ArgumentType.String("themeId");
             themeId.setSuggestionCallback((sender, context, suggestion) ->
-                    DungeonManager.themeMap.keySet().forEach(key -> suggestion.addEntry(new SuggestionEntry("\"" + key + "\""))));
+                    DungeonManager.themeMap.keySet().forEach(key -> suggestion.addEntry(AbstractCommand.createStringSuggestion(key))));
             ArgumentString recordId = ArgumentType.String("recordId");
             recordId.setDefaultValue("");
             addSyntax((sender, context) -> {
@@ -118,7 +118,7 @@ public class DungeonCommand extends AbstractCommand {
             ArgumentString themeId = ArgumentType.String("themeId");
             themeId.setDefaultValue("");
             themeId.setSuggestionCallback((commandSender, commandContext, suggestion) -> {
-                DungeonManager.themeMap.keySet().forEach(key -> suggestion.addEntry(new SuggestionEntry("\"" + key + "\"")));
+                DungeonManager.themeMap.keySet().forEach(key -> suggestion.addEntry(AbstractCommand.createStringSuggestion(key)));
             });
             ArgumentString playerName = AbstractCommand.createPlayerNameArgument();
             addSyntax((sender, context) -> {
@@ -194,12 +194,12 @@ public class DungeonCommand extends AbstractCommand {
 
             themeId.setSuggestionCallback((commandSender, commandContext, suggestion) -> {
                 DungeonManager.themeMap.keySet().forEach(key -> {
-                    suggestion.addEntry(new SuggestionEntry("\"" + key + "\""));
+                    suggestion.addEntry(AbstractCommand.createStringSuggestion(key));
                 });
             });
             templateId.setSuggestionCallback((commandSender, commandContext, suggestion) -> {
                 DungeonManager.templateMap.keySet().forEach(key -> {
-                    suggestion.addEntry(new SuggestionEntry("\"" + key + "\""));
+                    suggestion.addEntry(AbstractCommand.createStringSuggestion(key));
                 });
             });
             depth.setSuggestionCallback((commandSender, commandContext, suggestion) -> {

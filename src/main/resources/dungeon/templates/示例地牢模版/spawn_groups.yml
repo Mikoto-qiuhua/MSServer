@@ -6,12 +6,15 @@
   amount: "3 + <dungeon.depth> + <dungeon.party-size> - 1"
   # x,y,z 格式的坐标字符串
   spawnPoint: "112,21,14"
-  # 生成半径，单位为块。
+  # 水平生成半径，单位为块。大于 0 时同一次触发每个方块最多分配给一个实体。
+  # 找不到合格的未分配方块时会少生成。设为 0 时使用固定生成点。
   spawnRadius: 4
   # 是否生成在地面上
   isGround: true
   # 不安全生成：跳过怪物碰撞箱检查；生成点必须为空气，脚下方块是否实心由 isGround 控制。
   unsafeSpawn: false
+  # 整个生成组每次触发的概率；1 = 100%，0.5 = 50%，0 = 不生成；默认 1。
+  chance: 0.5
   entries:
     # 候选怪物 ID 必须已经在怪物配置中注册。
     - monsterId: "训练假人"

@@ -5,7 +5,6 @@ import net.minestom.server.command.builder.Command;
 import net.minestom.server.command.builder.arguments.ArgumentEnum;
 import net.minestom.server.command.builder.arguments.ArgumentString;
 import net.minestom.server.command.builder.arguments.ArgumentType;
-import net.minestom.server.command.builder.suggestion.SuggestionEntry;
 import net.minestom.server.entity.*;
 import org.qiuhua.server.Main;
 import org.qiuhua.server.ServerStatus;
@@ -71,7 +70,7 @@ public class ServerCommand extends AbstractCommand {
             ArgumentString namespaceId = ArgumentType.String("namespaceId");
             namespaceId.setSuggestionCallback((commandSender, commandContext, suggestion) -> {
                 ConfigManager.getAllConfig().keySet().forEach(key -> {
-                    suggestion.addEntry(new SuggestionEntry("\"" + key + "\""));
+                    suggestion.addEntry(AbstractCommand.createStringSuggestion(key));
                 });
             });
 

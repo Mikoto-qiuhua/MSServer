@@ -22,7 +22,7 @@ public class GatherableEntitySettings implements IMonsterSettings {
      * 伤害来源的战斗机制id
      * 为空则允许所有伤害来源
      */
-    @ConfigField(defaultValue = "[]")
+    @ConfigField(defaultValue = "")
     @Getter @Setter @Nullable
     private List<String> source_types;
 

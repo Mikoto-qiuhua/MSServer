@@ -58,8 +58,8 @@ public class ItemSpaceDataModule extends AbstractDataModule<Map<UUID, ItemSpaceD
                 "space_name VARCHAR(255) NOT NULL," +
                 "is_auto_pickup BOOLEAN NOT NULL," +
                 "order_index INT NOT NULL," +
-                "items TEXT NOT NULL," +
-                "conditions TEXT NOT NULL," +
+                "items LONGTEXT NOT NULL," +
+                "conditions LONGTEXT NOT NULL," +
                 "UNIQUE(player_uuid, space_uuid)" +
                 ")";
         sqlDataSource.executeCreateTable(sql);

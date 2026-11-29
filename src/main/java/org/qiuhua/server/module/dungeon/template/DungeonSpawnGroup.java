@@ -2,6 +2,7 @@ package org.qiuhua.server.module.dungeon.template;
 
 import lombok.Getter;
 import net.minestom.server.collision.BoundingBox;
+import net.minestom.server.coordinate.BlockVec;
 import net.minestom.server.coordinate.Pos;
 import net.minestom.server.instance.block.Block;
 import net.minestom.server.instance.Instance;
@@ -31,6 +32,9 @@ public class DungeonSpawnGroup {
 
     /** 是否在地牢准备阶段自动执行本生成组。 */
     private final boolean autoStart;
+
+    /** 整个生成组每次触发的概率，范围为 0～1。 */
+    private final double chance;
 
     /** 本次生成总数量表达式。 */
     private final String amount;
@@ -72,6 +76,7 @@ public class DungeonSpawnGroup {
         this.entries = parseEntries(config.getMapList("entries"));
         this.isGround = config.getBoolean("isGround", true);
         this.unsafeSpawn = config.getBoolean("unsafeSpawn", false);
+        this.chance = config.getDouble("chance", 1);
     }
 
 
@@ -112,11 +117,17 @@ public class DungeonSpawnGroup {
      * @return 所有怪物挂载完成后返回已生成实体列表的异步结果
      */
     public CompletableFuture<List<AbstractMonsterEntity<?>>> spawn(Instance instance, Pos spawnPos, Map<String, Object> variables){
+        if (chance <= 0.0 || (chance < 1.0 && random.nextDouble() >= chance)) {
+            return CompletableFuture.completedFuture(List.of());
+        }
+
         List<AbstractMonsterEntity<?>> monsterEntities = random(variables);
         List<CompletableFuture<Void>> spawnFutures = new ArrayList<>();
         List<AbstractMonsterEntity<?>> spawnedEntities = new ArrayList<>();
+        // 仅记录本次触发已分配的方块，避免采集物吸附到同一方块中心。
+        Set<BlockVec> usedSpawnBlocks = new HashSet<>();
         for(AbstractMonsterEntity<?> monsterEntity : monsterEntities){
-            Pos validSpawnPos = findValidSpawnPos(instance, spawnPos, monsterEntity.getBoundingBox());
+            Pos validSpawnPos = findValidSpawnPos(instance, spawnPos, monsterEntity.getBoundingBox(), usedSpawnBlocks);
             if(validSpawnPos == null){
                 MSLogger.warn("地牢怪物生成组 {} 生成怪物失败,找不到有效位置,怪物: {},中心位置: {}", id, monsterEntity.getMonsterId(), spawnPos);
                 continue;
@@ -148,11 +159,18 @@ public class DungeonSpawnGroup {
     }
 
 
-    private Pos findValidSpawnPos(Instance instance, Pos centerPos, BoundingBox boundingBox){
-        int attempts = spawnRadius <= 0 ? 1 : 16;
-        for(int attempt = 0; attempt < attempts; attempt++){
+    private Pos findValidSpawnPos(Instance instance, Pos centerPos, BoundingBox boundingBox,
+                                  Set<BlockVec> usedSpawnBlocks){
+        if(spawnRadius <= 0){
+            return isValidSpawnPos(instance, centerPos, boundingBox) ? centerPos : null;
+        }
+        for(int attempt = 0; attempt < 16; attempt++){
             Pos candidate = attempt == 0 ? centerPos : randomSpawnPos(centerPos);
-            if(isValidSpawnPos(instance, candidate, boundingBox)) return candidate;
+            BlockVec block = candidate.asBlockVec();
+            if(!usedSpawnBlocks.contains(block) && isValidSpawnPos(instance, candidate, boundingBox)){
+                usedSpawnBlocks.add(block);
+                return candidate;
+            }
         }
         return null;
     }

@@ -25,6 +25,7 @@ public final class SqlDialect {
                 .replaceAll("(?i)INT\\s+PRIMARY KEY\\s+AUTO_INCREMENT", "INTEGER PRIMARY KEY AUTOINCREMENT")
                 .replaceAll("(?i)BIGINT", "INTEGER")
                 .replaceAll("(?i)VARCHAR\\(\\d+\\)", "TEXT")
+                .replaceAll("(?i)\\bLONGTEXT\\b", "TEXT")
                 .replaceAll("(?i)DECIMAL\\(\\d+,\\d+\\)", "REAL")
                 .replaceAll("(?i)TINYINT\\(1\\)", "INTEGER")
                 .replaceAll("(?i)ENGINE=InnoDB DEFAULT CHARSET=utf8mb4", "")

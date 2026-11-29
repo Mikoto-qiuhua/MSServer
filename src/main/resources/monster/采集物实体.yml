@@ -25,7 +25,7 @@ Settings:
     - "测试"
   #实际伤害转换为采集进度的基础倍率
   progress_multiplier: 1.0
-  #最低有效伤害，低于该数值不触发采集
+  #单次受到的最小伤害值
   min_damage: 1.0
   #单次伤害最多产生多少采集进度
   max_damage: 20.0

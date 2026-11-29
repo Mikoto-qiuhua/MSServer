@@ -53,7 +53,7 @@ public class BuffDataModule extends AbstractDataModule<PlayerBuffData> {
                 "interval_tick INT NOT NULL DEFAULT 1," +
                 "max_stacks INT NOT NULL DEFAULT 1," +
                 "refresh_duration BOOLEAN NOT NULL DEFAULT TRUE," +
-                "attributes TEXT NOT NULL," +
+                "attributes LONGTEXT NOT NULL," +
                 "PRIMARY KEY (player_uuid, buff_id)" +
                 ")";
         sqlDataSource.executeCreateTable(sql);
@@ -227,7 +227,7 @@ public class BuffDataModule extends AbstractDataModule<PlayerBuffData> {
     @Override
     public void applyData(RPGPlayer player, PlayerBuffData data) {
         if (data == null || data.getBuffs() == null) return;
-        player.scheduler().scheduleNextTick(() -> restoreBuffs(player, data.getBuffs()));
+        restoreBuffs(player, data.getBuffs());
     }
 
     /**

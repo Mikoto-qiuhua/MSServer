@@ -3,7 +3,6 @@ package org.qiuhua.server.module.skill.command;
 import net.minestom.server.command.builder.Command;
 import net.minestom.server.command.builder.arguments.ArgumentString;
 import net.minestom.server.command.builder.arguments.ArgumentType;
-import net.minestom.server.command.builder.suggestion.SuggestionEntry;
 import org.qiuhua.server.base.command.AbstractCommand;
 import org.qiuhua.server.base.entity.monster.AbstractMonsterEntity;
 import org.qiuhua.server.module.monster.MonsterManager;
@@ -31,7 +30,7 @@ public class SkillCommand extends AbstractCommand {
             ArgumentString skillId = ArgumentType.String("skillId");
             skillId.setSuggestionCallback((commandSender, commandContext, suggestion) -> {
                 SkillManager.skillGroupMap.keySet().forEach(key -> {
-                    suggestion.addEntry(new SuggestionEntry("\"" + key + "\""));
+                    suggestion.addEntry(AbstractCommand.createStringSuggestion(key));
                 });
             });
 

@@ -5,7 +5,6 @@ import net.minestom.server.MinecraftServer;
 import net.minestom.server.command.builder.Command;
 import net.minestom.server.command.builder.arguments.ArgumentString;
 import net.minestom.server.command.builder.arguments.ArgumentType;
-import net.minestom.server.command.builder.suggestion.SuggestionEntry;
 import org.qiuhua.server.base.command.AbstractCommand;
 import org.qiuhua.server.module.itemspace.ItemSpaceManager;
 import org.qiuhua.server.module.itemspace.config.ItemSpaceFileConfig;
@@ -55,7 +54,7 @@ public class ItemSpaceCommand extends AbstractCommand {
 
             configName.setSuggestionCallback((commandSender, commandContext, suggestion) -> {
                 ItemSpaceFileConfig.allItemSpaceConfig.keySet().forEach(key -> {
-                    suggestion.addEntry(new SuggestionEntry("\"" + key + "\""));
+                    suggestion.addEntry(AbstractCommand.createStringSuggestion(key));
                 });
             });
 

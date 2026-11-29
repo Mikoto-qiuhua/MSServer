@@ -4,7 +4,6 @@ package org.qiuhua.server.module.quest.command;
 import net.minestom.server.command.builder.Command;
 import net.minestom.server.command.builder.arguments.ArgumentString;
 import net.minestom.server.command.builder.arguments.ArgumentType;
-import net.minestom.server.command.builder.suggestion.SuggestionEntry;
 import org.qiuhua.server.base.command.AbstractCommand;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.module.quest.QuestManager;
@@ -34,7 +33,7 @@ public class QuestCommand extends AbstractCommand {
 
             questId.setSuggestionCallback((commandSender, commandContext, suggestion) -> {
                 QuestManager.questTemplate.keySet().forEach(key -> {
-                    suggestion.addEntry(new SuggestionEntry("\"" + key + "\""));
+                    suggestion.addEntry(AbstractCommand.createStringSuggestion(key));
                 });
             });
 
@@ -56,7 +55,7 @@ public class QuestCommand extends AbstractCommand {
 
             questId.setSuggestionCallback((commandSender, commandContext, suggestion) -> {
                 QuestManager.questTemplate.keySet().forEach(key -> {
-                    suggestion.addEntry(new SuggestionEntry("\"" + key + "\""));
+                    suggestion.addEntry(AbstractCommand.createStringSuggestion(key));
                 });
             });
 
@@ -78,7 +77,7 @@ public class QuestCommand extends AbstractCommand {
 
             questId.setSuggestionCallback((commandSender, commandContext, suggestion) -> {
                 QuestManager.questTemplate.keySet().forEach(key -> {
-                    suggestion.addEntry(new SuggestionEntry("\"" + key + "\""));
+                    suggestion.addEntry(AbstractCommand.createStringSuggestion(key));
                 });
             });
 
@@ -100,7 +99,7 @@ public class QuestCommand extends AbstractCommand {
 
             questId.setSuggestionCallback((commandSender, commandContext, suggestion) -> {
                 QuestManager.questTemplate.keySet().forEach(key -> {
-                    suggestion.addEntry(new SuggestionEntry("\"" + key + "\""));
+                    suggestion.addEntry(AbstractCommand.createStringSuggestion(key));
                 });
             });
 
@@ -122,7 +121,7 @@ public class QuestCommand extends AbstractCommand {
 
             questId.setSuggestionCallback((commandSender, commandContext, suggestion) -> {
                 QuestManager.questTemplate.keySet().forEach(key -> {
-                    suggestion.addEntry(new SuggestionEntry("\"" + key + "\""));
+                    suggestion.addEntry(AbstractCommand.createStringSuggestion(key));
                 });
             });
 
@@ -144,7 +143,7 @@ public class QuestCommand extends AbstractCommand {
 
             questId.setSuggestionCallback((commandSender, commandContext, suggestion) -> {
                 QuestManager.questTemplate.keySet().forEach(key -> {
-                    suggestion.addEntry(new SuggestionEntry("\"" + key + "\""));
+                    suggestion.addEntry(AbstractCommand.createStringSuggestion(key));
                 });
             });
 

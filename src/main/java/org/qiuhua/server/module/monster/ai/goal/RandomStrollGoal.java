@@ -96,12 +96,17 @@ public class RandomStrollGoal extends GoalSelector {
             }else {
                 target = entityCreature.getPosition().add(dx, dy, dz);
             }
-            //检查目标是否在可站立位置
-            if(isSolidGround(target)){
-                boolean result = entityCreature.getNavigator().setPathTo(target);
-                if(result){
+            try {
+                if (isSolidGround(target) && entityCreature.getNavigator().setPathTo(target)) {
                     break;
                 }
+            } catch (RuntimeException exception) {
+                Pos position = entityCreature.getPosition();
+                MSLogger.warn("跳过本次随机巡游寻路，实体 {}（UUID {}），当前位置 ({}, {}, {})，目标位置 ({}, {}, {})，原因 {}",
+                        aiEntity.getEntityName(), aiEntity.getUuid(),
+                        position.x(), position.y(), position.z(), target.x(), target.y(), target.z(),
+                        exception.toString());
+                return;
             }
         }
         //MSLogger.debug("实体 {} 开始随机移动", aiEntity.getEntityName());

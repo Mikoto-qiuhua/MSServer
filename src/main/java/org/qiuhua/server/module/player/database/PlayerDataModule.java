@@ -1,6 +1,7 @@
 package org.qiuhua.server.module.player.database;
 
 import com.google.gson.reflect.TypeToken;
+import net.minestom.server.entity.attribute.Attribute;
 import net.minestom.server.item.ItemStack;
 import org.qiuhua.server.base.database.AbstractDataModule;
 import org.qiuhua.server.base.player.slot.AbstractSlotData;
@@ -53,9 +54,9 @@ public class PlayerDataModule extends AbstractDataModule<PlayerData> {
     public void createTable() throws SQLException {
         sqlDataSource.executeCreateTable("CREATE TABLE IF NOT EXISTS player_data (" +
                 "player_uuid VARCHAR(36) NOT NULL," +
-                "level_data TEXT NOT NULL," +
-                "slot_data TEXT NOT NULL," +
-                "inventory_data TEXT NOT NULL," +
+                "level_data LONGTEXT NOT NULL," +
+                "slot_data LONGTEXT NOT NULL," +
+                "inventory_data LONGTEXT NOT NULL," +
                 "health FLOAT NOT NULL," +
                 "magic DOUBLE NOT NULL," +
                 "UNIQUE(player_uuid)" +
@@ -201,11 +202,11 @@ public class PlayerDataModule extends AbstractDataModule<PlayerData> {
                 if(item != null && !item.isAir()) player.getInventory().setItemStack(slot, item);
             });
         }
-        player.setHealth(data.getHealth());
         player.refreshSlotLocks();
         player.refreshMappedInventorySlots();
         player.refreshLevelDisplay();
         player.updateAttribute();
+        player.setHealth(data.getHealth());
         player.setMagic(data.getMagic());
         PlayerMainHUD.sendSkillSlotDataPacket(player);
     }

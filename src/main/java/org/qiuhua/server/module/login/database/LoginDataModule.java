@@ -19,7 +19,8 @@ import java.util.concurrent.CompletableFuture;
 public class LoginDataModule extends AbstractDataModule<LoginData> {
 
     public LoginDataModule() {
-        super(LoginData.class);
+        // 登录数据由认证流程读取，也参与玩家数据的批量保存。
+        super(LoginData.class, false, true);
     }
 
     @Override

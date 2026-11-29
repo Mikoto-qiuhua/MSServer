@@ -1,6 +1,7 @@
 package org.qiuhua.server.arcartx.core.entity.data;
 
 import lombok.Getter;
+import lombok.Setter;
 import net.minestom.server.coordinate.Point;
 import net.minestom.server.coordinate.Vec;
 import net.minestom.server.entity.Entity;
@@ -40,6 +41,7 @@ public class ArcartXEntity {
     /**
      * 模型的缩放大小
      */
+    @Setter
     @Getter
     private double scale = 1;
 
@@ -113,6 +115,11 @@ public class ArcartXEntity {
             NetworkMessageSender.setEntityModel(rpgPlayerViewer, uuid, modelID, scale);
         });
     }
+
+    public void setModel(String modelID){
+        this.model = modelID;
+    }
+
 
     /**
      * 设置实体模型（可选择是否重置）

@@ -23,6 +23,8 @@ public abstract class AbstractDataModule<T> {
     protected SqlDataSource sqlDataSource;
     protected CacheManager cacheManager;
     private final Class<T> dataClass;
+    private final boolean autoLoad;
+    private final boolean autoSave;
     protected static final Gson GSON = new Gson();
 
     /** Redis 缓存命中次数。 */
@@ -32,11 +34,33 @@ public abstract class AbstractDataModule<T> {
 
 
     /**
-     * 创建数据模块。
+     * 创建默认参与玩家数据批量读取和保存的模块。
      * @param dataClass 数据类型，用于默认缓存反序列化；泛型擦除类型可传 null
      */
     protected AbstractDataModule(Class<T> dataClass) {
+        this(dataClass, true, true);
+    }
+
+    /**
+     * 创建数据模块，并声明是否参与玩家数据批量读写。
+     * @param dataClass 数据类型，用于默认缓存反序列化
+     * @param autoLoad 是否参与登录后的批量读取
+     * @param autoSave 是否参与定时、下线和关服时的批量保存
+     */
+    protected AbstractDataModule(Class<T> dataClass, boolean autoLoad, boolean autoSave) {
         this.dataClass = dataClass;
+        this.autoLoad = autoLoad;
+        this.autoSave = autoSave;
+    }
+
+    /** 返回模块是否参与登录后的批量读取。 */
+    public final boolean isAutoLoad() {
+        return autoLoad;
+    }
+
+    /** 返回模块是否参与玩家数据批量保存。 */
+    public final boolean isAutoSave() {
+        return autoSave;
     }
 
     /**

@@ -43,7 +43,7 @@ public class DungeonThemePlayerDataModule extends AbstractDataModule<Map<String,
                 "period_clears INT NOT NULL," +
                 "total_clears INT NOT NULL," +
                 "total_attempts INT NOT NULL," +
-                "recent_records TEXT NOT NULL," +
+                "recent_records LONGTEXT NOT NULL," +
                 "UNIQUE(player_uuid, theme_id)" +
                 ")");
     }
@@ -140,10 +140,8 @@ public class DungeonThemePlayerDataModule extends AbstractDataModule<Map<String,
     @Override
     public void applyData(RPGPlayer player, Map<String, DungeonThemePlayerData> data){
         if(data == null) return;
-        player.scheduler().scheduleNextTick(() -> {
-            data.forEach((themeId, value) -> {
-                if(DungeonManager.themeMap.containsKey(themeId)) player.getDungeonThemeDataMap().put(themeId, value);
-            });
+        data.forEach((themeId, value) -> {
+            if(DungeonManager.themeMap.containsKey(themeId)) player.getDungeonThemeDataMap().put(themeId, value);
         });
     }
 

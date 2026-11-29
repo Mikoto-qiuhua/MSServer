@@ -70,16 +70,15 @@ public class ArmorStandModelEntity extends AbstractNoAiEntity {
      */
     @Override
     public @NotNull CompletableFuture<Void> setInstance(@NotNull Instance instance, @NotNull Pos spawnPosition) {
-        return super.setInstance(instance, spawnPosition).thenRun(() -> {
-            if(axBaseModelData != null){
-                armorStandMeta.setInvisible(false);
-                arcartXEntity.setModel(axBaseModelData.getId(), axBaseModelData.getScale());
-                arcartXEntity.playAnimation("spawn", 1, -1, -1);
-                if(axBaseModelData.getDisplayBoxWidth() > 0 && axBaseModelData.getDisplayBoxHeight() > 0){
-                    arcartXEntity.setSize(axBaseModelData.getDisplayBoxWidth(), axBaseModelData.getDisplayBoxHeight());
-                }
+        if(axBaseModelData != null){
+            armorStandMeta.setInvisible(false);
+            arcartXEntity.setModel(axBaseModelData.getId());
+            arcartXEntity.setScale(axBaseModelData.getScale());
+            if(axBaseModelData.getDisplayBoxWidth() > 0 && axBaseModelData.getDisplayBoxHeight() > 0){
+                arcartXEntity.setSize(axBaseModelData.getDisplayBoxWidth(), axBaseModelData.getDisplayBoxHeight());
             }
-        });
+        }
+        return super.setInstance(instance, spawnPosition);
     }
 
 
