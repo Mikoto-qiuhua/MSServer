@@ -26,6 +26,9 @@ import org.qiuhua.server.module.dungeon.template.DungeonTemplate;
 import org.qiuhua.server.module.dungeon.theme.DungeonDepthInfoTemplate;
 import org.qiuhua.server.module.dungeon.ui.DungeonMainHUD;
 import org.qiuhua.server.module.dungeon.ui.DungeonResultUi;
+import org.qiuhua.server.module.monster.entity.GatherableEntity;
+import org.qiuhua.server.module.monster.event.GatherableDepletedEvent;
+import org.qiuhua.server.module.monster.event.MonsterDeathEvent;
 import org.qiuhua.server.module.party.PartyData;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.module.quest.QuestRecord;
@@ -159,7 +162,8 @@ public class DungeonWorldInstance extends AbstractWorldInstance {
             LoadingMainUi.open(rpgPlayer);
         });
 
-        eventNode().addListener(EntityDeathEvent.class, this::onEntityDeathEvent);
+        eventNode().addListener(MonsterDeathEvent.class, this::onMonsterDeathEvent);
+        eventNode().addListener(GatherableDepletedEvent.class, this::onGatherableDepletedEvent);
         eventNode().addListener(PlayerSpawnEvent.class, this::onPlayerSpawnEvent);
         eventNode().addListener(RemoveEntityFromInstanceEvent.class, this::onRemoveEntityFromInstanceEvent);
         eventNode().addListener(DungeonTaskUpdateEvent.class, this::onDungeonTaskUpdateEvent);
@@ -212,7 +216,7 @@ public class DungeonWorldInstance extends AbstractWorldInstance {
                 .map(dungeonSpawnGroup -> dungeonSpawnGroup.spawn(this, variables))
                 .toList();
         CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new)).thenRun(() -> {
-            scriptRuntime.dispatch(ScriptType.DUNGEON_LOAD, function -> true, this);
+            scriptRuntime.dispatch(ScriptType.DUNGEON_LOAD, function -> true);
             scheduleNextTick(ignored -> {
                 startRunning();
             });
@@ -401,28 +405,50 @@ public class DungeonWorldInstance extends AbstractWorldInstance {
     /**
      * 将当前实例内的怪物死亡事件转发给地牢脚本运行时。
      *
-     * @param event Minestom 实体死亡事件
+     * @param event  怪物死亡事件
      */
-    private void onEntityDeathEvent(EntityDeathEvent event){
-        Entity entity = event.getEntity();
-        if(entity instanceof AbstractMonsterEntity<?> monster){
-            Damage damage = monster.getLastDamageSource();
-            if(damage != null && damage.getAttacker() instanceof RPGPlayer rpgPlayer){
-                if(scriptRuntime != null) scriptRuntime.dispatch(ScriptType.MONSTER_DEATH, function -> {
-                    if(!function.params().containsKey("id")) return true;
-                    return function.params().get("id").equals(monster.getMonsterId());
-                }, rpgPlayer);
-                dungeonStats.addKill(rpgPlayer, monster.getMonsterId());
-                int score = monster.getTag(Tag.Integer("score").defaultValue(0));
-                if(isAlive() && score > 0 && dungeonStats != null){
-                    DungeonEvent.Score dungeonEvent = new DungeonEvent.Score(this, rpgPlayer, score);
-                    MinecraftServer.getGlobalEventHandler().call(dungeonEvent);
-                    if (dungeonEvent.isCancelled()) return;
-                    dungeonStats.addScore(rpgPlayer, dungeonEvent.getScore());
-                }
+    private void onMonsterDeathEvent(MonsterDeathEvent event){
+        AbstractMonsterEntity<?> monsterEntity = event.getEntity();
+        if(event.getKiller() != null && event.getKiller() instanceof RPGPlayer rpgPlayer){
+            String monsterId = monsterEntity.getMonsterId();
+            if(scriptRuntime != null) scriptRuntime.dispatch(ScriptType.MONSTER_DEATH, function -> monsterId.equals(function.params().getOrDefault("id", monsterId)), rpgPlayer);
+            dungeonStats.addKill(rpgPlayer, monsterEntity.getMonsterId());
+            int score = monsterEntity.getTag(Tag.Integer("score").defaultValue(0));
+            if(isAlive() && score > 0 && dungeonStats != null){
+                DungeonEvent.Score dungeonEvent = new DungeonEvent.Score(this, rpgPlayer, score);
+                MinecraftServer.getGlobalEventHandler().call(dungeonEvent);
+                if (dungeonEvent.isCancelled()) return;
+                dungeonStats.addScore(rpgPlayer, dungeonEvent.getScore());
             }
         }
     }
+
+    /**
+     * 记录当前实例内的采集物耗尽次数，再触发地牢脚本。
+     *
+     * @param event 采集物耗尽事件
+     */
+    private void onGatherableDepletedEvent(GatherableDepletedEvent event){
+        GatherableEntity gatherableEntity = event.getEntity();
+        RPGPlayer rpgPlayer = event.getPlayer();
+        String gatherableId = gatherableEntity.getMonsterId();
+        if(scriptRuntime != null){
+            scriptRuntime.dispatch(ScriptType.GATHER_DEATH,
+                    function -> gatherableId.equals(function.params().getOrDefault("id", gatherableId)),
+                    rpgPlayer);
+        }
+        dungeonStats.addGather(rpgPlayer, gatherableId);
+        int score = gatherableEntity.getTag(Tag.Integer("score").defaultValue(0));
+        if(isAlive() && score > 0 && dungeonStats != null){
+            DungeonEvent.Score dungeonEvent = new DungeonEvent.Score(this, rpgPlayer, score);
+            MinecraftServer.getGlobalEventHandler().call(dungeonEvent);
+            if (dungeonEvent.isCancelled()) return;
+            dungeonStats.addScore(rpgPlayer, dungeonEvent.getScore());
+        }
+    }
+
+
+
 
     /**
      * 玩家加入世界 唤起HUD并立马刷新一次

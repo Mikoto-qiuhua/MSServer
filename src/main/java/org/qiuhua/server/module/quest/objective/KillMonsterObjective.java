@@ -1,20 +1,19 @@
 package org.qiuhua.server.module.quest.objective;
 
-import net.minestom.server.entity.Entity;
-import net.minestom.server.entity.damage.Damage;
-import net.minestom.server.event.entity.EntityDeathEvent;
-import org.qiuhua.server.base.entity.monster.AbstractMonsterEntity;
 import org.qiuhua.server.base.quest.objective.AbstractObjectiveCountable;
 import org.qiuhua.server.module.dungeon.DungeonResult;
+import org.qiuhua.server.module.monster.event.MonsterDeathEvent;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.module.quest.QuestRecord;
 import org.qiuhua.server.module.quest.Task;
 import org.qiuhua.server.module.world.instance.DungeonWorldInstance;
 
+import java.util.List;
+
 /**
  * 处理玩家击杀怪物和地牢内怪物死亡的任务目标。
  */
-public class KillMonsterObjective extends AbstractObjectiveCountable<EntityDeathEvent> {
+public class KillMonsterObjective extends AbstractObjectiveCountable<MonsterDeathEvent> {
 
     /**
      * 创建实体死亡任务目标。
@@ -22,9 +21,8 @@ public class KillMonsterObjective extends AbstractObjectiveCountable<EntityDeath
     public KillMonsterObjective() {
         super();
         addCondition("monsterId", (task, event) -> {
-            if(!(event.getEntity() instanceof AbstractMonsterEntity<?> monster)) return false;
-            String monsterId = task.getConditions().get("monsterId");
-            return monsterId == null || monsterId.isEmpty() || monsterId.equals(monster.getMonsterId());
+            String id = task.getConditions().getOrDefault("monsterId", "");
+            return id.isEmpty() || id.equals(event.getEntity().getMonsterId());
         });
     }
 
@@ -34,8 +32,8 @@ public class KillMonsterObjective extends AbstractObjectiveCountable<EntityDeath
     }
 
     @Override
-    public Class<EntityDeathEvent> getEventClass() {
-        return EntityDeathEvent.class;
+    public Class<MonsterDeathEvent> getEventClass() {
+        return MonsterDeathEvent.class;
     }
 
     @Override
@@ -44,27 +42,23 @@ public class KillMonsterObjective extends AbstractObjectiveCountable<EntityDeath
     }
 
     @Override
-    public void handleEvent(EntityDeathEvent event) {
-        if(!(event.getEntity() instanceof AbstractMonsterEntity<?> monster)) return;
-        Damage damage = monster.getLastDamageSource();
-        Entity attacker = damage == null ? null : damage.getAttacker();
-        if(attacker instanceof RPGPlayer rpgPlayer) {
+    public void handleEvent(MonsterDeathEvent event) {
+        if(event.getKiller() instanceof RPGPlayer rpgPlayer) {
             handlePlayerQuests(rpgPlayer, event);
-            if(rpgPlayer.getInstance() instanceof DungeonWorldInstance dungeonWorldInstance && dungeonWorldInstance.isAlive()) {
-                QuestRecord record = dungeonWorldInstance.getDungeonQuestRecord();
-                if(record == null) return;
-                handleTasks(record, dungeonWorldInstance.getDungeonTasks(), event, rpgPlayer, dungeonWorldInstance, ()->{
-                    if(record.isAllRequiredTasksCompleted(dungeonWorldInstance.getDungeonTasks())) {
-                        dungeonWorldInstance.startFinishing(DungeonResult.SUCCESS);
-                    }
-                });
-
-            }
+            if (!(event.getInstance() instanceof DungeonWorldInstance dungeon) || !dungeon.isAlive()) return;
+            QuestRecord record = dungeon.getDungeonQuestRecord();
+            if (record == null) return;
+            List<Task> tasks = dungeon.getDungeonTasks();
+            handleTasks(record, tasks, event, rpgPlayer, dungeon, () -> {
+                if (record.isAllRequiredTasksCompleted(tasks)) {
+                    dungeon.startFinishing(DungeonResult.SUCCESS);
+                }
+            });
         }
     }
 
     @Override
-    public Double getCount(QuestRecord questRecord, Task task, EntityDeathEvent event) {
+    public Double getCount(QuestRecord questRecord, Task task, MonsterDeathEvent event) {
         return 1.0;
     }
 

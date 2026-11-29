@@ -22,6 +22,7 @@ import org.qiuhua.server.base.trigger.ITriggerProfile;
 import org.qiuhua.server.base.trigger.TriggerProfile;
 import org.qiuhua.server.base.trigger.TriggerRegistry;
 import org.qiuhua.server.module.combat.event.RestoreHealthCalculateEvent;
+import org.qiuhua.server.module.monster.event.MonsterDeathEvent;
 import org.qiuhua.server.module.placeholder.PlaceholderManager;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.module.skill.trigger.TriggerSkillData;
@@ -251,8 +252,18 @@ public abstract class AbstractMonsterEntity<T extends IMonsterSettings> extends 
             // 死亡怪物作为 caster，每位领取奖励的玩家作为 target。
             lootTable.distribute(rpgPlayer, getPosition(), Map.of("caster", this));
         }
+        deathEvent();
         super.kill();
     }
+
+
+    /**
+     * 实体死亡事件
+     */
+    public void deathEvent(){
+        MonsterDeathEvent monsterDeathEvent = new MonsterDeathEvent(this, instance, lastDamage.getAttacker());
+        MinecraftServer.getGlobalEventHandler().call(monsterDeathEvent);
+    };
 
     @Override
     public void update(long time){

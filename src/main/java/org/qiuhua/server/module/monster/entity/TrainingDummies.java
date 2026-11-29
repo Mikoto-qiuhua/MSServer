@@ -260,4 +260,12 @@ public class TrainingDummies extends AbstractMonsterEntity<TrainingDummySettings
     public AbstractEntityCache getEntityCache() {
         return new TrainingDummiesCache(this);
     }
+
+
+    @Override
+    public void deathEvent(){
+
+    }
+
+
 }

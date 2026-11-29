@@ -14,7 +14,7 @@ public class DefaultMonster extends AbstractMonsterEntity<DefaultSettings> {
     }
 
     public DefaultMonster(UUID uuid, String monsterId, MonsterConfig monsterConfig) {
-        super(DefaultSettings.class, EntityType.VILLAGER, uuid, monsterId, monsterConfig);
+        super(DefaultSettings.class, EntityType.MANNEQUIN, uuid, monsterId, monsterConfig);
     }
 
 

@@ -63,6 +63,9 @@ public class NPCEntity extends AbstractMonsterEntity<NPCEntitySettings> implemen
         return new NPCEntityCache(this);
     }
 
+    @Override
+    public void deathEvent(){
 
+    }
 
 }

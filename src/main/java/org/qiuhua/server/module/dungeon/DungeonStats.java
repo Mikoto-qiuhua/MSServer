@@ -407,12 +407,11 @@ public class DungeonStats {
      *
      * @param player   采集者
      * @param itemId 物品ID
-     * @param count    采集数量
      */
-    public void addGather(@NotNull RPGPlayer player, @NotNull String itemId, int count){
+    public void addGather(@NotNull RPGPlayer player, @NotNull String itemId){
         String key = statGatherKey(itemId);
-        addTeamStat(key, count);
-        addPlayerStat(player.getUuid(), key, count);
+        addTeamStat(key, 1);
+        addPlayerStat(player.getUuid(), key, 1);
     }
 
     /**

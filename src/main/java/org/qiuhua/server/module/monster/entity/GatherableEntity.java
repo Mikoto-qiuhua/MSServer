@@ -1,5 +1,6 @@
 package org.qiuhua.server.module.monster.entity;
 
+import net.minestom.server.MinecraftServer;
 import net.minestom.server.coordinate.Pos;
 import net.minestom.server.entity.EntityType;
 import net.minestom.server.entity.damage.Damage;
@@ -9,7 +10,9 @@ import org.qiuhua.server.base.entity.monster.AbstractMonsterEntity;
 import org.qiuhua.server.module.combat.CombatData;
 import org.qiuhua.server.module.combat.event.CombatDamageCalculateEvent;
 import org.qiuhua.server.module.monster.config.MonsterConfig;
+import org.qiuhua.server.module.monster.event.GatherableDepletedEvent;
 import org.qiuhua.server.module.monster.settings.GatherableEntitySettings;
+import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.logger.MSLogger;
 
 import java.awt.*;
@@ -91,4 +94,12 @@ public class GatherableEntity extends AbstractMonsterEntity<GatherableEntitySett
         return pos.withYaw(-90);
     }
 
+
+    @Override
+    public void deathEvent(){
+        if(lastDamage.getSource() instanceof RPGPlayer rpgPlayer){
+            GatherableDepletedEvent gatherableDepletedEvent = new GatherableDepletedEvent(this, instance, rpgPlayer);
+            MinecraftServer.getGlobalEventHandler().call(gatherableDepletedEvent);
+        }
+    }
 }

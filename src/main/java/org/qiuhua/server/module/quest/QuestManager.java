@@ -8,6 +8,7 @@ import org.qiuhua.server.module.quest.command.QuestCommand;
 import org.qiuhua.server.module.quest.config.QuestTemplate;
 import org.qiuhua.server.module.quest.objective.DestroyBlockObjective;
 import org.qiuhua.server.module.quest.objective.EnterRegionObjective;
+import org.qiuhua.server.module.quest.objective.GatherableDepletedObjective;
 import org.qiuhua.server.module.quest.objective.KillMonsterObjective;
 import org.qiuhua.server.base.listener.EventListenerRegistry;
 import org.qiuhua.server.module.player.RPGPlayer;
@@ -32,6 +33,7 @@ public class QuestManager {
         new DestroyBlockObjective();
         new EnterRegionObjective();
         new KillMonsterObjective();
+        new GatherableDepletedObjective();
         MSLogger.info("任务目标加载 {} 个", AbstractObjectiveCountable.objectiveSize());
     }
 
