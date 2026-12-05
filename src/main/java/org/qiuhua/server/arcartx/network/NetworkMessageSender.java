@@ -12,6 +12,7 @@ import org.qiuhua.server.arcartx.core.config.ui.type.UI;
 import org.qiuhua.server.arcartx.core.effect.data.EffectPosition;
 import org.qiuhua.server.arcartx.core.effect.data.WorldTextureBuilder;
 import org.qiuhua.server.arcartx.core.entity.data.ArcartXPlayer;
+import org.qiuhua.server.arcartx.core.playerhost.PlayerAppearance;
 import org.qiuhua.server.arcartx.event.client.ClientInitializedEvent;
 import org.qiuhua.server.arcartx.network.encryptor.AESEncryptor;
 import org.qiuhua.server.arcartx.network.message.DecodeType;
@@ -94,7 +95,7 @@ public class NetworkMessageSender {
      * @param rpgPlayer 目标玩家
      */
     public static void sendSetting(RPGPlayer rpgPlayer) {
-        sendPacketAsync(rpgPlayer, MessageID.Server.SETTING, DecodeType.NORMAL, new SPackSettings());
+        sendPacketSync(rpgPlayer, MessageID.Server.SETTING, DecodeType.NORMAL, new SPackSettings());
     }
 
     /**
@@ -103,7 +104,7 @@ public class NetworkMessageSender {
      * @param rpgPlayer 目标玩家
      */
     public static void sendSettingReload(RPGPlayer rpgPlayer) {
-        sendPacketAsync(rpgPlayer, MessageID.Server.SETTING, DecodeType.NORMAL, new SPackSettings(true));
+        sendPacketSync(rpgPlayer, MessageID.Server.SETTING, DecodeType.NORMAL, new SPackSettings(true));
     }
 
     /**
@@ -154,16 +155,17 @@ public class NetworkMessageSender {
     }
 
     /**
-     * 发送装扮数据
+     * 发送玩家完整外观（自定义玩家宿主）
      *
-     * @param rpgPlayer   目标玩家
-     * @param target   被装扮的实体 UUID
-     * @param suit     套装名称（可为 null）
-     * @param suitHide 是否隐藏套装
-     * @param slots    槽位映射表（键为槽位名，值为 {@link SPackCostume.Slot} 对象）
+     * @param rpgPlayer       观察者
+     * @param target          被观察的实体 UUID
+     * @param revision        外观修订号
+     * @param appearance      外观快照
+     * @param profileRevision 宿主配置修订号
+     * @param reset           是否重置模型本体
      */
-    public static void sendCostume(RPGPlayer rpgPlayer, UUID target, String suit, boolean suitHide, Map<String, SPackCostume.Slot> slots) {
-        sendPacketSync(rpgPlayer, MessageID.Server.COSTUME, DecodeType.NORMAL, new SPackCostume(target, suit, suitHide, slots));
+    public static void sendPlayerAppearance(RPGPlayer rpgPlayer, UUID target, long revision, PlayerAppearance appearance, long profileRevision, Boolean reset) {
+        sendPacketSync(rpgPlayer, MessageID.Server.PLAYER_APPEARANCE, DecodeType.NORMAL, new SPackPlayerAppearance(target, revision, appearance, profileRevision, reset));
     }
 
     /**

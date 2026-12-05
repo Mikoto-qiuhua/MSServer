@@ -18,6 +18,7 @@ import org.qiuhua.server.arcartx.core.config.model.EntityModelFolder;
 import org.qiuhua.server.arcartx.core.config.ui.folder.TipFolder;
 import org.qiuhua.server.arcartx.core.config.waypoint.WaypointFolder;
 import org.qiuhua.server.arcartx.core.keybind.ArcartXKeyBindRegistry;
+import org.qiuhua.server.arcartx.core.playerhost.PlayerHostProfiles;
 import org.qiuhua.server.arcartx.network.NetWorkManager;
 import org.qiuhua.server.arcartx.network.NetworkMessageSender;
 import org.qiuhua.server.arcartx.network.OutgoingPacketDispatcher;
@@ -50,6 +51,7 @@ public class ArcartX {
         ConfigManager.loadConfig("arcartx", "hologram_entity_heal_bar", new HologramEntityFolder());
         ConfigManager.loadConfig("arcartx", "hologram_location", new HologramLocationFolder());
         ConfigManager.loadConfig("arcartx", "waypoint", new WaypointFolder());
+        ConfigManager.loadConfig("arcartx", "player_host", new PlayerHostProfiles());
         new ArcartXListener();
         new NetWorkManager();
 
@@ -60,7 +62,6 @@ public class ArcartX {
             public void onPress(RPGPlayer rpgPlayer) {
                 if(rpgPlayer.isAdmin()){
                     ConfigManager.reloadAllConfig("arcartx");
-                    NetworkMessageSender.sendSettingReload(rpgPlayer);
                     NetworkMessageSender.sendResourceReload(rpgPlayer, false);
                     rpgPlayer.sendMessage("Arcartx 重载完成");
                 }

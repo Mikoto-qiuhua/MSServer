@@ -35,6 +35,7 @@ import org.qiuhua.server.arcartx.core.config.waypoint.WaypointData;
 import org.qiuhua.server.arcartx.core.config.waypoint.WaypointFolder;
 import org.qiuhua.server.arcartx.core.controller.ControllerRegistry;
 import org.qiuhua.server.arcartx.core.keybind.ArcartXKeyBindRegistry;
+import org.qiuhua.server.arcartx.core.playerhost.PlayerHostProfiles;
 import org.qiuhua.server.arcartx.core.ui.ArcartXUIRegistry;
 import org.qiuhua.server.base.config.ConfigManager;
 
@@ -163,6 +164,19 @@ public class SPackSettings implements ServerPacket{
 
     @SerializedName(value="model_link")
     private final Map<String, ModelLinkData> modelLink = new HashMap<>();
+
+
+    /**
+     * 玩家自定义宿主配置（服务端稀疏覆盖，客户端与模型 axmeta 合并）
+     */
+    @SerializedName(value="player_host_profiles")
+    private final Map<String, Map<String, Object>> playerHostProfiles = PlayerHostProfiles.profiles;
+
+    /**
+     * 宿主配置修订号
+     */
+    @SerializedName(value="player_host_registry_revision")
+    private final long playerHostRegistryRevision = PlayerHostProfiles.revision;
 
     /**
      * 是否重载客户端资源

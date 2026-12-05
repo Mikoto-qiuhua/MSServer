@@ -2,12 +2,17 @@ package org.qiuhua.server.module.player.ui;
 
 import net.minestom.server.entity.Player;
 import net.minestom.server.item.ItemStack;
+import net.minestom.server.item.enchant.Enchantment;
 import org.qiuhua.server.arcartx.core.ui.adapter.BasePacket;
 import org.qiuhua.server.base.config.IConfig;
 import org.qiuhua.server.arcartx.core.ui.ArcartXUIRegistry;
 import org.qiuhua.server.arcartx.core.ui.adapter.ArcartXUI;
 import org.qiuhua.server.arcartx.core.ui.adapter.CallBackType;
 import org.qiuhua.server.base.player.slot.AbstractSlotData;
+import org.qiuhua.server.module.attribute.AttributeManager;
+import org.qiuhua.server.module.attribute.ReadPattern;
+import org.qiuhua.server.module.enchantment.EnchantmentDefinition;
+import org.qiuhua.server.module.enchantment.EnchantmentManager;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.module.itemlib.ItemSerializer;
 import org.qiuhua.server.utils.FileUtils;
@@ -15,6 +20,7 @@ import org.qiuhua.server.utils.logger.MSLogger;
 import org.qiuhua.server.utils.yaml.file.YamlConfiguration;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -67,7 +73,9 @@ public class PlayerBackpackUi implements IConfig {
             //玩家没登入前不能执行
             if(!player.getLoginData().isLoginSuccessful()) return;
 
-            sendBaseInfoPacket(player);
+            sendSlotInfoPacket(player);
+            sendAttributesInfoPacket(player);
+            sendEnchantmentInfoPacket(player);
         });
 
         //回调函数 包处理
@@ -131,7 +139,7 @@ public class PlayerBackpackUi implements IConfig {
      *                  type 槽位类型
      * @param rpgPlayer
      */
-    private static void sendBaseInfoPacket(RPGPlayer rpgPlayer){
+    private static void sendSlotInfoPacket(RPGPlayer rpgPlayer){
         Map<String, Object> packet = new HashMap<>();
         rpgPlayer.getSlotDataMap().forEach((slotId, slotData) -> {
             Map<String, Object> map = new HashMap<>();
@@ -140,7 +148,7 @@ public class PlayerBackpackUi implements IConfig {
             map.put("type", slotData.getSlotDefinition().getSlotType());
             packet.put(slotId, map);
         });
-        arcartXUI.sendPacket(rpgPlayer, new BasePacket(200, "BaseInfoPacket", packet));
+        arcartXUI.sendPacket(rpgPlayer, new BasePacket(200, "SlotInfoPacket", packet));
     }
 
 
@@ -168,6 +176,67 @@ public class PlayerBackpackUi implements IConfig {
         arcartXUI.sendPacket(rpgPlayer, new BasePacket(200, "EquipSlotUpdatePacket", packet));
     }
 
+    /**
+     * 发送玩家的属性数据
+     * 数据结构
+     *      List
+     *          Map
+     *              attributeKey 属性key
+     *              amount 数值
+     *              percent 百分比值
+     *              total 合计结果
+     *              readPattern 计算方式
+     *              icon 文字图标
+     * @param rpgPlayer
+     */
+    private static void sendAttributesInfoPacket(RPGPlayer rpgPlayer){
+        List<Object> packet = new ArrayList<>();
+        AttributeManager.getAttributesDataConfigMap().forEach((attributeKey, attributeDataConfig) -> {
+            if(attributeDataConfig.isNoDisplay()){
+                return;
+            }
+            Map<String, Object> map = new HashMap<>();
+            map.put("total", rpgPlayer.getAttributeTotal(attributeKey));
+            map.put("amount", rpgPlayer.getAttributeAmount(attributeKey));
+            map.put("percent", rpgPlayer.getAttributePercent(attributeKey));
+            map.put("readPattern", attributeDataConfig.getReadPattern());
+            map.put("attributeKey", attributeKey);
+            map.put("icon", attributeDataConfig.getIcon());
+            packet.add(map);
+        });
+        arcartXUI.sendPacket(rpgPlayer, new BasePacket(200, "AttributesInfoPacket", packet));
+    }
+
+
+    /**
+     * 发送玩家当前的附魔数据
+     * 数据结构
+     *      List
+     *          Map
+     *              enchantmentKey 附魔的名称
+     *              level 当前附魔的等级
+     *              maxLevel 当前附魔的最大有效等级
+     *              icon 附魔的图标
+     *              description 附魔的描述
+     * @param rpgPlayer
+     */
+    private static void sendEnchantmentInfoPacket(RPGPlayer rpgPlayer){
+        List<Object> packet = new ArrayList<>();
+        rpgPlayer.getEnchantmentMap().forEach((enchantmentKey, level) -> {
+            EnchantmentDefinition enchantmentDefinition = EnchantmentManager.enchantments.get(enchantmentKey);
+            if(enchantmentDefinition == null) return;
+
+            Map<String, Object> map = new HashMap<>();
+            map.put("enchantmentKey", enchantmentKey);
+            map.put("level", level);
+            map.put("icon", enchantmentDefinition.getIcon());
+            map.put("description", enchantmentDefinition.getDescription());
+            map.put("maxLevel", enchantmentDefinition.getMaxLevel());
+            packet.add(map);
+        });
+        arcartXUI.sendPacket(rpgPlayer, new BasePacket(200, "EnchantmentInfoPacket", packet));
+    }
+
 
     /**
      * 控制槽位的交互
@@ -188,6 +257,8 @@ public class PlayerBackpackUi implements IConfig {
             if(itemStack != null){
                 rpgPlayer.getInventory().setCursorItem(itemStack);
                 sendEquipSlotUpdatePacket(rpgPlayer, slotData);
+                sendAttributesInfoPacket(rpgPlayer);
+                sendEnchantmentInfoPacket(rpgPlayer);
             }
             return;
         }
@@ -197,6 +268,8 @@ public class PlayerBackpackUi implements IConfig {
         //之前的物品设置到光标
         rpgPlayer.getInventory().setCursorItem(oldItem);
         sendEquipSlotUpdatePacket(rpgPlayer, slotData);
+        sendAttributesInfoPacket(rpgPlayer);
+        sendEnchantmentInfoPacket(rpgPlayer);
     }
 
 

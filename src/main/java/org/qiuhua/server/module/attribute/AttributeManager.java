@@ -40,7 +40,7 @@ public class AttributeManager {
      * 记录全部属性的配置
      */
     @Getter
-    private final static Map<String, AttributeDataConfig> attributesDataConfigMap = new HashMap<>();
+    private final static LinkedHashMap<String, AttributeDataConfig> attributesDataConfigMap = new LinkedHashMap<>();
 
     /**
      * 配置级映射顺序缓存，避免实体刷新时重复排序和输出循环警告。

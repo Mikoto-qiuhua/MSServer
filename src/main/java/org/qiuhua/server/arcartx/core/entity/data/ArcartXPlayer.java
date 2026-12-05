@@ -8,18 +8,22 @@ import net.minestom.server.entity.Entity;
 import net.minestom.server.item.ItemStack;
 import net.minestom.server.timer.Task;
 import net.minestom.server.timer.TaskSchedule;
-import org.apache.commons.math3.util.Pair;
 import org.jetbrains.annotations.Nullable;
 import org.qiuhua.server.arcartx.core.config.Setting;
 import org.qiuhua.server.arcartx.core.effect.data.EffectPosition;
 import org.qiuhua.server.arcartx.core.effect.data.WorldTextureBuilder;
+import org.qiuhua.server.arcartx.core.playerhost.PlayerAppearance;
+import org.qiuhua.server.arcartx.core.playerhost.PlayerHostBinding;
+import org.qiuhua.server.arcartx.core.playerhost.PlayerHostCostume;
+import org.qiuhua.server.arcartx.core.playerhost.PlayerHostHide;
+import org.qiuhua.server.arcartx.core.playerhost.PlayerHostProfiles;
+import org.qiuhua.server.arcartx.core.playerhost.PlayerHostValidation;
 import org.qiuhua.server.arcartx.event.player.PlayerAnimationPackChangeEvent;
-import org.qiuhua.server.arcartx.event.player.PlayerCostumeChangeEvent;
+import org.qiuhua.server.arcartx.event.player.PlayerAppearanceChangeEvent;
 import org.qiuhua.server.arcartx.event.player.PlayerModelUpdateEvent;
 import org.qiuhua.server.arcartx.event.player.PlayerVariantChangeEvent;
 import org.qiuhua.server.arcartx.network.encryptor.AESEncryptor;
 import org.qiuhua.server.arcartx.network.NetworkMessageSender;
-import org.qiuhua.server.arcartx.network.packet.server.SPackCostume;
 import org.qiuhua.server.arcartx.util.collections.CallBack;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.module.player.config.PlayerConfig;
@@ -27,6 +31,7 @@ import org.qiuhua.server.utils.TimeUtils;
 import org.qiuhua.server.utils.logger.MSLogger;
 
 import java.util.*;
+import java.util.function.Consumer;
 
 public class ArcartXPlayer extends ArcartXEntity{
 
@@ -90,14 +95,34 @@ public class ArcartXPlayer extends ArcartXEntity{
     @Getter
     private final Map<String, String> extraModels = new HashMap<>();
 
+    /**
+     * 玩家外观的唯一状态源
+     */
     @Getter
-    private String costumeSuit;
+    private PlayerAppearance appearance = PlayerAppearance.empty();
 
+    /**
+     * 外观修订号，用于客户端丢弃过期快照
+     */
     @Getter
-    private boolean costumeSuitHide;
+    private long appearanceRevision = 0L;
 
+    /**
+     * 临时试穿外观
+     */
+    @Nullable
+    private PlayerAppearance appearancePreview;
+
+    /**
+     * 客户端上报的能力列表
+     */
+    private Set<String> clientCapabilities = Collections.emptySet();
+
+    /**
+     * 客户端 Minecraft 版本
+     */
     @Getter
-    private final HashMap<CostumeSlot, Pair<String, Boolean>> costumeSlots = new HashMap<>();
+    private String clientMinecraftVersion = "";
 
     @Getter
     private PlayerModelVariant variant = PlayerModelVariant.DEFAULT_BBMODEL;
@@ -130,15 +155,27 @@ public class ArcartXPlayer extends ArcartXEntity{
      */
     @Override
     public void setModel(String modelID, double scale) {
+        setModel(modelID, scale, true);
+    }
+
+    /**
+     * 设置玩家模型
+     * @param modelID 模型ID
+     * @param scale 缩放比例
+     * @param reset 是否重置模型本体
+     */
+    @Override
+    public void setModel(String modelID, double scale, boolean reset) {
         PlayerModelUpdateEvent playerModelUpdateEvent = new PlayerModelUpdateEvent(rpgPlayer, modelID);
         MinecraftServer.getGlobalEventHandler().call(playerModelUpdateEvent);
         if(playerModelUpdateEvent.isCancelled()) return;
 
-        //调用父类方法
-        super.setModel(modelID, scale);
-        //更新本地变量
-        playerModel = modelID;
-        playerModelScale = scale;
+        commitAppearance(new PlayerAppearance.Builder(appearance)
+                .model(modelID)
+                .scale(scale)
+                .profileId("")
+                .clearSlots()
+                .build(), reset);
     }
 
     /**
@@ -146,11 +183,12 @@ public class ArcartXPlayer extends ArcartXEntity{
      */
     @Override
     public void removeModel() {
-        //调用父类方法
-        super.removeModel();
-        //重置本地变量
-        playerModel = "";
-        playerModelScale = 1.0;
+        commitAppearance(new PlayerAppearance.Builder(appearance)
+                .model("")
+                .scale(1.0)
+                .profileId("")
+                .clearSlots()
+                .build(), false);
     }
 
     /**
@@ -199,123 +237,270 @@ public class ArcartXPlayer extends ArcartXEntity{
     }
 
     /**
-     * 穿上整套装扮
+     * 设置为自定义玩家宿主。
      *
-     * @param modelID 套装模型 ID
-     * @param hide    是否隐藏原模型
+     * @param modelID   宿主模型 ID，必须与客户端资源一致
+     * @param profileID 服务端宿主配置 ID；只使用模型 axmeta 时填空字符串
+     * @param scale     模型缩放
+     * @return true 表示外观已提交
      */
-    public void equipSuit(String modelID, boolean hide) {
-        PlayerCostumeChangeEvent playerCostumeChangeEvent = new PlayerCostumeChangeEvent(rpgPlayer, PlayerCostumeChangeEvent.Type.EQUIP_SUIT, null, modelID, hide);
-        MinecraftServer.getGlobalEventHandler().call(playerCostumeChangeEvent);
-        if(playerCostumeChangeEvent.isCancelled()) return;
-
-        this.costumeSlots.clear();
-        this.costumeSuit = modelID;
-        this.costumeSuitHide = hide;
-        broadcastCostume();
-    }
-
-    /**
-     * 穿上整套装扮（默认隐藏）
-     *
-     * @param modelID 套装模型 ID
-     */
-    public void equipSuit(String modelID) {
-        equipSuit(modelID, true);
-    }
-
-    /**
-     * 穿戴单个部位
-     *
-     * @param slot    部位枚举
-     * @param modelID 模型 ID
-     * @param hide    是否隐藏原部位
-     */
-    public void equipCostume(CostumeSlot slot, String modelID, boolean hide) {
-        PlayerCostumeChangeEvent playerCostumeChangeEvent = new PlayerCostumeChangeEvent(rpgPlayer, PlayerCostumeChangeEvent.Type.EQUIP_SUIT, slot, modelID, hide);
-        MinecraftServer.getGlobalEventHandler().call(playerCostumeChangeEvent);
-        if(playerCostumeChangeEvent.isCancelled()) return;
-
-        this.costumeSuit = null;
-        this.costumeSlots.put(slot, new Pair<>(modelID, hide));
-        broadcastCostume();
-    }
-
-    /**
-     * 穿戴单个部位（默认不隐藏）
-     *
-     * @param slot    部位枚举
-     * @param modelID 模型 ID
-     */
-    public void equipCostume(CostumeSlot slot, String modelID) {
-        equipCostume(slot, modelID, false);
-    }
-
-    /**
-     * 移除单个部位装扮
-     *
-     * @param slot 部位枚举
-     */
-    public void removeCostume(CostumeSlot slot) {
-        PlayerCostumeChangeEvent playerCostumeChangeEvent = new PlayerCostumeChangeEvent(rpgPlayer, PlayerCostumeChangeEvent.Type.REMOVE_SLOT, slot, null, false);
-        MinecraftServer.getGlobalEventHandler().call(playerCostumeChangeEvent);
-        if(playerCostumeChangeEvent.isCancelled()) return;
-
-        this.costumeSuit = null;
-        this.costumeSlots.remove(slot);
-        broadcastCostume();
-    }
-
-    /**
-     * 清除所有装扮
-     */
-    public void clearCostume() {
-        PlayerCostumeChangeEvent playerCostumeChangeEvent = new PlayerCostumeChangeEvent(rpgPlayer, PlayerCostumeChangeEvent.Type.CLEAR, null, null, false);
-        MinecraftServer.getGlobalEventHandler().call(playerCostumeChangeEvent);
-        if(playerCostumeChangeEvent.isCancelled()) return;
-
-        this.costumeSuit = null;
-        this.costumeSlots.clear();
-        broadcastCostume();
-    }
-
-    /**
-     * 将装扮转换为 DTO，用于网络传输
-     * @return
-     */
-    private Map<String, SPackCostume.Slot> costumeSlotsDto() {
-        Map<String, SPackCostume.Slot> result = new LinkedHashMap<>();
-        for (Map.Entry<CostumeSlot, Pair<String, Boolean>> entry : this.costumeSlots.entrySet()) {
-            CostumeSlot slot = entry.getKey();
-            Pair<String, Boolean> v = entry.getValue();
-            result.put(slot.getId(), new SPackCostume.Slot(v.getFirst(), v.getSecond()));
+    public boolean setPlayerHost(String modelID, String profileID, double scale) {
+        if (modelID == null || modelID.isBlank()) {
+            MSLogger.error(rpgPlayer, "宿主模型 ID 不能为空");
+            return false;
         }
-        return result;
+        String profile = profileID == null ? "" : profileID;
+        if (!profile.isEmpty()) {
+            PlayerHostValidation.requireId(profile);
+            Map<String, Object> config = PlayerHostProfiles.profile(profile);
+            if (config == null) {
+                MSLogger.error(rpgPlayer, "玩家宿主配置不存在: {}", profile);
+                return false;
+            }
+            if (!modelID.equals(config.get("model"))) {
+                MSLogger.error(rpgPlayer, "玩家宿主配置与模型不匹配: {}", profile);
+                return false;
+            }
+        }
+        return commitAppearance(new PlayerAppearance.Builder(appearance)
+                .model(modelID)
+                .scale(scale)
+                .variant(PlayerAppearance.VARIANT_DEFAULT)
+                .profileId(profile)
+                .build(), true);
     }
 
     /**
-     * 广播装扮给所有可见玩家
+     * 使用模型 axmeta 中的宿主配置设置自定义玩家宿主。
+     *
+     * @param modelID 宿主模型 ID
+     * @return true 表示外观已提交
      */
-    private void broadcastCostume() {
-        Map<String, SPackCostume.Slot> dto = costumeSlotsDto();
-        NetworkMessageSender.sendCostume(rpgPlayer, getUuid(), costumeSuit, costumeSuitHide, dto);
-        //对所有能看到该实体的玩家执行操作
+    public boolean setPlayerHost(String modelID) {
+        return setPlayerHost(modelID, "", 1.0);
+    }
+
+    /**
+     * 穿戴宿主时装（mapped，同名骨绑定）。
+     *
+     * @param slotID  槽位 ID
+     * @param modelID 时装模型 ID
+     * @return true 表示外观已提交
+     */
+    public boolean equipCostume(String slotID, String modelID) {
+        return equipCostume(slotID, modelID, new PlayerHostBinding(), null);
+    }
+
+    /**
+     * 穿戴宿主时装，使用指定绑定方式。
+     *
+     * @param slotID  槽位 ID
+     * @param modelID 时装模型 ID
+     * @param binding 绑定方式
+     * @return true 表示外观已提交
+     */
+    public boolean equipCostume(String slotID, String modelID, PlayerHostBinding binding) {
+        return equipCostume(slotID, modelID, binding, null);
+    }
+
+    /**
+     * 穿戴宿主时装，使用指定绑定方式和隐藏配置。
+     *
+     * @param slotID  槽位 ID
+     * @param modelID 时装模型 ID
+     * @param binding 绑定方式
+     * @param hide    穿戴后需要隐藏的宿主几何，可为空
+     * @return true 表示外观已提交
+     */
+    public boolean equipCostume(String slotID, String modelID, PlayerHostBinding binding, PlayerHostHide hide) {
+        return equipCostume(slotID, new PlayerHostCostume(modelID, binding, hide, null));
+    }
+
+    /**
+     * 穿戴一个已构造好的宿主时装槽位。
+     *
+     * @param slotID  槽位 ID
+     * @param costume 时装数据
+     * @return true 表示外观已提交
+     */
+    public boolean equipCostume(String slotID, PlayerHostCostume costume) {
+        PlayerHostValidation.requireId(slotID);
+        return commitAppearance(new PlayerAppearance.Builder(appearance)
+                .putSlot(slotID, costume)
+                .build(), null);
+    }
+
+    /**
+     * 移除指定宿主时装槽位。
+     *
+     * @param slotID 槽位 ID
+     * @return true 表示外观已提交
+     */
+    public boolean removeCostume(String slotID) {
+        PlayerHostValidation.requireId(slotID);
+        if (!appearance.getSlots().containsKey(slotID)) {
+            return false;
+        }
+        return commitAppearance(new PlayerAppearance.Builder(appearance)
+                .removeSlot(slotID)
+                .build(), null);
+    }
+
+    /**
+     * 清除所有宿主时装槽位。
+     *
+     * @return true 表示外观已提交
+     */
+    public boolean clearCostume() {
+        if (appearance.getSlots().isEmpty()) {
+            return false;
+        }
+        return commitAppearance(new PlayerAppearance.Builder(appearance)
+                .clearSlots()
+                .build(), null);
+    }
+
+    /**
+     * 在一次回调中批量修改外观，回调结束后统一提交与广播。
+     *
+     * @param updater 外观编辑器回调
+     * @return true 表示外观已提交
+     */
+    public boolean updateAppearance(Consumer<PlayerAppearance.Builder> updater) {
+        PlayerAppearance.Builder builder = new PlayerAppearance.Builder(appearance);
+        updater.accept(builder);
+        return commitAppearance(builder.build(), null);
+    }
+
+    /**
+     * 提交外观：校验、事件、状态同步和广播。
+     *
+     * @param next  新外观快照
+     * @param reset 是否要求客户端重置模型本体
+     * @return true 表示外观已提交
+     */
+    public boolean commitAppearance(PlayerAppearance next, Boolean reset) {
+        if (!next.getProfileId().isEmpty()) {
+            Map<String, Object> config = PlayerHostProfiles.profile(next.getProfileId());
+            if (config == null) {
+                MSLogger.error(rpgPlayer, "玩家宿主配置不存在: {}", next.getProfileId());
+                return false;
+            }
+            if (!Objects.equals(config.get("model"), next.getModel())) {
+                MSLogger.error(rpgPlayer, "玩家宿主配置不存在: {}", next.getProfileId());
+                return false;
+            }
+        }
+
+        PlayerAppearanceChangeEvent event = new PlayerAppearanceChangeEvent(rpgPlayer, appearance, next);
+        MinecraftServer.getGlobalEventHandler().call(event);
+        if (event.isCancelled()) {
+            return false;
+        }
+
+        //普通外观提交会中断临时试穿
+        if (appearancePreview != null) {
+            appearancePreview = null;
+            if (tryModelTask != null) {
+                tryModelTask.cancel();
+                tryModelTask = null;
+            }
+        }
+
+        this.appearance = next;
+        this.appearanceRevision++;
+        this.playerModel = next.getModel();
+        this.playerModelScale = next.getScale();
+        this.variant = PlayerModelVariant.valueOf(next.getVariant());
+        this.animationPackId = next.getPackId();
+        // 同步父类模型字段，保证 getModel()/碰撞箱等读取到最新值
+        super.setModel(next.getModel());
+        setScale(next.getScale());
+
+        broadcastAppearance(reset);
+        return true;
+    }
+
+    /**
+     * 向自己与所有观察者广播当前外观。
+     *
+     * @param reset 是否要求客户端重置模型本体
+     */
+    private void broadcastAppearance(Boolean reset) {
+        sendAppearanceTo(rpgPlayer, reset);
         rpgPlayer.getViewers().forEach(viewer -> {
-            RPGPlayer rpgPlayerViewer = (RPGPlayer) viewer;
-            NetworkMessageSender.sendCostume(rpgPlayerViewer, getUuid(), costumeSuit, costumeSuitHide, dto);
+            if (viewer instanceof RPGPlayer rpgPlayerViewer) {
+                sendAppearanceTo(rpgPlayerViewer, reset);
+            }
         });
     }
 
     /**
-     * 模型变体
+     * 向指定观察者发送当前外观。
+     *
+     * @param target 观察者
      */
-    private void broadcastVariant() {
-        NetworkMessageSender.sendPlayerVariant(rpgPlayer, getUuid(), variant.name());
-        //对所有能看到该实体的玩家执行操作
+    public void sendAppearanceTo(RPGPlayer target) {
+        sendAppearanceTo(target, null);
+    }
+
+    /**
+     * 按观察者能力选择完整外观包或基础模型包。
+     */
+    private void sendAppearanceTo(RPGPlayer target, Boolean reset) {
+        ArcartXPlayer recipient = target == rpgPlayer ? this : target.getArcartXEntity();
+        PlayerAppearance displayed = appearancePreview != null ? appearancePreview : appearance;
+        if (recipient == null || !recipient.supportsCustomPlayerHost()) {
+            NetworkMessageSender.setEntityModel(target, getUuid(), displayed.getModel(), displayed.getScale());
+            return;
+        }
+        PlayerAppearance projection = recipient.supportsCapability(PlayerHostValidation.CAP_COSTUME_RENDER_ROOTS)
+                ? displayed
+                : displayed.withoutRenderRoots();
+        NetworkMessageSender.sendPlayerAppearance(target, getUuid(), appearanceRevision,
+                projection, PlayerHostProfiles.revision, reset);
+    }
+
+    /**
+     * 宿主配置重载后，向所有观察者重发当前外观。
+     */
+    public void syncAppearanceProfiles() {
+        sendAppearanceTo(rpgPlayer);
         rpgPlayer.getViewers().forEach(viewer -> {
-            RPGPlayer rpgPlayerViewer = (RPGPlayer) viewer;
-            NetworkMessageSender.sendPlayerVariant(rpgPlayerViewer, getUuid(), variant.name());
+            if (viewer instanceof RPGPlayer rpgPlayerViewer) {
+                sendAppearanceTo(rpgPlayerViewer);
+            }
         });
+    }
+
+    /**
+     * 客户端是否支持自定义玩家宿主协议。
+     *
+     * @return true 表示可以向该客户端发送完整外观包
+     */
+    public boolean supportsCustomPlayerHost() {
+        return supportsCapability(PlayerHostValidation.CAP_CUSTOM_PLAYER_HOST);
+    }
+
+    /**
+     * 客户端是否上报了指定能力。
+     *
+     * @param capability 能力名称
+     * @return true 表示客户端支持该能力
+     */
+    public boolean supportsCapability(String capability) {
+        return clientCapabilities.contains(capability);
+    }
+
+    /**
+     * 保存客户端握手阶段上报的能力。
+     *
+     * @param capabilities     客户端能力列表
+     * @param minecraftVersion 客户端 Minecraft 版本
+     */
+    public void setClientCapabilities(Collection<String> capabilities, String minecraftVersion) {
+        this.clientCapabilities = Set.copyOf(capabilities);
+        this.clientMinecraftVersion = minecraftVersion == null ? "" : minecraftVersion;
     }
 
     /**
@@ -328,9 +513,13 @@ public class ArcartXPlayer extends ArcartXEntity{
         MinecraftServer.getGlobalEventHandler().call(playerVariantChangeEvent);
         if(playerVariantChangeEvent.isCancelled()) return;
 
-        this.variant = PlayerModelVariant.DEFAULT_BBMODEL;
-        this.setModel("__default_player__", scale);
-        broadcastVariant();
+        commitAppearance(new PlayerAppearance.Builder(appearance)
+                .model(PlayerAppearance.DEFAULT_PLAYER_MODEL)
+                .scale(scale)
+                .variant(PlayerAppearance.VARIANT_DEFAULT)
+                .profileId("")
+                .clearSlots()
+                .build(), true);
     }
 
     /**
@@ -351,9 +540,13 @@ public class ArcartXPlayer extends ArcartXEntity{
         MinecraftServer.getGlobalEventHandler().call(playerVariantChangeEvent);
         if(playerVariantChangeEvent.isCancelled()) return;
 
-        this.variant = PlayerModelVariant.CUSTOM_BBMODEL;
-        this.setModel(modelID, scale);
-        broadcastVariant();
+        commitAppearance(new PlayerAppearance.Builder(appearance)
+                .model(modelID)
+                .scale(scale)
+                .variant(PlayerAppearance.VARIANT_CUSTOM)
+                .profileId("")
+                .clearSlots()
+                .build(), true);
     }
 
     /**
@@ -366,18 +559,6 @@ public class ArcartXPlayer extends ArcartXEntity{
     }
 
     /**
-     * 动画包
-     */
-    private void broadcastAnimationPack() {
-        NetworkMessageSender.sendAnimationPack(rpgPlayer, getUuid(), animationPackId);
-        //对所有能看到该实体的玩家执行操作
-        rpgPlayer.getViewers().forEach(viewer -> {
-            RPGPlayer rpgPlayerViewer = (RPGPlayer) viewer;
-            NetworkMessageSender.sendAnimationPack(rpgPlayerViewer, getUuid(), animationPackId);
-        });
-    }
-
-    /**
      * 设置动画包
      *
      * @param packId 动画包 ID
@@ -385,8 +566,11 @@ public class ArcartXPlayer extends ArcartXEntity{
     public void setAnimationPack(String packId) {
         PlayerAnimationPackChangeEvent playerAnimationPackChangeEvent = new PlayerAnimationPackChangeEvent(rpgPlayer, packId);
         MinecraftServer.getGlobalEventHandler().call(playerAnimationPackChangeEvent);
-        this.animationPackId = packId;
-        broadcastAnimationPack();
+        if(playerAnimationPackChangeEvent.isCancelled()) return;
+
+        commitAppearance(new PlayerAppearance.Builder(appearance)
+                .packId(packId)
+                .build(), null);
     }
 
     /**
@@ -395,8 +579,11 @@ public class ArcartXPlayer extends ArcartXEntity{
     public void clearAnimationPack() {
         PlayerAnimationPackChangeEvent playerAnimationPackChangeEvent = new PlayerAnimationPackChangeEvent(rpgPlayer, "");
         MinecraftServer.getGlobalEventHandler().call(playerAnimationPackChangeEvent);
-        this.animationPackId = "";
-        broadcastAnimationPack();
+        if(playerAnimationPackChangeEvent.isCancelled()) return;
+
+        commitAppearance(new PlayerAppearance.Builder(appearance)
+                .packId("")
+                .build(), null);
         MSLogger.debug("清除动作包");
     }
 
@@ -429,7 +616,7 @@ public class ArcartXPlayer extends ArcartXEntity{
      */
     @Override
     protected void sendModelOnStartSeenBy(RPGPlayer target) {
-        NetworkMessageSender.setEntityModel(target, getUuid(), this.playerModel, this.playerModelScale);
+        sendAppearanceTo(target);
     }
 
     /**
@@ -452,14 +639,7 @@ public class ArcartXPlayer extends ArcartXEntity{
             NetworkMessageSender.sendAddExtraModel(target, uuid, entry.getKey(), entry.getValue());
         }
 
-        //装扮：空状态也要发送，确保观察者清除旧套装/分槽时装
-        NetworkMessageSender.sendCostume(target, uuid, this.costumeSuit, this.costumeSuitHide, costumeSlotsDto());
-
-        //变体：默认变体也要发送
-        NetworkMessageSender.sendPlayerVariant(target, uuid, this.variant.name());
-
-        //动画包：空动画包也要发送
-        NetworkMessageSender.sendAnimationPack(target, uuid, this.animationPackId);
+        //完整外观由父类通过 sendModelOnStartSeenBy 发送
 
         //飞行状态
         NetworkMessageSender.sendFlyingState(target, uuid, rpgPlayer.isFlying());
@@ -499,19 +679,33 @@ public class ArcartXPlayer extends ArcartXEntity{
      * 尝试使用模型（临时）
      * @param modelID 模型ID
      * @param scale 缩放比例
-     * @param time 持续时间（毫秒）
+     * @param time 持续时间（秒）
      */
     public void tryModel(String modelID, double scale, long time) {
-        // 设置临时模型
-        setModel(modelID, scale);
-        Task tryModelTask = this.tryModelTask;
-        if(tryModelTask != null){
-            tryModelTask.cancel();
+        Task running = this.tryModelTask;
+        if(running != null){
+            running.cancel();
         }
+
+        PlayerAppearance preview = new PlayerAppearance.Builder(PlayerAppearance.empty())
+                .model(modelID)
+                .scale(scale)
+                .variant(PlayerAppearance.VARIANT_CUSTOM)
+                .build();
+        this.appearancePreview = preview;
+        this.appearanceRevision++;
+        super.setModel(preview.getModel());
+        setScale(preview.getScale());
+        broadcastAppearance(true);
 
         this.tryModelTask = rpgPlayer.scheduler().
                 buildTask(()->{
-                    setModel(playerModel, playerModelScale);
+                    this.appearancePreview = null;
+                    this.appearanceRevision++;
+                    super.setModel(appearance.getModel());
+                    setScale(appearance.getScale());
+                    broadcastAppearance(true);
+                    this.tryModelTask = null;
                 })
                 .delay(TaskSchedule.seconds(time))
                 .schedule();

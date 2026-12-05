@@ -50,10 +50,19 @@ public class AttributeDataConfig {
     @Getter
     private Double min = null;
 
+
+    /**
+     * 是否不发送给玩家展示这个属性
+     */
+    @Getter
+    private final boolean noDisplay;
+
+
     public AttributeDataConfig(ConfigurationSection config, String attributeKey){
         this.attributeKey = attributeKey;
         this.icon = config.getString("icon", "");
         this.readPattern = ReadPattern.valueOf(config.getString("read_pattern", "DEFAULT").toUpperCase());
+        this.noDisplay = config.getBoolean("noDisplay", false);
         if(config.contains("max")){
             this.max = config.getDouble("max");
         }
