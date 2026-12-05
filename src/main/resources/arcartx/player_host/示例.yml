@@ -1,0 +1,50 @@
+# 自定义玩家宿主示例配置
+# 目录：arcartx/player_host
+# 服务端配置只描述骨骼归属、附件定位器和时装槽位，模型与时装资源仍需放在客户端。
+root:
+  example_hero:
+    schema: 1
+    model: "player/example_hero"
+    # 身体分部：不能写 OTHER，同一骨骼不能重复归属
+    parts:
+      HEAD: [skull, hair_base]
+      BODY: [torso, arm_l, arm_r]
+      LEGS: [leg_l, leg_r]
+      FEET: [boot_l, boot_r]
+    # 语义骨骼：只作为标识，头部视角需要模型动画使用 ax.head_pitch / ax.head_yaw
+    semantic_bones:
+      head: skull
+      body: torso
+      left_arm: arm_l
+      right_arm: arm_r
+      left_leg: leg_l
+      right_leg: leg_r
+    # 手持物与鞘翅锚点；整体 elytra 不能与 elytra_left/elytra_right 混用
+    locators:
+      left_hand:
+        bone: arm_l
+        locator: grip_l
+      right_hand:
+        bone: arm_r
+        locator: grip_r
+      elytra:
+        bone: torso
+        locator: wings
+    # 动态时装槽位，最多 64 个；order 决定界面排序
+    slots:
+      hair:
+        label: "头发"
+        order: 10
+        default_hide:
+          bones: [hair_base]
+      face:
+        label: "脸"
+        order: 20
+      clothes:
+        label: "衣服"
+        order: 30
+        default_hide:
+          parts: [BODY]
+      decoration:
+        label: "装饰"
+        order: 40
