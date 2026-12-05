@@ -91,6 +91,7 @@ public class NetworkMessageSender {
 
     /**
      * 发送客户端设置（初始）
+     * <p>同步序列化并入队，确保设置包先于实体外观包到达客户端。</p>
      *
      * @param rpgPlayer 目标玩家
      */
@@ -100,6 +101,7 @@ public class NetworkMessageSender {
 
     /**
      * 发送客户端设置重载
+     * <p>同步序列化并入队，保证重载后的宿主配置先于外观包下发。</p>
      *
      * @param rpgPlayer 目标玩家
      */

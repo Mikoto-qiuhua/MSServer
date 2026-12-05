@@ -1,2083 +1,3329 @@
+diff --git a/player-host-migration.patch b/player-host-migration.patch
+index e1919a6..e69de29 100644
+--- a/player-host-migration.patch
++++ b/player-host-migration.patch
+@@ -1,2083 +0,0 @@
+-diff --git a/src/main/java/org/qiuhua/server/arcartx/ArcartX.java b/src/main/java/org/qiuhua/server/arcartx/ArcartX.java
+-index 21ccd2a..c112fbc 100644
+---- a/src/main/java/org/qiuhua/server/arcartx/ArcartX.java
+-+++ b/src/main/java/org/qiuhua/server/arcartx/ArcartX.java
+-@@ -18,6 +18,7 @@ import org.qiuhua.server.arcartx.core.config.model.EntityModelFolder;
+- import org.qiuhua.server.arcartx.core.config.ui.folder.TipFolder;
+- import org.qiuhua.server.arcartx.core.config.waypoint.WaypointFolder;
+- import org.qiuhua.server.arcartx.core.keybind.ArcartXKeyBindRegistry;
+-+import org.qiuhua.server.arcartx.core.playerhost.PlayerHostProfiles;
+- import org.qiuhua.server.arcartx.network.NetWorkManager;
+- import org.qiuhua.server.arcartx.network.NetworkMessageSender;
+- import org.qiuhua.server.arcartx.network.OutgoingPacketDispatcher;
+-@@ -50,6 +51,7 @@ public class ArcartX {
+-         ConfigManager.loadConfig("arcartx", "hologram_entity_heal_bar", new HologramEntityFolder());
+-         ConfigManager.loadConfig("arcartx", "hologram_location", new HologramLocationFolder());
+-         ConfigManager.loadConfig("arcartx", "waypoint", new WaypointFolder());
+-+        ConfigManager.loadConfig("arcartx", "player_host", new PlayerHostProfiles());
+-         new ArcartXListener();
+-         new NetWorkManager();
+- 
+-@@ -59,8 +61,8 @@ public class ArcartX {
+-             @Override
+-             public void onPress(RPGPlayer rpgPlayer) {
+-                 if(rpgPlayer.isAdmin()){
+-+                    //reload 内部会同步所有玩家的宿主配置与外观
+-                     ConfigManager.reloadAllConfig("arcartx");
+--                    NetworkMessageSender.sendSettingReload(rpgPlayer);
+-                     NetworkMessageSender.sendResourceReload(rpgPlayer, false);
+-                     rpgPlayer.sendMessage("Arcartx 重载完成");
+-                 }
+-diff --git a/src/main/java/org/qiuhua/server/arcartx/core/entity/data/ArcartXPlayer.java b/src/main/java/org/qiuhua/server/arcartx/core/entity/data/ArcartXPlayer.java
+-index 5a90c16..6e8bf5a 100644
+---- a/src/main/java/org/qiuhua/server/arcartx/core/entity/data/ArcartXPlayer.java
+-+++ b/src/main/java/org/qiuhua/server/arcartx/core/entity/data/ArcartXPlayer.java
+-@@ -8,18 +8,22 @@ import net.minestom.server.entity.Entity;
+- import net.minestom.server.item.ItemStack;
+- import net.minestom.server.timer.Task;
+- import net.minestom.server.timer.TaskSchedule;
+--import org.apache.commons.math3.util.Pair;
+- import org.jetbrains.annotations.Nullable;
+- import org.qiuhua.server.arcartx.core.config.Setting;
+- import org.qiuhua.server.arcartx.core.effect.data.EffectPosition;
+- import org.qiuhua.server.arcartx.core.effect.data.WorldTextureBuilder;
+-+import org.qiuhua.server.arcartx.core.playerhost.PlayerAppearance;
+-+import org.qiuhua.server.arcartx.core.playerhost.PlayerHostBinding;
+-+import org.qiuhua.server.arcartx.core.playerhost.PlayerHostCostume;
+-+import org.qiuhua.server.arcartx.core.playerhost.PlayerHostHide;
+-+import org.qiuhua.server.arcartx.core.playerhost.PlayerHostProfiles;
+-+import org.qiuhua.server.arcartx.core.playerhost.PlayerHostValidation;
+- import org.qiuhua.server.arcartx.event.player.PlayerAnimationPackChangeEvent;
+--import org.qiuhua.server.arcartx.event.player.PlayerCostumeChangeEvent;
+-+import org.qiuhua.server.arcartx.event.player.PlayerAppearanceChangeEvent;
+- import org.qiuhua.server.arcartx.event.player.PlayerModelUpdateEvent;
+- import org.qiuhua.server.arcartx.event.player.PlayerVariantChangeEvent;
+- import org.qiuhua.server.arcartx.network.encryptor.AESEncryptor;
+- import org.qiuhua.server.arcartx.network.NetworkMessageSender;
+--import org.qiuhua.server.arcartx.network.packet.server.SPackCostume;
+- import org.qiuhua.server.arcartx.util.collections.CallBack;
+- import org.qiuhua.server.module.player.RPGPlayer;
+- import org.qiuhua.server.module.player.config.PlayerConfig;
+-@@ -27,6 +31,7 @@ import org.qiuhua.server.utils.TimeUtils;
+- import org.qiuhua.server.utils.logger.MSLogger;
+- 
+- import java.util.*;
+-+import java.util.function.Consumer;
+- 
+- public class ArcartXPlayer extends ArcartXEntity{
+- 
+-@@ -90,14 +95,34 @@ public class ArcartXPlayer extends ArcartXEntity{
+-     @Getter
+-     private final Map<String, String> extraModels = new HashMap<>();
+- 
+-+    /**
+-+     * 玩家外观的唯一状态源
+-+     */
+-     @Getter
+--    private String costumeSuit;
+-+    private PlayerAppearance appearance = PlayerAppearance.empty();
+- 
+-+    /**
+-+     * 外观修订号，用于客户端丢弃过期快照
+-+     */
+-     @Getter
+--    private boolean costumeSuitHide;
+-+    private long appearanceRevision = 0L;
+-+
+-+    /**
+-+     * 临时试穿外观
+-+     */
+-+    @Nullable
+-+    private PlayerAppearance appearancePreview;
+-+
+-+    /**
+-+     * 客户端上报的能力列表
+-+     */
+-+    private volatile Set<String> clientCapabilities = Collections.emptySet();
+- 
+-+    /**
+-+     * 客户端 Minecraft 版本
+-+     */
+-     @Getter
+--    private final HashMap<CostumeSlot, Pair<String, Boolean>> costumeSlots = new HashMap<>();
+-+    private String clientMinecraftVersion = "";
+- 
+-     @Getter
+-     private PlayerModelVariant variant = PlayerModelVariant.DEFAULT_BBMODEL;
+-@@ -130,15 +155,27 @@ public class ArcartXPlayer extends ArcartXEntity{
+-      */
+-     @Override
+-     public void setModel(String modelID, double scale) {
+-+        setModel(modelID, scale, true);
+-+    }
+-+
+-+    /**
+-+     * 设置玩家模型
+-+     * @param modelID 模型ID
+-+     * @param scale 缩放比例
+-+     * @param reset 是否重置模型本体
+-+     */
+-+    @Override
+-+    public void setModel(String modelID, double scale, boolean reset) {
+-         PlayerModelUpdateEvent playerModelUpdateEvent = new PlayerModelUpdateEvent(rpgPlayer, modelID);
+-         MinecraftServer.getGlobalEventHandler().call(playerModelUpdateEvent);
+-         if(playerModelUpdateEvent.isCancelled()) return;
+- 
+--        //调用父类方法
+--        super.setModel(modelID, scale);
+--        //更新本地变量
+--        playerModel = modelID;
+--        playerModelScale = scale;
+-+        commitAppearance(new PlayerAppearance.Builder(appearance)
+-+                .model(modelID)
+-+                .scale(scale)
+-+                .profileId("")
+-+                .clearSlots()
+-+                .build(), reset);
+-     }
+- 
+-     /**
+-@@ -146,11 +183,12 @@ public class ArcartXPlayer extends ArcartXEntity{
+-      */
+-     @Override
+-     public void removeModel() {
+--        //调用父类方法
+--        super.removeModel();
+--        //重置本地变量
+--        playerModel = "";
+--        playerModelScale = 1.0;
+-+        commitAppearance(new PlayerAppearance.Builder(appearance)
+-+                .model("")
+-+                .scale(1.0)
+-+                .profileId("")
+-+                .clearSlots()
+-+                .build(), false);
+-     }
+- 
+-     /**
+-@@ -199,123 +237,194 @@ public class ArcartXPlayer extends ArcartXEntity{
+-     }
+- 
+-     /**
+--     * 穿上整套装扮
+-+     * 设置为自定义玩家宿主。
+-      *
+--     * @param modelID 套装模型 ID
+--     * @param hide    是否隐藏原模型
+-+     * @param modelID   宿主模型 ID，必须与客户端资源一致
+-+     * @param profileID 服务端宿主配置 ID；只使用模型 axmeta 时填空字符串
+-+     * @param scale     模型缩放
+-      */
+--    public void equipSuit(String modelID, boolean hide) {
+--        PlayerCostumeChangeEvent playerCostumeChangeEvent = new PlayerCostumeChangeEvent(rpgPlayer, PlayerCostumeChangeEvent.Type.EQUIP_SUIT, null, modelID, hide);
+--        MinecraftServer.getGlobalEventHandler().call(playerCostumeChangeEvent);
+--        if(playerCostumeChangeEvent.isCancelled()) return;
+-+    public boolean setPlayerHost(String modelID, String profileID, double scale) {
+-+        if (modelID == null || modelID.isBlank()) {
+-+            throw new IllegalArgumentException("宿主模型 ID 不能为空");
+-+        }
+-+        String profile = profileID == null ? "" : profileID;
+-+        if (!profile.isEmpty()) {
+-+            PlayerHostValidation.requireId(profile);
+-+            Map<String, Object> config = PlayerHostProfiles.profile(profile);
+-+            if (config == null) {
+-+                throw new IllegalArgumentException("玩家宿主配置不存在: " + profile);
+-+            }
+-+            if (!modelID.equals(config.get("model"))) {
+-+                throw new IllegalArgumentException("玩家宿主配置与模型不匹配: " + profile);
+-+            }
+-+        }
+-+        return commitAppearance(new PlayerAppearance.Builder(appearance)
+-+                .model(modelID)
+-+                .scale(scale)
+-+                .variant(PlayerAppearance.VARIANT_DEFAULT)
+-+                .profileId(profile)
+-+                .build(), true);
+-+    }
+- 
+--        this.costumeSlots.clear();
+--        this.costumeSuit = modelID;
+--        this.costumeSuitHide = hide;
+--        broadcastCostume();
+-+    public boolean setPlayerHost(String modelID) {
+-+        return setPlayerHost(modelID, "", 1.0);
+-     }
+- 
+-     /**
+--     * 穿上整套装扮（默认隐藏）
+--     *
+--     * @param modelID 套装模型 ID
+-+     * 穿戴宿主时装（mapped，同名骨绑定）。
+-      */
+--    public void equipSuit(String modelID) {
+--        equipSuit(modelID, true);
+-+    public boolean equipCostume(String slotID, String modelID) {
+-+        return equipCostume(slotID, modelID, new PlayerHostBinding(), null);
+-     }
+- 
+--    /**
+--     * 穿戴单个部位
+--     *
+--     * @param slot    部位枚举
+--     * @param modelID 模型 ID
+--     * @param hide    是否隐藏原部位
+--     */
+--    public void equipCostume(CostumeSlot slot, String modelID, boolean hide) {
+--        PlayerCostumeChangeEvent playerCostumeChangeEvent = new PlayerCostumeChangeEvent(rpgPlayer, PlayerCostumeChangeEvent.Type.EQUIP_SUIT, slot, modelID, hide);
+--        MinecraftServer.getGlobalEventHandler().call(playerCostumeChangeEvent);
+--        if(playerCostumeChangeEvent.isCancelled()) return;
+-+    public boolean equipCostume(String slotID, String modelID, PlayerHostBinding binding) {
+-+        return equipCostume(slotID, modelID, binding, null);
+-+    }
+- 
+--        this.costumeSuit = null;
+--        this.costumeSlots.put(slot, new Pair<>(modelID, hide));
+--        broadcastCostume();
+-+    public boolean equipCostume(String slotID, String modelID, PlayerHostBinding binding, PlayerHostHide hide) {
+-+        return equipCostume(slotID, new PlayerHostCostume(modelID, binding, hide, null));
+-+    }
+-+
+-+    public boolean equipCostume(String slotID, PlayerHostCostume costume) {
+-+        PlayerHostValidation.requireId(slotID);
+-+        return commitAppearance(new PlayerAppearance.Builder(appearance)
+-+                .putSlot(slotID, costume)
+-+                .build(), null);
+-     }
+- 
+-     /**
+--     * 穿戴单个部位（默认不隐藏）
+--     *
+--     * @param slot    部位枚举
+--     * @param modelID 模型 ID
+-+     * 移除指定宿主时装槽位。
+-      */
+--    public void equipCostume(CostumeSlot slot, String modelID) {
+--        equipCostume(slot, modelID, false);
+-+    public boolean removeCostume(String slotID) {
+-+        PlayerHostValidation.requireId(slotID);
+-+        if (!appearance.getSlots().containsKey(slotID)) {
+-+            return false;
+-+        }
+-+        return commitAppearance(new PlayerAppearance.Builder(appearance)
+-+                .removeSlot(slotID)
+-+                .build(), null);
+-     }
+- 
+-     /**
+--     * 移除单个部位装扮
+--     *
+--     * @param slot 部位枚举
+-+     * 清除所有宿主时装槽位。
+-      */
+--    public void removeCostume(CostumeSlot slot) {
+--        PlayerCostumeChangeEvent playerCostumeChangeEvent = new PlayerCostumeChangeEvent(rpgPlayer, PlayerCostumeChangeEvent.Type.REMOVE_SLOT, slot, null, false);
+--        MinecraftServer.getGlobalEventHandler().call(playerCostumeChangeEvent);
+--        if(playerCostumeChangeEvent.isCancelled()) return;
+-+    public boolean clearCostume() {
+-+        if (appearance.getSlots().isEmpty()) {
+-+            return false;
+-+        }
+-+        return commitAppearance(new PlayerAppearance.Builder(appearance)
+-+                .clearSlots()
+-+                .build(), null);
+-+    }
+- 
+--        this.costumeSuit = null;
+--        this.costumeSlots.remove(slot);
+--        broadcastCostume();
+-+    /**
+-+     * 在一次回调中批量修改外观，回调结束后统一提交与广播。
+-+     */
+-+    public boolean updateAppearance(Consumer<PlayerAppearance.Builder> updater) {
+-+        PlayerAppearance.Builder builder = new PlayerAppearance.Builder(appearance);
+-+        updater.accept(builder);
+-+        return commitAppearance(builder.build(), null);
+-     }
+- 
+-     /**
+--     * 清除所有装扮
+-+     * 提交外观：校验、事件、状态同步和广播。
+-      */
+--    public void clearCostume() {
+--        PlayerCostumeChangeEvent playerCostumeChangeEvent = new PlayerCostumeChangeEvent(rpgPlayer, PlayerCostumeChangeEvent.Type.CLEAR, null, null, false);
+--        MinecraftServer.getGlobalEventHandler().call(playerCostumeChangeEvent);
+--        if(playerCostumeChangeEvent.isCancelled()) return;
+-+    public boolean commitAppearance(PlayerAppearance next, Boolean reset) {
+-+        if (!next.getProfileId().isEmpty()) {
+-+            Map<String, Object> config = PlayerHostProfiles.profile(next.getProfileId());
+-+            if (config == null) {
+-+                throw new IllegalArgumentException("玩家宿主配置不存在: " + next.getProfileId());
+-+            }
+-+            if (!Objects.equals(config.get("model"), next.getModel())) {
+-+                throw new IllegalArgumentException("玩家宿主配置与模型不匹配: " + next.getProfileId());
+-+            }
+-+        }
+-+
+-+        PlayerAppearanceChangeEvent event = new PlayerAppearanceChangeEvent(rpgPlayer, appearance, next);
+-+        MinecraftServer.getGlobalEventHandler().call(event);
+-+        if (event.isCancelled()) {
+-+            return false;
+-+        }
+-+
+-+        //普通外观提交会中断临时试穿
+-+        if (appearancePreview != null) {
+-+            appearancePreview = null;
+-+            if (tryModelTask != null) {
+-+                tryModelTask.cancel();
+-+                tryModelTask = null;
+-+            }
+-+        }
+-+
+-+        this.appearance = next;
+-+        this.appearanceRevision++;
+-+        this.playerModel = next.getModel();
+-+        this.playerModelScale = next.getScale();
+-+        this.variant = PlayerModelVariant.valueOf(next.getVariant());
+-+        this.animationPackId = next.getPackId();
+-+        // 同步父类模型字段，保证 getModel()/碰撞箱等读取到最新值
+-+        super.setModel(next.getModel());
+-+        setScale(next.getScale());
+- 
+--        this.costumeSuit = null;
+--        this.costumeSlots.clear();
+--        broadcastCostume();
+-+        broadcastAppearance(reset);
+-+        return true;
+-+    }
+-+
+-+    private void broadcastAppearance(Boolean reset) {
+-+        sendAppearanceTo(rpgPlayer, reset);
+-+        rpgPlayer.getViewers().forEach(viewer -> {
+-+            if (viewer instanceof RPGPlayer rpgPlayerViewer) {
+-+                sendAppearanceTo(rpgPlayerViewer, reset);
+-+            }
+-+        });
+-+    }
+-+
+-+    public void sendAppearanceTo(RPGPlayer target) {
+-+        sendAppearanceTo(target, null);
+-     }
+- 
+-     /**
+--     * 将装扮转换为 DTO，用于网络传输
+--     * @return
+-+     * 按观察者能力选择完整外观包或基础模型包。
+-      */
+--    private Map<String, SPackCostume.Slot> costumeSlotsDto() {
+--        Map<String, SPackCostume.Slot> result = new LinkedHashMap<>();
+--        for (Map.Entry<CostumeSlot, Pair<String, Boolean>> entry : this.costumeSlots.entrySet()) {
+--            CostumeSlot slot = entry.getKey();
+--            Pair<String, Boolean> v = entry.getValue();
+--            result.put(slot.getId(), new SPackCostume.Slot(v.getFirst(), v.getSecond()));
+-+    private void sendAppearanceTo(RPGPlayer target, Boolean reset) {
+-+        ArcartXPlayer recipient = target == rpgPlayer ? this : target.getArcartXEntity();
+-+        PlayerAppearance displayed = appearancePreview != null ? appearancePreview : appearance;
+-+        if (recipient == null || !recipient.supportsCustomPlayerHost()) {
+-+            NetworkMessageSender.setEntityModel(target, getUuid(), displayed.getModel(), displayed.getScale());
+-+            return;
+-         }
+--        return result;
+-+        PlayerAppearance projection = recipient.supportsCapability(PlayerHostValidation.CAP_COSTUME_RENDER_ROOTS)
+-+                ? displayed
+-+                : displayed.withoutRenderRoots();
+-+        NetworkMessageSender.sendPlayerAppearance(target, getUuid(), appearanceRevision,
+-+                projection, PlayerHostProfiles.revision(), reset);
+-     }
+- 
+-     /**
+--     * 广播装扮给所有可见玩家
+-+     * 宿主配置重载后，向所有观察者重发当前外观。
+-      */
+--    private void broadcastCostume() {
+--        Map<String, SPackCostume.Slot> dto = costumeSlotsDto();
+--        NetworkMessageSender.sendCostume(rpgPlayer, getUuid(), costumeSuit, costumeSuitHide, dto);
+--        //对所有能看到该实体的玩家执行操作
+-+    public void syncAppearanceProfiles() {
+-+        sendAppearanceTo(rpgPlayer);
+-         rpgPlayer.getViewers().forEach(viewer -> {
+--            RPGPlayer rpgPlayerViewer = (RPGPlayer) viewer;
+--            NetworkMessageSender.sendCostume(rpgPlayerViewer, getUuid(), costumeSuit, costumeSuitHide, dto);
+-+            if (viewer instanceof RPGPlayer rpgPlayerViewer) {
+-+                sendAppearanceTo(rpgPlayerViewer);
+-+            }
+-         });
+-     }
+- 
+-+    public boolean supportsCustomPlayerHost() {
+-+        return supportsCapability(PlayerHostValidation.CAP_CUSTOM_PLAYER_HOST);
+-+    }
+-+
+-+    public boolean supportsCapability(String capability) {
+-+        return clientCapabilities.contains(capability);
+-+    }
+-+
+-     /**
+--     * 模型变体
+-+     * 保存客户端握手阶段上报的能力。
+-      */
+--    private void broadcastVariant() {
+--        NetworkMessageSender.sendPlayerVariant(rpgPlayer, getUuid(), variant.name());
+--        //对所有能看到该实体的玩家执行操作
+--        rpgPlayer.getViewers().forEach(viewer -> {
+--            RPGPlayer rpgPlayerViewer = (RPGPlayer) viewer;
+--            NetworkMessageSender.sendPlayerVariant(rpgPlayerViewer, getUuid(), variant.name());
+--        });
+-+    public void setClientCapabilities(Collection<String> capabilities, String minecraftVersion) {
+-+        this.clientCapabilities = Set.copyOf(capabilities);
+-+        this.clientMinecraftVersion = minecraftVersion == null ? "" : minecraftVersion;
+-     }
+- 
+-     /**
+-@@ -328,9 +437,13 @@ public class ArcartXPlayer extends ArcartXEntity{
+-         MinecraftServer.getGlobalEventHandler().call(playerVariantChangeEvent);
+-         if(playerVariantChangeEvent.isCancelled()) return;
+- 
+--        this.variant = PlayerModelVariant.DEFAULT_BBMODEL;
+--        this.setModel("__default_player__", scale);
+--        broadcastVariant();
+-+        commitAppearance(new PlayerAppearance.Builder(appearance)
+-+                .model(PlayerAppearance.DEFAULT_PLAYER_MODEL)
+-+                .scale(scale)
+-+                .variant(PlayerAppearance.VARIANT_DEFAULT)
+-+                .profileId("")
+-+                .clearSlots()
+-+                .build(), true);
+-     }
+- 
+-     /**
+-@@ -351,9 +464,13 @@ public class ArcartXPlayer extends ArcartXEntity{
+-         MinecraftServer.getGlobalEventHandler().call(playerVariantChangeEvent);
+-         if(playerVariantChangeEvent.isCancelled()) return;
+- 
+--        this.variant = PlayerModelVariant.CUSTOM_BBMODEL;
+--        this.setModel(modelID, scale);
+--        broadcastVariant();
+-+        commitAppearance(new PlayerAppearance.Builder(appearance)
+-+                .model(modelID)
+-+                .scale(scale)
+-+                .variant(PlayerAppearance.VARIANT_CUSTOM)
+-+                .profileId("")
+-+                .clearSlots()
+-+                .build(), true);
+-     }
+- 
+-     /**
+-@@ -365,18 +482,6 @@ public class ArcartXPlayer extends ArcartXEntity{
+-         setCustomModel(modelID, 1.0);
+-     }
+- 
+--    /**
+--     * 动画包
+--     */
+--    private void broadcastAnimationPack() {
+--        NetworkMessageSender.sendAnimationPack(rpgPlayer, getUuid(), animationPackId);
+--        //对所有能看到该实体的玩家执行操作
+--        rpgPlayer.getViewers().forEach(viewer -> {
+--            RPGPlayer rpgPlayerViewer = (RPGPlayer) viewer;
+--            NetworkMessageSender.sendAnimationPack(rpgPlayerViewer, getUuid(), animationPackId);
+--        });
+--    }
+--
+-     /**
+-      * 设置动画包
+-      *
+-@@ -385,8 +490,11 @@ public class ArcartXPlayer extends ArcartXEntity{
+-     public void setAnimationPack(String packId) {
+-         PlayerAnimationPackChangeEvent playerAnimationPackChangeEvent = new PlayerAnimationPackChangeEvent(rpgPlayer, packId);
+-         MinecraftServer.getGlobalEventHandler().call(playerAnimationPackChangeEvent);
+--        this.animationPackId = packId;
+--        broadcastAnimationPack();
+-+        if(playerAnimationPackChangeEvent.isCancelled()) return;
+-+
+-+        commitAppearance(new PlayerAppearance.Builder(appearance)
+-+                .packId(packId)
+-+                .build(), null);
+-     }
+- 
+-     /**
+-@@ -395,8 +503,11 @@ public class ArcartXPlayer extends ArcartXEntity{
+-     public void clearAnimationPack() {
+-         PlayerAnimationPackChangeEvent playerAnimationPackChangeEvent = new PlayerAnimationPackChangeEvent(rpgPlayer, "");
+-         MinecraftServer.getGlobalEventHandler().call(playerAnimationPackChangeEvent);
+--        this.animationPackId = "";
+--        broadcastAnimationPack();
+-+        if(playerAnimationPackChangeEvent.isCancelled()) return;
+-+
+-+        commitAppearance(new PlayerAppearance.Builder(appearance)
+-+                .packId("")
+-+                .build(), null);
+-         MSLogger.debug("清除动作包");
+-     }
+- 
+-@@ -429,7 +540,7 @@ public class ArcartXPlayer extends ArcartXEntity{
+-      */
+-     @Override
+-     protected void sendModelOnStartSeenBy(RPGPlayer target) {
+--        NetworkMessageSender.setEntityModel(target, getUuid(), this.playerModel, this.playerModelScale);
+-+        sendAppearanceTo(target);
+-     }
+- 
+-     /**
+-@@ -452,14 +563,7 @@ public class ArcartXPlayer extends ArcartXEntity{
+-             NetworkMessageSender.sendAddExtraModel(target, uuid, entry.getKey(), entry.getValue());
+-         }
+- 
+--        //装扮：空状态也要发送，确保观察者清除旧套装/分槽时装
+--        NetworkMessageSender.sendCostume(target, uuid, this.costumeSuit, this.costumeSuitHide, costumeSlotsDto());
+--
+--        //变体：默认变体也要发送
+--        NetworkMessageSender.sendPlayerVariant(target, uuid, this.variant.name());
+--
+--        //动画包：空动画包也要发送
+--        NetworkMessageSender.sendAnimationPack(target, uuid, this.animationPackId);
+-+        //完整外观由父类通过 sendModelOnStartSeenBy 发送
+- 
+-         //飞行状态
+-         NetworkMessageSender.sendFlyingState(target, uuid, rpgPlayer.isFlying());
+-@@ -499,19 +603,33 @@ public class ArcartXPlayer extends ArcartXEntity{
+-      * 尝试使用模型（临时）
+-      * @param modelID 模型ID
+-      * @param scale 缩放比例
+--     * @param time 持续时间（毫秒）
+-+     * @param time 持续时间（秒）
+-      */
+-     public void tryModel(String modelID, double scale, long time) {
+--        // 设置临时模型
+--        setModel(modelID, scale);
+--        Task tryModelTask = this.tryModelTask;
+--        if(tryModelTask != null){
+--            tryModelTask.cancel();
+-+        Task running = this.tryModelTask;
+-+        if(running != null){
+-+            running.cancel();
+-         }
+- 
+-+        PlayerAppearance preview = new PlayerAppearance.Builder(PlayerAppearance.empty())
+-+                .model(modelID)
+-+                .scale(scale)
+-+                .variant(PlayerAppearance.VARIANT_CUSTOM)
+-+                .build();
+-+        this.appearancePreview = preview;
+-+        this.appearanceRevision++;
+-+        super.setModel(preview.getModel());
+-+        setScale(preview.getScale());
+-+        broadcastAppearance(true);
+-+
+-         this.tryModelTask = rpgPlayer.scheduler().
+-                 buildTask(()->{
+--                    setModel(playerModel, playerModelScale);
+-+                    this.appearancePreview = null;
+-+                    this.appearanceRevision++;
+-+                    super.setModel(appearance.getModel());
+-+                    setScale(appearance.getScale());
+-+                    broadcastAppearance(true);
+-+                    this.tryModelTask = null;
+-                 })
+-                 .delay(TaskSchedule.seconds(time))
+-                 .schedule();
+-diff --git a/src/main/java/org/qiuhua/server/arcartx/core/entity/data/CostumeSlot.java b/src/main/java/org/qiuhua/server/arcartx/core/entity/data/CostumeSlot.java
+-deleted file mode 100644
+-index bd50d2d..0000000
+---- a/src/main/java/org/qiuhua/server/arcartx/core/entity/data/CostumeSlot.java
+-+++ /dev/null
+-@@ -1,19 +0,0 @@
+--package org.qiuhua.server.arcartx.core.entity.data;
+--
+--public enum CostumeSlot {
+--    HEAD("HEAD"),
+--    BODY("BODY"),
+--    LEGS("LEGS"),
+--    FEET("FEET"),
+--    DECORATION("DECORATION");
+--
+--    private final String id;
+--
+--    CostumeSlot(String id) {
+--        this.id = id;
+--    }
+--
+--    public String getId() {
+--        return id;
+--    }
+--}
+-diff --git a/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerAppearance.java b/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerAppearance.java
+-new file mode 100644
+-index 0000000..daf22d5
+---- /dev/null
+-+++ b/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerAppearance.java
+-@@ -0,0 +1,211 @@
+-+package org.qiuhua.server.arcartx.core.playerhost;
+-+
+-+import org.jetbrains.annotations.Nullable;
+-+
+-+import java.util.Collections;
+-+import java.util.LinkedHashMap;
+-+import java.util.Map;
+-+
+-+/**
+-+ * 玩家外观的唯一状态源：模型、变体、动画包与宿主时装槽位必须原子提交。
+-+ */
+-+public final class PlayerAppearance {
+-+
+-+    public static final String VARIANT_DEFAULT = "DEFAULT_BBMODEL";
+-+    public static final String VARIANT_CUSTOM = "CUSTOM_BBMODEL";
+-+    public static final String DEFAULT_PLAYER_MODEL = "__default_player__";
+-+
+-+    private static final int MAX_SLOTS = 64;
+-+    private static final int MAX_ID_LENGTH = 256;
+-+
+-+    private final String model;
+-+
+-+    private final double scale;
+-+
+-+    private final String variant;
+-+
+-+    private final String profileId;
+-+
+-+    private final String packId;
+-+
+-+    private final Map<String, PlayerHostCostume> slots;
+-+
+-+    private PlayerAppearance(String model, double scale, String variant, String profileId,
+-+                             String packId, Map<String, PlayerHostCostume> slots) {
+-+        this.model = model == null ? "" : model;
+-+        this.scale = scale;
+-+        this.variant = variant == null ? VARIANT_DEFAULT : variant;
+-+        this.profileId = profileId == null ? "" : profileId;
+-+        this.packId = packId == null ? "" : packId;
+-+        this.slots = Collections.unmodifiableMap(new LinkedHashMap<>(slots));
+-+        validate();
+-+    }
+-+
+-+    public static PlayerAppearance empty() {
+-+        return new PlayerAppearance("", 1.0, VARIANT_DEFAULT, "", "", Collections.emptyMap());
+-+    }
+-+
+-+    /**
+-+     * 是否显式选择了自定义玩家宿主。
+-+     * 宿主模式仍然使用 DEFAULT_BBMODEL 变体，通过 profileId 或非默认模型 ID 判定。
+-+     */
+-+    public boolean isCustomHost() {
+-+        return VARIANT_DEFAULT.equals(variant)
+-+                && (!profileId.isEmpty()
+-+                || (!model.isEmpty() && !DEFAULT_PLAYER_MODEL.equals(model)));
+-+    }
+-+
+-+    /**
+-+     * 移除带有 render_roots 的槽位，用于不支持该能力的旧观察者。
+-+     */
+-+    public PlayerAppearance withoutRenderRoots() {
+-+        boolean present = slots.values().stream().anyMatch(costume -> costume.getRenderRoots() != null);
+-+        if (!present) {
+-+            return this;
+-+        }
+-+        Map<String, PlayerHostCostume> filtered = new LinkedHashMap<>();
+-+        slots.forEach((id, costume) -> {
+-+            if (costume.getRenderRoots() == null) {
+-+                filtered.put(id, costume);
+-+            }
+-+        });
+-+        return new PlayerAppearance(model, scale, variant, profileId, packId, filtered);
+-+    }
+-+
+-+    private void validate() {
+-+        if (!Double.isFinite(scale) || scale <= 0.0 || scale > 1024.0) {
+-+            throw new IllegalArgumentException("玩家模型缩放必须大于零且不超过 1024");
+-+        }
+-+        if (!VARIANT_DEFAULT.equals(variant) && !VARIANT_CUSTOM.equals(variant)) {
+-+            throw new IllegalArgumentException("玩家模型变体无效: " + variant);
+-+        }
+-+        if (model.length() > MAX_ID_LENGTH || packId.length() > MAX_ID_LENGTH
+-+                || model.indexOf('\0') >= 0 || packId.indexOf('\0') >= 0) {
+-+            throw new IllegalArgumentException("模型或动画包 ID 无效");
+-+        }
+-+        if (!profileId.isEmpty()) {
+-+            PlayerHostValidation.requireId(profileId);
+-+        }
+-+        if (model.isBlank() && (!slots.isEmpty() || !profileId.isEmpty())) {
+-+            throw new IllegalArgumentException("动态时装需要先设置宿主模型");
+-+        }
+-+        if (slots.size() > MAX_SLOTS) {
+-+            throw new IllegalArgumentException("时装槽位过多，最多 " + MAX_SLOTS + " 个");
+-+        }
+-+        slots.forEach((slotId, costume) -> {
+-+            PlayerHostValidation.requireId(slotId);
+-+            if (costume == null) {
+-+                throw new IllegalArgumentException("时装槽位数据不能为空: " + slotId);
+-+            }
+-+        });
+-+    }
+-+
+-+    public String getModel() {
+-+        return model;
+-+    }
+-+
+-+    public double getScale() {
+-+        return scale;
+-+    }
+-+
+-+    public String getVariant() {
+-+        return variant;
+-+    }
+-+
+-+    public String getProfileId() {
+-+        return profileId;
+-+    }
+-+
+-+    public String getPackId() {
+-+        return packId;
+-+    }
+-+
+-+    public Map<String, PlayerHostCostume> getSlots() {
+-+        return slots;
+-+    }
+-+
+-+    /**
+-+     * 外观编辑器。updateAppearance 只在回调结束后一次性提交。
+-+     */
+-+    public static final class Builder {
+-+
+-+        private String model;
+-+        private double scale;
+-+        private String variant;
+-+        private String profileId;
+-+        private String packId;
+-+        private final Map<String, PlayerHostCostume> slots;
+-+
+-+        public Builder(PlayerAppearance base) {
+-+            this.model = base.model;
+-+            this.scale = base.scale;
+-+            this.variant = base.variant;
+-+            this.profileId = base.profileId;
+-+            this.packId = base.packId;
+-+            this.slots = new LinkedHashMap<>(base.slots);
+-+        }
+-+
+-+        public static Builder from(PlayerAppearance base) {
+-+            return new Builder(base);
+-+        }
+-+
+-+        public Builder model(String model) {
+-+            this.model = model;
+-+            return this;
+-+        }
+-+
+-+        public Builder scale(double scale) {
+-+            this.scale = scale;
+-+            return this;
+-+        }
+-+
+-+        public Builder variant(String variant) {
+-+            this.variant = variant;
+-+            return this;
+-+        }
+-+
+-+        public Builder profileId(String profileId) {
+-+            this.profileId = profileId;
+-+            return this;
+-+        }
+-+
+-+        public Builder packId(String packId) {
+-+            this.packId = packId;
+-+            return this;
+-+        }
+-+
+-+        public Builder slots(Map<String, PlayerHostCostume> slots) {
+-+            this.slots.clear();
+-+            this.slots.putAll(slots);
+-+            return this;
+-+        }
+-+
+-+        public Builder clearSlots() {
+-+            this.slots.clear();
+-+            return this;
+-+        }
+-+
+-+        public Builder putSlot(String slotId, PlayerHostCostume costume) {
+-+            PlayerHostValidation.requireId(slotId);
+-+            if (costume == null) {
+-+                throw new IllegalArgumentException("时装槽位数据不能为空: " + slotId);
+-+            }
+-+            this.slots.put(slotId, costume);
+-+            return this;
+-+        }
+-+
+-+        public Builder removeSlot(String slotId) {
+-+            this.slots.remove(slotId);
+-+            return this;
+-+        }
+-+
+-+        @Nullable
+-+        public PlayerHostCostume getSlot(String slotId) {
+-+            return this.slots.get(slotId);
+-+        }
+-+
+-+        public PlayerAppearance build() {
+-+            return new PlayerAppearance(model, scale, variant, profileId, packId, slots);
+-+        }
+-+    }
+-+}
+-diff --git a/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostAnchor.java b/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostAnchor.java
+-new file mode 100644
+-index 0000000..a7e01c9
+---- /dev/null
+-+++ b/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostAnchor.java
+-@@ -0,0 +1,33 @@
+-+package org.qiuhua.server.arcartx.core.playerhost;
+-+
+-+import org.jetbrains.annotations.Nullable;
+-+
+-+/**
+-+ * 宿主骨骼锚点。
+-+ * locator 为空时表示直接挂到骨骼的 pivot。
+-+ */
+-+public final class PlayerHostAnchor {
+-+
+-+    private final String bone;
+-+
+-+    @Nullable
+-+    private final String locator;
+-+
+-+    public PlayerHostAnchor(String bone) {
+-+        this(bone, null);
+-+    }
+-+
+-+    public PlayerHostAnchor(String bone, @Nullable String locator) {
+-+        this.bone = bone;
+-+        this.locator = locator;
+-+    }
+-+
+-+    public String getBone() {
+-+        return bone;
+-+    }
+-+
+-+    @Nullable
+-+    public String getLocator() {
+-+        return locator;
+-+    }
+-+}
+-diff --git a/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostBinding.java b/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostBinding.java
+-new file mode 100644
+-index 0000000..0b55678
+---- /dev/null
+-+++ b/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostBinding.java
+-@@ -0,0 +1,88 @@
+-+package org.qiuhua.server.arcartx.core.playerhost;
+-+
+-+import com.google.gson.annotations.SerializedName;
+-+import org.jetbrains.annotations.Nullable;
+-+
+-+import java.util.Collections;
+-+import java.util.LinkedHashMap;
+-+import java.util.Map;
+-+
+-+/**
+-+ * 时装到宿主骨架的绑定方式。
+-+ *
+-+ * <p>mapped：按 bone_map（时装骨名 -> 宿主骨名）绑定，未填写时按同名骨绑定。</p>
+-+ * <p>attach：把 source_root 指定的时装骨树挂到 anchor 指定的宿主骨骼/定位器上。</p>
+-+ */
+-+public final class PlayerHostBinding {
+-+
+-+    public static final String MODE_MAPPED = "mapped";
+-+    public static final String MODE_ATTACH = "attach";
+-+
+-+    private final String mode;
+-+
+-+    @SerializedName("source_root")
+-+    private final String sourceRoot;
+-+
+-+    @Nullable
+-+    private final PlayerHostAnchor anchor;
+-+
+-+    @SerializedName("bone_map")
+-+    private final Map<String, String> boneMap;
+-+
+-+    private final PlayerHostOffset offset;
+-+
+-+    public PlayerHostBinding() {
+-+        this(MODE_MAPPED, "", null, Collections.emptyMap(), new PlayerHostOffset());
+-+    }
+-+
+-+    public PlayerHostBinding(String mode, String sourceRoot, @Nullable PlayerHostAnchor anchor,
+-+                             Map<String, String> boneMap, PlayerHostOffset offset) {
+-+        this.mode = mode;
+-+        this.sourceRoot = sourceRoot;
+-+        this.anchor = anchor;
+-+        this.boneMap = Collections.unmodifiableMap(new LinkedHashMap<>(boneMap));
+-+        this.offset = offset == null ? new PlayerHostOffset() : offset;
+-+    }
+-+
+-+    /**
+-+     * 多关节时装：只填写需要映射的骨骼，空映射表示按同名骨绑定。
+-+     */
+-+    public static PlayerHostBinding mapped(Map<String, String> boneMap) {
+-+        return new PlayerHostBinding(MODE_MAPPED, "", null, boneMap, new PlayerHostOffset());
+-+    }
+-+
+-+    /**
+-+     * 刚性附件：把 sourceRoot 时装骨树挂到宿主骨骼。
+-+     */
+-+    public static PlayerHostBinding attach(String sourceRoot, String bone) {
+-+        return new PlayerHostBinding(MODE_ATTACH, sourceRoot, new PlayerHostAnchor(bone), Collections.emptyMap(), new PlayerHostOffset());
+-+    }
+-+
+-+    /**
+-+     * 刚性附件：把 sourceRoot 时装骨树挂到宿主骨骼上的定位器。
+-+     */
+-+    public static PlayerHostBinding attach(String sourceRoot, String bone, String locator) {
+-+        return new PlayerHostBinding(MODE_ATTACH, sourceRoot, new PlayerHostAnchor(bone, locator), Collections.emptyMap(), new PlayerHostOffset());
+-+    }
+-+
+-+    public String getMode() {
+-+        return mode;
+-+    }
+-+
+-+    public String getSourceRoot() {
+-+        return sourceRoot;
+-+    }
+-+
+-+    @Nullable
+-+    public PlayerHostAnchor getAnchor() {
+-+        return anchor;
+-+    }
+-+
+-+    public Map<String, String> getBoneMap() {
+-+        return boneMap;
+-+    }
+-+
+-+    public PlayerHostOffset getOffset() {
+-+        return offset;
+-+    }
+-+}
+-diff --git a/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostCostume.java b/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostCostume.java
+-new file mode 100644
+-index 0000000..5548eb2
+---- /dev/null
+-+++ b/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostCostume.java
+-@@ -0,0 +1,62 @@
+-+package org.qiuhua.server.arcartx.core.playerhost;
+-+
+-+import com.google.gson.annotations.SerializedName;
+-+import org.jetbrains.annotations.Nullable;
+-+
+-+import java.util.ArrayList;
+-+import java.util.Collections;
+-+import java.util.List;
+-+
+-+/**
+-+ * 一个宿主时装槽位的穿戴数据。
+-+ */
+-+public final class PlayerHostCostume {
+-+
+-+    private final String model;
+-+
+-+    private final PlayerHostBinding binding;
+-+
+-+    @Nullable
+-+    private final PlayerHostHide hide;
+-+
+-+    @SerializedName("render_roots")
+-+    @Nullable
+-+    private final List<String> renderRoots;
+-+
+-+    public PlayerHostCostume(String model) {
+-+        this(model, new PlayerHostBinding(), null, null);
+-+    }
+-+
+-+    public PlayerHostCostume(String model, PlayerHostBinding binding) {
+-+        this(model, binding, null, null);
+-+    }
+-+
+-+    public PlayerHostCostume(String model, PlayerHostBinding binding, @Nullable PlayerHostHide hide,
+-+                             @Nullable List<String> renderRoots) {
+-+        PlayerHostValidation.validateCostume(model, binding, hide, renderRoots);
+-+        this.model = model;
+-+        this.binding = binding;
+-+        this.hide = hide;
+-+        this.renderRoots = renderRoots == null
+-+                ? null
+-+                : Collections.unmodifiableList(new ArrayList<>(renderRoots));
+-+    }
+-+
+-+    public String getModel() {
+-+        return model;
+-+    }
+-+
+-+    public PlayerHostBinding getBinding() {
+-+        return binding;
+-+    }
+-+
+-+    @Nullable
+-+    public PlayerHostHide getHide() {
+-+        return hide;
+-+    }
+-+
+-+    @Nullable
+-+    public List<String> getRenderRoots() {
+-+        return renderRoots;
+-+    }
+-+}
+-diff --git a/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostHide.java b/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostHide.java
+-new file mode 100644
+-index 0000000..309fbef
+---- /dev/null
+-+++ b/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostHide.java
+-@@ -0,0 +1,40 @@
+-+package org.qiuhua.server.arcartx.core.playerhost;
+-+
+-+import java.util.ArrayList;
+-+import java.util.Collections;
+-+import java.util.List;
+-+
+-+/**
+-+ * 宿主几何隐藏范围。
+-+ * parts 隐藏整个部位（HEAD/BODY/LEGS/FEET/OTHER），bones 只隐藏精确骨骼自身。
+-+ */
+-+public final class PlayerHostHide {
+-+
+-+    private final List<String> parts;
+-+
+-+    private final List<String> bones;
+-+
+-+    public PlayerHostHide() {
+-+        this(Collections.emptyList(), Collections.emptyList());
+-+    }
+-+
+-+    public PlayerHostHide(List<String> parts, List<String> bones) {
+-+        this.parts = Collections.unmodifiableList(new ArrayList<>(parts));
+-+        this.bones = Collections.unmodifiableList(new ArrayList<>(bones));
+-+    }
+-+
+-+    /**
+-+     * 明确不隐藏任何宿主几何。
+-+     */
+-+    public static PlayerHostHide none() {
+-+        return new PlayerHostHide();
+-+    }
+-+
+-+    public List<String> getParts() {
+-+        return parts;
+-+    }
+-+
+-+    public List<String> getBones() {
+-+        return bones;
+-+    }
+-+}
+-diff --git a/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostOffset.java b/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostOffset.java
+-new file mode 100644
+-index 0000000..41c08ec
+---- /dev/null
+-+++ b/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostOffset.java
+-@@ -0,0 +1,44 @@
+-+package org.qiuhua.server.arcartx.core.playerhost;
+-+
+-+import java.util.ArrayList;
+-+import java.util.Collections;
+-+import java.util.List;
+-+
+-+/**
+-+ * 时装绑定偏移。
+-+ * 位置单位为模型像素（16 像素 = 1 格），旋转单位为度，缩放不允许为 0。
+-+ */
+-+public final class PlayerHostOffset {
+-+
+-+    private final List<Double> position;
+-+
+-+    private final List<Double> rotation;
+-+
+-+    private final List<Double> scale;
+-+
+-+    public PlayerHostOffset() {
+-+        this(List.of(0.0, 0.0, 0.0), List.of(0.0, 0.0, 0.0), List.of(1.0, 1.0, 1.0));
+-+    }
+-+
+-+    public PlayerHostOffset(List<Double> position, List<Double> rotation, List<Double> scale) {
+-+        this.position = freeze(position);
+-+        this.rotation = freeze(rotation);
+-+        this.scale = freeze(scale);
+-+    }
+-+
+-+    public List<Double> getPosition() {
+-+        return position;
+-+    }
+-+
+-+    public List<Double> getRotation() {
+-+        return rotation;
+-+    }
+-+
+-+    public List<Double> getScale() {
+-+        return scale;
+-+    }
+-+
+-+    private static List<Double> freeze(List<Double> values) {
+-+        return Collections.unmodifiableList(new ArrayList<>(values));
+-+    }
+-+}
+-diff --git a/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostProfiles.java b/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostProfiles.java
+-new file mode 100644
+-index 0000000..4a0b51e
+---- /dev/null
+-+++ b/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostProfiles.java
+-@@ -0,0 +1,130 @@
+-+package org.qiuhua.server.arcartx.core.playerhost;
+-+
+-+import net.minestom.server.MinecraftServer;
+-+import net.minestom.server.entity.Player;
+-+import org.qiuhua.server.arcartx.core.entity.data.ArcartXPlayer;
+-+import org.qiuhua.server.arcartx.network.NetworkMessageSender;
+-+import org.qiuhua.server.base.config.IConfig;
+-+import org.qiuhua.server.module.player.RPGPlayer;
+-+import org.qiuhua.server.utils.FileUtils;
+-+import org.qiuhua.server.utils.logger.MSLogger;
+-+import org.qiuhua.server.utils.yaml.ConfigurationSection;
+-+import org.qiuhua.server.utils.yaml.file.YamlConfiguration;
+-+
+-+import java.io.File;
+-+import java.util.Collections;
+-+import java.util.LinkedHashMap;
+-+import java.util.Map;
+-+
+-+/**
+-+ * 玩家自定义宿主配置。
+-+ *
+-+ * <p>目录为 arcartx/player_host，每个 yml 使用 root 注册宿主配置。
+-+ * 服务端配置会作为稀疏覆盖发送给客户端，客户端再与模型 axmeta 中的 player_host 合并。</p>
+-+ */
+-+public final class PlayerHostProfiles implements IConfig {
+-+
+-+    private static final String FOLDER = "arcartx/player_host";
+-+    private static final String SAMPLE = FOLDER + "/示例.yml";
+-+
+-+    /**
+-+     * 一份不可变快照，重载成功后整体替换。
+-+     */
+-+    private static volatile Map<String, Map<String, Object>> profiles = Collections.emptyMap();
+-+
+-+    /**
+-+     * 配置修订号，客户端用它判断宿主配置是否过期。
+-+     */
+-+    private static volatile long revision = 0L;
+-+
+-+    public static Map<String, Map<String, Object>> snapshotProfiles() {
+-+        return profiles;
+-+    }
+-+
+-+    public static long revision() {
+-+        return revision;
+-+    }
+-+
+-+    public static Map<String, Object> profile(String id) {
+-+        return profiles.get(id);
+-+    }
+-+
+-+    @Override
+-+    public void reload() {
+-+        load();
+-+        syncPlayers();
+-+    }
+-+
+-+    @Override
+-+    public void load() {
+-+        Map<String, Map<String, Object>> next = new LinkedHashMap<>();
+-+        try {
+-+            File folder = new File(FileUtils.getDataFolder(), FOLDER);
+-+            if (!folder.exists()) {
+-+                FileUtils.saveResource(SAMPLE, false);
+-+            }
+-+            for (Map.Entry<String, YamlConfiguration> entry : FileUtils.loadFiles(FOLDER).entrySet()) {
+-+                YamlConfiguration config = entry.getValue();
+-+                ConfigurationSection root = config.getConfigurationSection("root");
+-+                if (root == null) {
+-+                    continue;
+-+                }
+-+                for (String id : root.getKeys(false)) {
+-+                    Object raw = root.get(id);
+-+                    if (!(raw instanceof ConfigurationSection section)) {
+-+                        throw new IllegalArgumentException("宿主配置 " + id + " 必须是配置段");
+-+                    }
+-+                    if (next.containsKey(id)) {
+-+                        throw new IllegalArgumentException("宿主配置 ID 重复: " + id);
+-+                    }
+-+                    try {
+-+                        next.put(id, PlayerHostValidation.validateProfile(id, toMap(section)));
+-+                    } catch (IllegalArgumentException e) {
+-+                        throw new IllegalArgumentException("文件 " + entry.getKey() + " 配置 " + id + ": " + e.getMessage(), e);
+-+                    }
+-+                }
+-+            }
+-+            publish(next);
+-+            MSLogger.info("加载 {} 个玩家宿主配置", next.size());
+-+        } catch (Exception e) {
+-+            MSLogger.error("玩家宿主配置读取失败，继续使用上一份配置", e);
+-+        }
+-+    }
+-+
+-+    private static synchronized void publish(Map<String, Map<String, Object>> next) {
+-+        if (next.equals(profiles)) {
+-+            return;
+-+        }
+-+        profiles = Collections.unmodifiableMap(new LinkedHashMap<>(next));
+-+        revision++;
+-+    }
+-+
+-+    /**
+-+     * 配置重载后同步所有已握手玩家：先发设置快照，再重发外观。
+-+     */
+-+    public static void syncPlayers() {
+-+        if (MinecraftServer.getConnectionManager() == null) {
+-+            return;
+-+        }
+-+        for (Player player : MinecraftServer.getConnectionManager().getOnlinePlayers()) {
+-+            if (!(player instanceof RPGPlayer rpgPlayer)) {
+-+                continue;
+-+            }
+-+            ArcartXPlayer arcartXPlayer = rpgPlayer.getArcartXEntity();
+-+            if (arcartXPlayer == null || arcartXPlayer.getEncryptor() == null) {
+-+                continue;
+-+            }
+-+            NetworkMessageSender.sendSettingReload(rpgPlayer);
+-+            arcartXPlayer.syncAppearanceProfiles();
+-+        }
+-+    }
+-+
+-+    private static Map<String, Object> toMap(ConfigurationSection section) {
+-+        Map<String, Object> result = new LinkedHashMap<>();
+-+        for (String key : section.getKeys(false)) {
+-+            Object value = section.get(key);
+-+            result.put(key, value instanceof ConfigurationSection child ? toMap(child) : value);
+-+        }
+-+        return result;
+-+    }
+-+}
+-diff --git a/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostValidation.java b/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostValidation.java
+-new file mode 100644
+-index 0000000..e4de7f9
+---- /dev/null
+-+++ b/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostValidation.java
+-@@ -0,0 +1,347 @@
+-+package org.qiuhua.server.arcartx.core.playerhost;
+-+
+-+import org.qiuhua.server.arcartx.util.JsonUtils;
+-+
+-+import java.util.ArrayList;
+-+import java.util.Collections;
+-+import java.util.HashSet;
+-+import java.util.LinkedHashMap;
+-+import java.util.LinkedHashSet;
+-+import java.util.List;
+-+import java.util.Map;
+-+import java.util.Set;
+-+import java.util.regex.Pattern;
+-+
+-+/**
+-+ * 玩家宿主配置与外观数据的边界校验。
+-+ * 所有输入都来自服务端配置或插件 API，校验失败直接拒绝，不做兜底映射。
+-+ */
+-+public final class PlayerHostValidation {
+-+
+-+    public static final String CAP_CUSTOM_PLAYER_HOST = "custom_player_host_v1";
+-+    public static final String CAP_COSTUME_RENDER_ROOTS = "custom_costume_render_roots_v1";
+-+
+-+    private static final Pattern ID_PATTERN = Pattern.compile("[a-z][a-z0-9_.-]{0,63}");
+-+    private static final Set<String> PROFILE_FIELDS =
+-+            Set.of("schema", "model", "parts", "semantic_bones", "locators", "slots");
+-+    private static final Set<String> PART_KEYS = Set.of("HEAD", "BODY", "LEGS", "FEET");
+-+    private static final Set<String> HIDE_PARTS = Set.of("HEAD", "BODY", "LEGS", "FEET", "OTHER");
+-+    private static final Set<String> LOCATOR_KEYS =
+-+            Set.of("left_hand", "right_hand", "elytra", "elytra_left", "elytra_right");
+-+    private static final int MAX_CAPABILITIES = 128;
+-+    private static final int MAX_SLOTS = 64;
+-+    private static final int MAX_RENDER_ROOTS = 4096;
+-+    private static final int MAX_BONE_MAP = 4096;
+-+    private static final int MAX_PROFILE_JSON = 524288;
+-+
+-+    private PlayerHostValidation() {
+-+    }
+-+
+-+    /**
+-+     * 解析客户端能力列表。返回 null 表示整个握手包畸形，应直接丢弃。
+-+     */
+-+    public static Set<String> parseCapabilities(List<String> values) {
+-+        if (values == null) {
+-+            return Collections.emptySet();
+-+        }
+-+        if (values.size() > MAX_CAPABILITIES) {
+-+            return null;
+-+        }
+-+        Set<String> result = new LinkedHashSet<>();
+-+        for (String value : values) {
+-+            if (value == null || !ID_PATTERN.matcher(value).matches()) {
+-+                return null;
+-+            }
+-+            result.add(value);
+-+        }
+-+        return Collections.unmodifiableSet(result);
+-+    }
+-+
+-+    public static void requireId(String id) {
+-+        if (id == null || !ID_PATTERN.matcher(id).matches()) {
+-+            throw new IllegalArgumentException("ID 必须以小写字母开头，最多 64 位，仅使用小写字母、数字、点、下划线和短横线: " + id);
+-+        }
+-+    }
+-+
+-+    public static void requireName(String name) {
+-+        if (name == null || name.isBlank() || name.length() > 256 || name.indexOf('\0') >= 0) {
+-+            throw new IllegalArgumentException("模型、骨骼或定位器名称必须为 1 至 256 位非空文本");
+-+        }
+-+    }
+-+
+-+    public static void requireHide(List<String> parts, List<String> bones) {
+-+        if (parts.size() > 4096 || bones.size() > 4096) {
+-+            throw new IllegalArgumentException("隐藏部位或骨骼数量过多");
+-+        }
+-+        for (String part : parts) {
+-+            if (!HIDE_PARTS.contains(part)) {
+-+                throw new IllegalArgumentException("隐藏部位仅支持 HEAD、BODY、LEGS、FEET、OTHER: " + part);
+-+            }
+-+        }
+-+        bones.forEach(PlayerHostValidation::requireName);
+-+    }
+-+
+-+    /**
+-+     * 校验并冻结一份宿主配置（服务端 yml）。
+-+     */
+-+    public static Map<String, Object> validateProfile(String id, Map<String, Object> raw) {
+-+        requireId(id);
+-+        Map<String, Object> snapshot = freezeMap(raw);
+-+        if (!PROFILE_FIELDS.containsAll(snapshot.keySet())) {
+-+            Set<String> unknown = new HashSet<>(snapshot.keySet());
+-+            unknown.removeAll(PROFILE_FIELDS);
+-+            throw new IllegalArgumentException("宿主配置包含未知字段: " + unknown);
+-+        }
+-+        Object model = snapshot.get("model");
+-+        if (!(model instanceof String modelId)) {
+-+            throw new IllegalArgumentException("宿主配置需要 model");
+-+        }
+-+        requireName(modelId);
+-+        if (JsonUtils.toJson(snapshot).length() > MAX_PROFILE_JSON) {
+-+            throw new IllegalArgumentException("宿主配置过大");
+-+        }
+-+
+-+        Object schema = snapshot.get("schema");
+-+        if (schema != null && (!(schema instanceof Number number) || number.doubleValue() != 1.0)) {
+-+            throw new IllegalArgumentException("宿主配置 schema 必须是 1");
+-+        }
+-+
+-+        validateParts(snapshot.get("parts"));
+-+        validateSemanticBones(snapshot.get("semantic_bones"));
+-+        validateLocators(snapshot.get("locators"));
+-+        validateSlots(snapshot.get("slots"));
+-+
+-+        return snapshot;
+-+    }
+-+
+-+    /**
+-+     * 校验单个时装槽位的穿戴数据。
+-+     */
+-+    public static void validateCostume(String model, PlayerHostBinding binding,
+-+                                       PlayerHostHide hide, List<String> renderRoots) {
+-+        requireName(model);
+-+        if (binding == null) {
+-+            throw new IllegalArgumentException("时装绑定不能为空");
+-+        }
+-+        String mode = binding.getMode();
+-+        if (!PlayerHostBinding.MODE_ATTACH.equals(mode) && !PlayerHostBinding.MODE_MAPPED.equals(mode)) {
+-+            throw new IllegalArgumentException("时装绑定模式必须是 attach 或 mapped: " + mode);
+-+        }
+-+        if (PlayerHostBinding.MODE_ATTACH.equals(mode)) {
+-+            requireName(binding.getSourceRoot());
+-+            if (binding.getAnchor() == null || binding.getAnchor().getBone() == null
+-+                    || binding.getAnchor().getBone().isBlank()) {
+-+                throw new IllegalArgumentException("attach 时装需要宿主骨骼");
+-+            }
+-+        }
+-+        PlayerHostAnchor anchor = binding.getAnchor();
+-+        if (anchor != null) {
+-+            requireName(anchor.getBone());
+-+            if (anchor.getLocator() != null) {
+-+                requireName(anchor.getLocator());
+-+            }
+-+        }
+-+        if (binding.getBoneMap().size() > MAX_BONE_MAP) {
+-+            throw new IllegalArgumentException("时装骨骼映射过多");
+-+        }
+-+        binding.getBoneMap().forEach((source, target) -> {
+-+            requireName(source);
+-+            requireName(target);
+-+        });
+-+        validateOffset(binding.getOffset());
+-+
+-+        if (hide != null) {
+-+            requireHide(hide.getParts(), hide.getBones());
+-+        }
+-+        if (renderRoots != null) {
+-+            if (renderRoots.isEmpty() || renderRoots.size() > MAX_RENDER_ROOTS) {
+-+                throw new IllegalArgumentException("render_roots 需要 1 至 " + MAX_RENDER_ROOTS + " 个骨骼名称");
+-+            }
+-+            renderRoots.forEach(PlayerHostValidation::requireName);
+-+        }
+-+    }
+-+
+-+    private static void validateParts(Object value) {
+-+        if (value == null) {
+-+            return;
+-+        }
+-+        Map<String, Object> parts = asMap(value, "parts");
+-+        Set<String> assigned = new HashSet<>();
+-+        for (Map.Entry<String, Object> entry : parts.entrySet()) {
+-+            if (!PART_KEYS.contains(entry.getKey())) {
+-+                throw new IllegalArgumentException("分部仅支持 HEAD、BODY、LEGS、FEET: " + entry.getKey());
+-+            }
+-+            for (String bone : asStringList(entry.getValue(), "parts")) {
+-+                requireName(bone);
+-+                if (!assigned.add(bone)) {
+-+                    throw new IllegalArgumentException("骨骼不能重复归属: " + bone);
+-+                }
+-+            }
+-+        }
+-+    }
+-+
+-+    private static void validateSemanticBones(Object value) {
+-+        if (value == null) {
+-+            return;
+-+        }
+-+        Map<String, Object> semantic = asMap(value, "semantic_bones");
+-+        semantic.forEach((key, bone) -> {
+-+            requireName(key);
+-+            if (!(bone instanceof String name)) {
+-+                throw new IllegalArgumentException("语义骨骼名称无效: " + key);
+-+            }
+-+            requireName(name);
+-+        });
+-+    }
+-+
+-+    private static void validateLocators(Object value) {
+-+        if (value == null) {
+-+            return;
+-+        }
+-+        Map<String, Object> locators = asMap(value, "locators");
+-+        if (locators.size() > 32) {
+-+            throw new IllegalArgumentException("定位器配置过多");
+-+        }
+-+        if (locators.containsKey("elytra")
+-+                && (locators.containsKey("elytra_left") || locators.containsKey("elytra_right"))) {
+-+            throw new IllegalArgumentException("整体鞘翅定位器不能与双翼定位器混用");
+-+        }
+-+        locators.forEach((key, item) -> {
+-+            if (!LOCATOR_KEYS.contains(key)) {
+-+                throw new IllegalArgumentException("未知附件定位器: " + key);
+-+            }
+-+            Map<String, Object> locator = asMap(item, "locators." + key);
+-+            if (!Set.of("bone", "locator").containsAll(locator.keySet())) {
+-+                throw new IllegalArgumentException("定位器配置包含未知字段: " + key);
+-+            }
+-+            Object bone = locator.get("bone");
+-+            Object locatorName = locator.get("locator");
+-+            if (!(bone instanceof String boneName) || !(locatorName instanceof String locatorId)) {
+-+                throw new IllegalArgumentException("定位器需要骨骼和 locator 名称: " + key);
+-+            }
+-+            requireName(boneName);
+-+            requireName(locatorId);
+-+        });
+-+    }
+-+
+-+    private static void validateSlots(Object value) {
+-+        if (value == null) {
+-+            return;
+-+        }
+-+        Map<String, Object> slots = asMap(value, "slots");
+-+        if (slots.size() > MAX_SLOTS) {
+-+            throw new IllegalArgumentException("时装槽位过多，最多 " + MAX_SLOTS + " 个");
+-+        }
+-+        slots.forEach((slotId, item) -> {
+-+            requireId(slotId);
+-+            Map<String, Object> slot = asMap(item, "slots." + slotId);
+-+            if (!Set.of("label", "order", "default_hide").containsAll(slot.keySet())) {
+-+                throw new IllegalArgumentException("时装槽位配置包含未知字段: " + slotId);
+-+            }
+-+            Object label = slot.get("label");
+-+            if (label != null && (!(label instanceof String text) || text.length() > 128)) {
+-+                throw new IllegalArgumentException("槽位名称不能超过 128 位: " + slotId);
+-+            }
+-+            Object order = slot.get("order");
+-+            if (order != null) {
+-+                if (!(order instanceof Number number)) {
+-+                    throw new IllegalArgumentException("槽位排序必须是整数: " + slotId);
+-+                }
+-+                double valueNumber = number.doubleValue();
+-+                if (!Double.isFinite(valueNumber) || valueNumber % 1.0 != 0.0
+-+                        || valueNumber < Integer.MIN_VALUE || valueNumber > Integer.MAX_VALUE) {
+-+                    throw new IllegalArgumentException("槽位排序必须是整数: " + slotId);
+-+                }
+-+            }
+-+            Object defaultHide = slot.get("default_hide");
+-+            if (defaultHide != null) {
+-+                Map<String, Object> hide = asMap(defaultHide, "slots." + slotId + ".default_hide");
+-+                if (!Set.of("parts", "bones").containsAll(hide.keySet())) {
+-+                    throw new IllegalArgumentException("隐藏配置包含未知字段: " + slotId);
+-+                }
+-+                List<String> parts = hide.containsKey("parts")
+-+                        ? asStringList(hide.get("parts"), "default_hide.parts")
+-+                        : Collections.emptyList();
+-+                List<String> bones = hide.containsKey("bones")
+-+                        ? asStringList(hide.get("bones"), "default_hide.bones")
+-+                        : Collections.emptyList();
+-+                requireHide(parts, bones);
+-+            }
+-+        });
+-+    }
+-+
+-+    private static void validateOffset(PlayerHostOffset offset) {
+-+        PlayerHostOffset value = offset == null ? new PlayerHostOffset() : offset;
+-+        validateVector(value.getPosition(), false);
+-+        validateVector(value.getRotation(), false);
+-+        validateVector(value.getScale(), true);
+-+    }
+-+
+-+    private static void validateVector(List<Double> values, boolean invertible) {
+-+        if (values.size() != 3) {
+-+            throw new IllegalArgumentException("时装偏移需要三个有效数");
+-+        }
+-+        for (Double number : values) {
+-+            if (number == null || !Double.isFinite(number) || Math.abs(number) > 1000000.0
+-+                    || (invertible && Math.abs(number) < 0.000001)) {
+-+                throw new IllegalArgumentException("时装偏移数值无效");
+-+            }
+-+        }
+-+    }
+-+
+-+    private static Map<String, Object> asMap(Object value, String field) {
+-+        if (!(value instanceof Map<?, ?> map)) {
+-+            throw new IllegalArgumentException(field + " 必须是映射");
+-+        }
+-+        Map<String, Object> result = new LinkedHashMap<>();
+-+        for (Map.Entry<?, ?> entry : map.entrySet()) {
+-+            if (!(entry.getKey() instanceof String key)) {
+-+                throw new IllegalArgumentException(field + " 必须是字符串键映射");
+-+            }
+-+            result.put(key, entry.getValue());
+-+        }
+-+        return result;
+-+    }
+-+
+-+    private static List<String> asStringList(Object value, String field) {
+-+        if (!(value instanceof List<?> list) || list.size() > 4096) {
+-+            throw new IllegalArgumentException(field + " 必须是字符串列表");
+-+        }
+-+        List<String> result = new ArrayList<>(list.size());
+-+        for (Object item : list) {
+-+            if (!(item instanceof String text)) {
+-+                throw new IllegalArgumentException(field + " 中的元素必须是字符串");
+-+            }
+-+            result.add(text);
+-+        }
+-+        return result;
+-+    }
+-+
+-+    private static Map<String, Object> freezeMap(Map<String, Object> raw) {
+-+        Map<String, Object> result = new LinkedHashMap<>();
+-+        raw.forEach((key, value) -> result.put(key, freeze(value)));
+-+        return Collections.unmodifiableMap(result);
+-+    }
+-+
+-+    private static Object freeze(Object value) {
+-+        if (value instanceof Map<?, ?> map) {
+-+            Map<String, Object> result = new LinkedHashMap<>();
+-+            for (Map.Entry<?, ?> entry : map.entrySet()) {
+-+                if (!(entry.getKey() instanceof String key)) {
+-+                    throw new IllegalArgumentException("宿主配置需要字符串键映射");
+-+                }
+-+                result.put(key, freeze(entry.getValue()));
+-+            }
+-+            return Collections.unmodifiableMap(result);
+-+        }
+-+        if (value instanceof List<?> list) {
+-+            List<Object> result = new ArrayList<>(list.size());
+-+            list.forEach(item -> result.add(freeze(item)));
+-+            return Collections.unmodifiableList(result);
+-+        }
+-+        if (value instanceof Number || value instanceof String || value instanceof Boolean || value == null) {
+-+            return value;
+-+        }
+-+        throw new IllegalArgumentException("宿主配置包含不支持的值类型: " + value.getClass().getName());
+-+    }
+-+}
+-diff --git a/src/main/java/org/qiuhua/server/arcartx/event/player/PlayerAppearanceChangeEvent.java b/src/main/java/org/qiuhua/server/arcartx/event/player/PlayerAppearanceChangeEvent.java
+-new file mode 100644
+-index 0000000..69c4732
+---- /dev/null
+-+++ b/src/main/java/org/qiuhua/server/arcartx/event/player/PlayerAppearanceChangeEvent.java
+-@@ -0,0 +1,37 @@
+-+package org.qiuhua.server.arcartx.event.player;
+-+
+-+import lombok.Getter;
+-+import lombok.Setter;
+-+import net.minestom.server.event.trait.CancellableEvent;
+-+import net.minestom.server.event.trait.PlayerEvent;
+-+import org.qiuhua.server.arcartx.core.playerhost.PlayerAppearance;
+-+import org.qiuhua.server.module.player.RPGPlayer;
+-+
+-+/**
+-+ * 玩家完整外观提交前触发。取消后所有字段保持不变。
+-+ */
+-+public class PlayerAppearanceChangeEvent implements PlayerEvent, CancellableEvent {
+-+
+-+    @Getter
+-+    private final RPGPlayer player;
+-+
+-+    @Getter
+-+    private final PlayerAppearance previous;
+-+
+-+    @Getter
+-+    private final PlayerAppearance next;
+-+
+-+    @Setter
+-+    private boolean cancelled = false;
+-+
+-+    public PlayerAppearanceChangeEvent(RPGPlayer player, PlayerAppearance previous, PlayerAppearance next) {
+-+        this.player = player;
+-+        this.previous = previous;
+-+        this.next = next;
+-+    }
+-+
+-+    @Override
+-+    public boolean isCancelled() {
+-+        return cancelled;
+-+    }
+-+}
+-diff --git a/src/main/java/org/qiuhua/server/arcartx/event/player/PlayerCostumeChangeEvent.java b/src/main/java/org/qiuhua/server/arcartx/event/player/PlayerCostumeChangeEvent.java
+-deleted file mode 100644
+-index 8c95787..0000000
+---- a/src/main/java/org/qiuhua/server/arcartx/event/player/PlayerCostumeChangeEvent.java
+-+++ /dev/null
+-@@ -1,63 +0,0 @@
+--package org.qiuhua.server.arcartx.event.player;
+--
+--import lombok.Getter;
+--import lombok.Setter;
+--import net.minestom.server.event.trait.CancellableEvent;
+--import net.minestom.server.event.trait.PlayerEvent;
+--import org.qiuhua.server.arcartx.core.entity.data.CostumeSlot;
+--import org.qiuhua.server.module.player.RPGPlayer;
+--
+--public class PlayerCostumeChangeEvent implements PlayerEvent, CancellableEvent {
+--
+--    @Getter
+--    private final RPGPlayer player;
+--
+--    @Setter
+--    private boolean cancelled = false;
+--
+--    @Override
+--    public boolean isCancelled() {
+--        return cancelled;
+--    }
+--
+--    @Getter
+--    private final Type type;
+--    @Getter
+--    private final CostumeSlot slot;
+--    @Getter
+--    private final String modelID;
+--    @Getter
+--    private final boolean hide;
+--
+--    /**
+--     * 构造事件
+--     *
+--     * @param rpgPlayer  玩家
+--     * @param type    操作类型（穿戴套装、穿戴部位、移除部位、清除全部）
+--     * @param slot    操作部位（仅当 type 为 EQUIP_SLOT 或 REMOVE_SLOT 时有效）
+--     * @param modelID 模型 ID（仅当 type 为 EQUIP_SUIT 或 EQUIP_SLOT 时有效）
+--     * @param hide    是否隐藏原模型（仅当 type 为 EQUIP_SUIT 或 EQUIP_SLOT 时有效）
+--     */
+--    public PlayerCostumeChangeEvent(RPGPlayer rpgPlayer, Type type, CostumeSlot slot, String modelID, boolean hide) {
+--        this.player = rpgPlayer;
+--        this.type = type;
+--        this.slot = slot;
+--        this.modelID = modelID;
+--        this.hide = hide;
+--    }
+--
+--    /**
+--     * 装扮操作类型
+--     */
+--    public enum Type {
+--        /** 穿戴整套套装（替换所有部位） */
+--        EQUIP_SUIT,
+--        /** 穿戴单个部位 */
+--        EQUIP_SLOT,
+--        /** 移除单个部位 */
+--        REMOVE_SLOT,
+--        /** 清除所有装扮（恢复默认） */
+--        CLEAR
+--    }
+--
+--}
+-diff --git a/src/main/java/org/qiuhua/server/arcartx/network/NetworkMessageSender.java b/src/main/java/org/qiuhua/server/arcartx/network/NetworkMessageSender.java
+-index d574ab6..306a985 100644
+---- a/src/main/java/org/qiuhua/server/arcartx/network/NetworkMessageSender.java
+-+++ b/src/main/java/org/qiuhua/server/arcartx/network/NetworkMessageSender.java
+-@@ -12,6 +12,7 @@ import org.qiuhua.server.arcartx.core.config.ui.type.UI;
+- import org.qiuhua.server.arcartx.core.effect.data.EffectPosition;
+- import org.qiuhua.server.arcartx.core.effect.data.WorldTextureBuilder;
+- import org.qiuhua.server.arcartx.core.entity.data.ArcartXPlayer;
+-+import org.qiuhua.server.arcartx.core.playerhost.PlayerAppearance;
+- import org.qiuhua.server.arcartx.event.client.ClientInitializedEvent;
+- import org.qiuhua.server.arcartx.network.encryptor.AESEncryptor;
+- import org.qiuhua.server.arcartx.network.message.DecodeType;
+-@@ -94,7 +95,7 @@ public class NetworkMessageSender {
+-      * @param rpgPlayer 目标玩家
+-      */
+-     public static void sendSetting(RPGPlayer rpgPlayer) {
+--        sendPacketAsync(rpgPlayer, MessageID.Server.SETTING, DecodeType.NORMAL, new SPackSettings());
+-+        sendPacketSync(rpgPlayer, MessageID.Server.SETTING, DecodeType.NORMAL, new SPackSettings());
+-     }
+- 
+-     /**
+-@@ -103,7 +104,7 @@ public class NetworkMessageSender {
+-      * @param rpgPlayer 目标玩家
+-      */
+-     public static void sendSettingReload(RPGPlayer rpgPlayer) {
+--        sendPacketAsync(rpgPlayer, MessageID.Server.SETTING, DecodeType.NORMAL, new SPackSettings(true));
+-+        sendPacketSync(rpgPlayer, MessageID.Server.SETTING, DecodeType.NORMAL, new SPackSettings(true));
+-     }
+- 
+-     /**
+-@@ -154,16 +155,19 @@ public class NetworkMessageSender {
+-     }
+- 
+-     /**
+--     * 发送装扮数据
+-+     * 发送玩家完整外观（自定义玩家宿主）
+-      *
+--     * @param rpgPlayer   目标玩家
+--     * @param target   被装扮的实体 UUID
+--     * @param suit     套装名称（可为 null）
+--     * @param suitHide 是否隐藏套装
+--     * @param slots    槽位映射表（键为槽位名，值为 {@link SPackCostume.Slot} 对象）
+-+     * @param rpgPlayer       观察者
+-+     * @param target          被观察的实体 UUID
+-+     * @param revision        外观修订号
+-+     * @param appearance      外观快照
+-+     * @param profileRevision 宿主配置修订号
+-+     * @param reset           是否重置模型本体
+-      */
+--    public static void sendCostume(RPGPlayer rpgPlayer, UUID target, String suit, boolean suitHide, Map<String, SPackCostume.Slot> slots) {
+--        sendPacketSync(rpgPlayer, MessageID.Server.COSTUME, DecodeType.NORMAL, new SPackCostume(target, suit, suitHide, slots));
+-+    public static void sendPlayerAppearance(RPGPlayer rpgPlayer, UUID target, long revision,
+-+                                            PlayerAppearance appearance, long profileRevision, Boolean reset) {
+-+        sendPacketSync(rpgPlayer, MessageID.Server.PLAYER_APPEARANCE, DecodeType.NORMAL,
+-+                new SPackPlayerAppearance(target, revision, appearance, profileRevision, reset));
+-     }
+- 
+-     /**
+-diff --git a/src/main/java/org/qiuhua/server/arcartx/network/message/MessageID.java b/src/main/java/org/qiuhua/server/arcartx/network/message/MessageID.java
+-index 7a9f77f..a3baffc 100644
+---- a/src/main/java/org/qiuhua/server/arcartx/network/message/MessageID.java
+-+++ b/src/main/java/org/qiuhua/server/arcartx/network/message/MessageID.java
+-@@ -194,14 +194,14 @@ public interface MessageID {
+-         FIRST_PERSON_ANIMATION(63),
+-         /** 飞行状态 */
+-         FLYING_STATE(64),
+--        /** 装扮 */
+--        COSTUME(65),
+-         /** 变体 */
+-         PLAYER_VARIANT(66),
+-         /** 动画包 */
+-         ANIMATION_PACK(67),
+-         /** 单张聊天卡片模板注册/重载/注销 */
+--        CHAT_CARD_CONFIG(68);
+-+        CHAT_CARD_CONFIG(68),
+-+        /** 玩家完整外观（自定义玩家宿主） */
+-+        PLAYER_APPEARANCE(69);
+-         private final int id;
+- 
+-         Server(int id) {
+-diff --git a/src/main/java/org/qiuhua/server/arcartx/network/packet/client/CPackConnection.java b/src/main/java/org/qiuhua/server/arcartx/network/packet/client/CPackConnection.java
+-index e067d7a..3b3511f 100644
+---- a/src/main/java/org/qiuhua/server/arcartx/network/packet/client/CPackConnection.java
+-+++ b/src/main/java/org/qiuhua/server/arcartx/network/packet/client/CPackConnection.java
+-@@ -5,6 +5,7 @@ import lombok.Getter;
+- import lombok.Setter;
+- import org.qiuhua.server.arcartx.core.config.Setting;
+- import org.qiuhua.server.arcartx.core.entity.data.ArcartXPlayer;
+-+import org.qiuhua.server.arcartx.core.playerhost.PlayerHostValidation;
+- import org.qiuhua.server.arcartx.network.encryptor.AESEncryptor;
+- import org.qiuhua.server.arcartx.network.encryptor.Base64Encryptor;
+- import org.qiuhua.server.arcartx.network.encryptor.DHEncryptor;
+-@@ -39,6 +40,20 @@ public class CPackConnection implements ClientPacket {
+-     @Setter @Getter
+-     private Map<String, String> resource = new HashMap<>();
+- 
+-+    /**
+-+     * 客户端上报的能力列表（自定义玩家宿主、render_roots 等）
+-+     */
+-+    @SerializedName(value="capabilities")
+-+    @Setter @Getter
+-+    private List<String> capabilities = new ArrayList<>();
+-+
+-+    /**
+-+     * 客户端 Minecraft 版本
+-+     */
+-+    @SerializedName(value="minecraftVersion")
+-+    @Setter @Getter
+-+    private String minecraftVersion;
+-+
+-     /**
+-      * 最大密钥长度
+-      */
+-@@ -54,6 +69,12 @@ public class CPackConnection implements ClientPacket {
+-      */
+-     private static final int MAX_RESOURCE_ENTRIES = 100000;
+- 
+-+    /**
+-+     * Minecraft 版本格式，例如 1.21.11
+-+     */
+-+    private static final java.util.regex.Pattern MINECRAFT_RELEASE =
+-+            java.util.regex.Pattern.compile("[0-9]{1,3}(\\.[0-9]{1,3}){1,2}");
+-+
+-     /**
+-      * 处理数据包的核心方法
+-      * 1. 获取玩家实体
+-@@ -82,6 +103,12 @@ public class CPackConnection implements ClientPacket {
+-             return;
+-         }
+- 
+-+        //解析并校验客户端能力列表，畸形握手包直接丢弃
+-+        Set<String> supported = PlayerHostValidation.parseCapabilities(this.capabilities);
+-+        if(supported == null){
+-+            return;
+-+        }
+-+
+-         //根据本地密钥和客户端消息生成共享密钥（DH密钥交换）
+-         SecretKey secretKey = createSecretKey(arcartXPlayer.getKey());
+- 
+-@@ -98,6 +125,11 @@ public class CPackConnection implements ClientPacket {
+-             return;
+-         }
+- 
+-+        //保存客户端能力，供外观广播按观察者分流
+-+        String version = this.minecraftVersion != null && MINECRAFT_RELEASE.matcher(this.minecraftVersion).matches()
+-+                ? this.minecraftVersion : "";
+-+        arcartXPlayer.setClientCapabilities(supported, version);
+-+
+-         //发送资源更新或通知资源已加载
+-         sendOrUpdate(rpgPlayer);
+-     }
+-diff --git a/src/main/java/org/qiuhua/server/arcartx/network/packet/server/SPackCostume.java b/src/main/java/org/qiuhua/server/arcartx/network/packet/server/SPackCostume.java
+-deleted file mode 100644
+-index 2e6057b..0000000
+---- a/src/main/java/org/qiuhua/server/arcartx/network/packet/server/SPackCostume.java
+-+++ /dev/null
+-@@ -1,44 +0,0 @@
+--package org.qiuhua.server.arcartx.network.packet.server;
+--
+--import com.google.gson.annotations.SerializedName;
+--
+--import java.util.Map;
+--import java.util.UUID;
+--
+--public class SPackCostume implements ServerPacket {
+--
+--    @SerializedName("uuid")
+--    private final UUID target;
+--
+--    @SerializedName("suit")
+--    private final String suit;
+--
+--    @SerializedName("suitHide")
+--    private final boolean suitHide;
+--
+--    @SerializedName("slots")
+--    private final Map<String, Slot> slots;
+--
+--
+--    public SPackCostume(UUID target, String suit, boolean suitHide, Map<String, Slot> slots) {
+--        this.target = target;
+--        this.suit = suit;
+--        this.suitHide = suitHide;
+--        this.slots = slots;
+--    }
+--
+--    public static final class Slot {
+--
+--        @SerializedName("model")
+--        private final String model;
+--
+--        @SerializedName("hide")
+--        private final boolean hide;
+--
+--
+--        public Slot(String model, boolean hide) {
+--            this.model = model;
+--            this.hide = hide;
+--        }
+--    }
+--}
+-diff --git a/src/main/java/org/qiuhua/server/arcartx/network/packet/server/SPackPlayerAppearance.java b/src/main/java/org/qiuhua/server/arcartx/network/packet/server/SPackPlayerAppearance.java
+-new file mode 100644
+-index 0000000..2df7aac
+---- /dev/null
+-+++ b/src/main/java/org/qiuhua/server/arcartx/network/packet/server/SPackPlayerAppearance.java
+-@@ -0,0 +1,72 @@
+-+package org.qiuhua.server.arcartx.network.packet.server;
+-+
+-+import com.google.gson.annotations.SerializedName;
+-+import org.qiuhua.server.arcartx.core.playerhost.PlayerAppearance;
+-+import org.qiuhua.server.arcartx.core.playerhost.PlayerHostCostume;
+-+
+-+import java.util.Map;
+-+import java.util.UUID;
+-+
+-+/**
+-+ * 玩家完整外观封包（自定义玩家宿主）。
+-+ * 模型、变体、动画包、宿主时装槽位一次性同步，避免旧版多包之间的中间态。
+-+ */
+-+public final class SPackPlayerAppearance implements ServerPacket {
+-+
+-+    @SerializedName("uuid")
+-+    private final UUID target;
+-+
+-+    private final long revision;
+-+
+-+    private final String model;
+-+
+-+    private final double scale;
+-+
+-+    private final String variant;
+-+
+-+    @SerializedName("profile_id")
+-+    private final String profileId;
+-+
+-+    @SerializedName("pack_id")
+-+    private final String packId;
+-+
+-+    private final Map<String, PlayerHostCostume> slots;
+-+
+-+    @SerializedName("legacy_costume")
+-+    private final LegacyCostume legacyCostume;
+-+
+-+    @SerializedName("profile_revision")
+-+    private final long profileRevision;
+-+
+-+    /**
+-+     * null 表示沿用客户端自动快照策略，false 表示旧 API 的显式意图。
+-+     */
+-+    private final Boolean reset;
+-+
+-+    public SPackPlayerAppearance(UUID target, long revision, PlayerAppearance appearance,
+-+                                 long profileRevision, Boolean reset) {
+-+        this.target = target;
+-+        this.revision = revision;
+-+        this.model = appearance.getModel();
+-+        this.scale = appearance.getScale();
+-+        this.variant = appearance.getVariant();
+-+        this.profileId = appearance.getProfileId();
+-+        this.packId = appearance.getPackId();
+-+        this.slots = appearance.getSlots();
+-+        this.legacyCostume = new LegacyCostume();
+-+        this.profileRevision = profileRevision;
+-+        this.reset = reset;
+-+    }
+-+
+-+    /**
+-+     * 旧版套装字段。旧时装功能已移除，这里始终发送空状态。
+-+     */
+-+    public static final class LegacyCostume {
+-+
+-+        private final String suit = null;
+-+
+-+        private final boolean suitHide = false;
+-+
+-+        private final Map<String, Object> slots = Map.of();
+-+    }
+-+}
+-diff --git a/src/main/java/org/qiuhua/server/arcartx/network/packet/server/SPackSettings.java b/src/main/java/org/qiuhua/server/arcartx/network/packet/server/SPackSettings.java
+-index 038328e..f1447cd 100644
+---- a/src/main/java/org/qiuhua/server/arcartx/network/packet/server/SPackSettings.java
+-+++ b/src/main/java/org/qiuhua/server/arcartx/network/packet/server/SPackSettings.java
+-@@ -35,6 +35,7 @@ import org.qiuhua.server.arcartx.core.config.waypoint.WaypointData;
+- import org.qiuhua.server.arcartx.core.config.waypoint.WaypointFolder;
+- import org.qiuhua.server.arcartx.core.controller.ControllerRegistry;
+- import org.qiuhua.server.arcartx.core.keybind.ArcartXKeyBindRegistry;
+-+import org.qiuhua.server.arcartx.core.playerhost.PlayerHostProfiles;
+- import org.qiuhua.server.arcartx.core.ui.ArcartXUIRegistry;
+- import org.qiuhua.server.base.config.ConfigManager;
+- 
+-@@ -164,6 +165,18 @@ public class SPackSettings implements ServerPacket{
+-     @SerializedName(value="model_link")
+-     private final Map<String, ModelLinkData> modelLink = new HashMap<>();
+- 
+-+    /**
+-+     * 玩家自定义宿主配置（服务端稀疏覆盖，客户端与模型 axmeta 合并）
+-+     */
+-+    @SerializedName(value="player_host_profiles")
+-+    private final Map<String, Map<String, Object>> playerHostProfiles = PlayerHostProfiles.snapshotProfiles();
+-+
+-+    /**
+-+     * 宿主配置修订号
+-+     */
+-+    @SerializedName(value="player_host_registry_revision")
+-+    private final long playerHostRegistryRevision = PlayerHostProfiles.revision();
+-+
+-     /**
+-      * 是否重载客户端资源
+-      */
+-diff --git "a/src/main/resources/arcartx/player_host/\347\244\272\344\276\213.yml" "b/src/main/resources/arcartx/player_host/\347\244\272\344\276\213.yml"
+-new file mode 100644
+-index 0000000..1fd8b19
+---- /dev/null
+-+++ "b/src/main/resources/arcartx/player_host/\347\244\272\344\276\213.yml"
+-@@ -0,0 +1,50 @@
+-+# 自定义玩家宿主示例配置
+-+# 目录：arcartx/player_host
+-+# 服务端配置只描述骨骼归属、附件定位器和时装槽位，模型与时装资源仍需放在客户端。
+-+root:
+-+  example_hero:
+-+    schema: 1
+-+    model: "player/example_hero"
+-+    # 身体分部：不能写 OTHER，同一骨骼不能重复归属
+-+    parts:
+-+      HEAD: [skull, hair_base]
+-+      BODY: [torso, arm_l, arm_r]
+-+      LEGS: [leg_l, leg_r]
+-+      FEET: [boot_l, boot_r]
+-+    # 语义骨骼：只作为标识，头部视角需要模型动画使用 ax.head_pitch / ax.head_yaw
+-+    semantic_bones:
+-+      head: skull
+-+      body: torso
+-+      left_arm: arm_l
+-+      right_arm: arm_r
+-+      left_leg: leg_l
+-+      right_leg: leg_r
+-+    # 手持物与鞘翅锚点；整体 elytra 不能与 elytra_left/elytra_right 混用
+-+    locators:
+-+      left_hand:
+-+        bone: arm_l
+-+        locator: grip_l
+-+      right_hand:
+-+        bone: arm_r
+-+        locator: grip_r
+-+      elytra:
+-+        bone: torso
+-+        locator: wings
+-+    # 动态时装槽位，最多 64 个；order 决定界面排序
+-+    slots:
+-+      hair:
+-+        label: "头发"
+-+        order: 10
+-+        default_hide:
+-+          bones: [hair_base]
+-+      face:
+-+        label: "脸"
+-+        order: 20
+-+      clothes:
+-+        label: "衣服"
+-+        order: 30
+-+        default_hide:
+-+          parts: [BODY]
+-+      decoration:
+-+        label: "装饰"
+-+        order: 40
 diff --git a/src/main/java/org/qiuhua/server/arcartx/ArcartX.java b/src/main/java/org/qiuhua/server/arcartx/ArcartX.java
-index 21ccd2a..c112fbc 100644
+index c112fbc..46f147c 100644
 --- a/src/main/java/org/qiuhua/server/arcartx/ArcartX.java
 +++ b/src/main/java/org/qiuhua/server/arcartx/ArcartX.java
-@@ -18,6 +18,7 @@ import org.qiuhua.server.arcartx.core.config.model.EntityModelFolder;
- import org.qiuhua.server.arcartx.core.config.ui.folder.TipFolder;
- import org.qiuhua.server.arcartx.core.config.waypoint.WaypointFolder;
- import org.qiuhua.server.arcartx.core.keybind.ArcartXKeyBindRegistry;
-+import org.qiuhua.server.arcartx.core.playerhost.PlayerHostProfiles;
- import org.qiuhua.server.arcartx.network.NetWorkManager;
- import org.qiuhua.server.arcartx.network.NetworkMessageSender;
- import org.qiuhua.server.arcartx.network.OutgoingPacketDispatcher;
-@@ -50,6 +51,7 @@ public class ArcartX {
+@@ -51,6 +51,7 @@ public class ArcartX {
          ConfigManager.loadConfig("arcartx", "hologram_entity_heal_bar", new HologramEntityFolder());
          ConfigManager.loadConfig("arcartx", "hologram_location", new HologramLocationFolder());
          ConfigManager.loadConfig("arcartx", "waypoint", new WaypointFolder());
-+        ConfigManager.loadConfig("arcartx", "player_host", new PlayerHostProfiles());
++        //玩家自定义宿主配置，目录 arcartx/player_host
+         ConfigManager.loadConfig("arcartx", "player_host", new PlayerHostProfiles());
          new ArcartXListener();
          new NetWorkManager();
- 
-@@ -59,8 +61,8 @@ public class ArcartX {
-             @Override
-             public void onPress(RPGPlayer rpgPlayer) {
-                 if(rpgPlayer.isAdmin()){
-+                    //reload 内部会同步所有玩家的宿主配置与外观
-                     ConfigManager.reloadAllConfig("arcartx");
--                    NetworkMessageSender.sendSettingReload(rpgPlayer);
-                     NetworkMessageSender.sendResourceReload(rpgPlayer, false);
-                     rpgPlayer.sendMessage("Arcartx 重载完成");
-                 }
 diff --git a/src/main/java/org/qiuhua/server/arcartx/core/entity/data/ArcartXPlayer.java b/src/main/java/org/qiuhua/server/arcartx/core/entity/data/ArcartXPlayer.java
-index 5a90c16..6e8bf5a 100644
+index 6e8bf5a..781e357 100644
 --- a/src/main/java/org/qiuhua/server/arcartx/core/entity/data/ArcartXPlayer.java
 +++ b/src/main/java/org/qiuhua/server/arcartx/core/entity/data/ArcartXPlayer.java
-@@ -8,18 +8,22 @@ import net.minestom.server.entity.Entity;
- import net.minestom.server.item.ItemStack;
- import net.minestom.server.timer.Task;
- import net.minestom.server.timer.TaskSchedule;
--import org.apache.commons.math3.util.Pair;
- import org.jetbrains.annotations.Nullable;
- import org.qiuhua.server.arcartx.core.config.Setting;
- import org.qiuhua.server.arcartx.core.effect.data.EffectPosition;
- import org.qiuhua.server.arcartx.core.effect.data.WorldTextureBuilder;
-+import org.qiuhua.server.arcartx.core.playerhost.PlayerAppearance;
-+import org.qiuhua.server.arcartx.core.playerhost.PlayerHostBinding;
-+import org.qiuhua.server.arcartx.core.playerhost.PlayerHostCostume;
-+import org.qiuhua.server.arcartx.core.playerhost.PlayerHostHide;
-+import org.qiuhua.server.arcartx.core.playerhost.PlayerHostProfiles;
-+import org.qiuhua.server.arcartx.core.playerhost.PlayerHostValidation;
- import org.qiuhua.server.arcartx.event.player.PlayerAnimationPackChangeEvent;
--import org.qiuhua.server.arcartx.event.player.PlayerCostumeChangeEvent;
-+import org.qiuhua.server.arcartx.event.player.PlayerAppearanceChangeEvent;
- import org.qiuhua.server.arcartx.event.player.PlayerModelUpdateEvent;
- import org.qiuhua.server.arcartx.event.player.PlayerVariantChangeEvent;
- import org.qiuhua.server.arcartx.network.encryptor.AESEncryptor;
- import org.qiuhua.server.arcartx.network.NetworkMessageSender;
--import org.qiuhua.server.arcartx.network.packet.server.SPackCostume;
- import org.qiuhua.server.arcartx.util.collections.CallBack;
- import org.qiuhua.server.module.player.RPGPlayer;
- import org.qiuhua.server.module.player.config.PlayerConfig;
-@@ -27,6 +31,7 @@ import org.qiuhua.server.utils.TimeUtils;
- import org.qiuhua.server.utils.logger.MSLogger;
- 
- import java.util.*;
-+import java.util.function.Consumer;
- 
- public class ArcartXPlayer extends ArcartXEntity{
- 
-@@ -90,14 +95,34 @@ public class ArcartXPlayer extends ArcartXEntity{
-     @Getter
-     private final Map<String, String> extraModels = new HashMap<>();
+@@ -242,6 +242,7 @@ public class ArcartXPlayer extends ArcartXEntity{
+      * @param modelID   宿主模型 ID，必须与客户端资源一致
+      * @param profileID 服务端宿主配置 ID；只使用模型 axmeta 时填空字符串
+      * @param scale     模型缩放
++     * @return true 表示外观已提交
+      */
+     public boolean setPlayerHost(String modelID, String profileID, double scale) {
+         if (modelID == null || modelID.isBlank()) {
+@@ -266,25 +267,59 @@ public class ArcartXPlayer extends ArcartXEntity{
+                 .build(), true);
+     }
  
 +    /**
-+     * 玩家外观的唯一状态源
++     * 使用模型 axmeta 中的宿主配置设置自定义玩家宿主。
++     *
++     * @param modelID 宿主模型 ID
++     * @return true 表示外观已提交
 +     */
-     @Getter
--    private String costumeSuit;
-+    private PlayerAppearance appearance = PlayerAppearance.empty();
+     public boolean setPlayerHost(String modelID) {
+         return setPlayerHost(modelID, "", 1.0);
+     }
+ 
+     /**
+      * 穿戴宿主时装（mapped，同名骨绑定）。
++     *
++     * @param slotID  槽位 ID
++     * @param modelID 时装模型 ID
++     * @return true 表示外观已提交
+      */
+     public boolean equipCostume(String slotID, String modelID) {
+         return equipCostume(slotID, modelID, new PlayerHostBinding(), null);
+     }
  
 +    /**
-+     * 外观修订号，用于客户端丢弃过期快照
++     * 穿戴宿主时装，使用指定绑定方式。
++     *
++     * @param slotID  槽位 ID
++     * @param modelID 时装模型 ID
++     * @param binding 绑定方式
++     * @return true 表示外观已提交
 +     */
-     @Getter
--    private boolean costumeSuitHide;
-+    private long appearanceRevision = 0L;
-+
-+    /**
-+     * 临时试穿外观
-+     */
-+    @Nullable
-+    private PlayerAppearance appearancePreview;
-+
-+    /**
-+     * 客户端上报的能力列表
-+     */
-+    private volatile Set<String> clientCapabilities = Collections.emptySet();
+     public boolean equipCostume(String slotID, String modelID, PlayerHostBinding binding) {
+         return equipCostume(slotID, modelID, binding, null);
+     }
  
 +    /**
-+     * 客户端 Minecraft 版本
++     * 穿戴宿主时装，使用指定绑定方式和隐藏配置。
++     *
++     * @param slotID  槽位 ID
++     * @param modelID 时装模型 ID
++     * @param binding 绑定方式
++     * @param hide    穿戴后需要隐藏的宿主几何，可为空
++     * @return true 表示外观已提交
 +     */
-     @Getter
--    private final HashMap<CostumeSlot, Pair<String, Boolean>> costumeSlots = new HashMap<>();
-+    private String clientMinecraftVersion = "";
+     public boolean equipCostume(String slotID, String modelID, PlayerHostBinding binding, PlayerHostHide hide) {
+         return equipCostume(slotID, new PlayerHostCostume(modelID, binding, hide, null));
+     }
  
-     @Getter
-     private PlayerModelVariant variant = PlayerModelVariant.DEFAULT_BBMODEL;
-@@ -130,15 +155,27 @@ public class ArcartXPlayer extends ArcartXEntity{
-      */
-     @Override
-     public void setModel(String modelID, double scale) {
-+        setModel(modelID, scale, true);
-+    }
-+
 +    /**
-+     * 设置玩家模型
-+     * @param modelID 模型ID
-+     * @param scale 缩放比例
-+     * @param reset 是否重置模型本体
++     * 穿戴一个已构造好的宿主时装槽位。
++     *
++     * @param slotID  槽位 ID
++     * @param costume 时装数据
++     * @return true 表示外观已提交
 +     */
-+    @Override
-+    public void setModel(String modelID, double scale, boolean reset) {
-         PlayerModelUpdateEvent playerModelUpdateEvent = new PlayerModelUpdateEvent(rpgPlayer, modelID);
-         MinecraftServer.getGlobalEventHandler().call(playerModelUpdateEvent);
-         if(playerModelUpdateEvent.isCancelled()) return;
- 
--        //调用父类方法
--        super.setModel(modelID, scale);
--        //更新本地变量
--        playerModel = modelID;
--        playerModelScale = scale;
-+        commitAppearance(new PlayerAppearance.Builder(appearance)
-+                .model(modelID)
-+                .scale(scale)
-+                .profileId("")
-+                .clearSlots()
-+                .build(), reset);
-     }
+     public boolean equipCostume(String slotID, PlayerHostCostume costume) {
+         PlayerHostValidation.requireId(slotID);
+         return commitAppearance(new PlayerAppearance.Builder(appearance)
+@@ -294,6 +329,9 @@ public class ArcartXPlayer extends ArcartXEntity{
  
      /**
-@@ -146,11 +183,12 @@ public class ArcartXPlayer extends ArcartXEntity{
+      * 移除指定宿主时装槽位。
++     *
++     * @param slotID 槽位 ID
++     * @return true 表示外观已提交
       */
-     @Override
-     public void removeModel() {
--        //调用父类方法
--        super.removeModel();
--        //重置本地变量
--        playerModel = "";
--        playerModelScale = 1.0;
-+        commitAppearance(new PlayerAppearance.Builder(appearance)
-+                .model("")
-+                .scale(1.0)
-+                .profileId("")
-+                .clearSlots()
-+                .build(), false);
-     }
+     public boolean removeCostume(String slotID) {
+         PlayerHostValidation.requireId(slotID);
+@@ -307,6 +345,8 @@ public class ArcartXPlayer extends ArcartXEntity{
  
      /**
-@@ -199,123 +237,194 @@ public class ArcartXPlayer extends ArcartXEntity{
-     }
- 
-     /**
--     * 穿上整套装扮
-+     * 设置为自定义玩家宿主。
-      *
--     * @param modelID 套装模型 ID
--     * @param hide    是否隐藏原模型
-+     * @param modelID   宿主模型 ID，必须与客户端资源一致
-+     * @param profileID 服务端宿主配置 ID；只使用模型 axmeta 时填空字符串
-+     * @param scale     模型缩放
+      * 清除所有宿主时装槽位。
++     *
++     * @return true 表示外观已提交
       */
--    public void equipSuit(String modelID, boolean hide) {
--        PlayerCostumeChangeEvent playerCostumeChangeEvent = new PlayerCostumeChangeEvent(rpgPlayer, PlayerCostumeChangeEvent.Type.EQUIP_SUIT, null, modelID, hide);
--        MinecraftServer.getGlobalEventHandler().call(playerCostumeChangeEvent);
--        if(playerCostumeChangeEvent.isCancelled()) return;
-+    public boolean setPlayerHost(String modelID, String profileID, double scale) {
-+        if (modelID == null || modelID.isBlank()) {
-+            throw new IllegalArgumentException("宿主模型 ID 不能为空");
-+        }
-+        String profile = profileID == null ? "" : profileID;
-+        if (!profile.isEmpty()) {
-+            PlayerHostValidation.requireId(profile);
-+            Map<String, Object> config = PlayerHostProfiles.profile(profile);
-+            if (config == null) {
-+                throw new IllegalArgumentException("玩家宿主配置不存在: " + profile);
-+            }
-+            if (!modelID.equals(config.get("model"))) {
-+                throw new IllegalArgumentException("玩家宿主配置与模型不匹配: " + profile);
-+            }
-+        }
-+        return commitAppearance(new PlayerAppearance.Builder(appearance)
-+                .model(modelID)
-+                .scale(scale)
-+                .variant(PlayerAppearance.VARIANT_DEFAULT)
-+                .profileId(profile)
-+                .build(), true);
-+    }
- 
--        this.costumeSlots.clear();
--        this.costumeSuit = modelID;
--        this.costumeSuitHide = hide;
--        broadcastCostume();
-+    public boolean setPlayerHost(String modelID) {
-+        return setPlayerHost(modelID, "", 1.0);
-     }
+     public boolean clearCostume() {
+         if (appearance.getSlots().isEmpty()) {
+@@ -319,6 +359,9 @@ public class ArcartXPlayer extends ArcartXEntity{
  
      /**
--     * 穿上整套装扮（默认隐藏）
--     *
--     * @param modelID 套装模型 ID
-+     * 穿戴宿主时装（mapped，同名骨绑定）。
+      * 在一次回调中批量修改外观，回调结束后统一提交与广播。
++     *
++     * @param updater 外观编辑器回调
++     * @return true 表示外观已提交
       */
--    public void equipSuit(String modelID) {
--        equipSuit(modelID, true);
-+    public boolean equipCostume(String slotID, String modelID) {
-+        return equipCostume(slotID, modelID, new PlayerHostBinding(), null);
-     }
- 
--    /**
--     * 穿戴单个部位
--     *
--     * @param slot    部位枚举
--     * @param modelID 模型 ID
--     * @param hide    是否隐藏原部位
--     */
--    public void equipCostume(CostumeSlot slot, String modelID, boolean hide) {
--        PlayerCostumeChangeEvent playerCostumeChangeEvent = new PlayerCostumeChangeEvent(rpgPlayer, PlayerCostumeChangeEvent.Type.EQUIP_SUIT, slot, modelID, hide);
--        MinecraftServer.getGlobalEventHandler().call(playerCostumeChangeEvent);
--        if(playerCostumeChangeEvent.isCancelled()) return;
-+    public boolean equipCostume(String slotID, String modelID, PlayerHostBinding binding) {
-+        return equipCostume(slotID, modelID, binding, null);
-+    }
- 
--        this.costumeSuit = null;
--        this.costumeSlots.put(slot, new Pair<>(modelID, hide));
--        broadcastCostume();
-+    public boolean equipCostume(String slotID, String modelID, PlayerHostBinding binding, PlayerHostHide hide) {
-+        return equipCostume(slotID, new PlayerHostCostume(modelID, binding, hide, null));
-+    }
-+
-+    public boolean equipCostume(String slotID, PlayerHostCostume costume) {
-+        PlayerHostValidation.requireId(slotID);
-+        return commitAppearance(new PlayerAppearance.Builder(appearance)
-+                .putSlot(slotID, costume)
-+                .build(), null);
-     }
+     public boolean updateAppearance(Consumer<PlayerAppearance.Builder> updater) {
+         PlayerAppearance.Builder builder = new PlayerAppearance.Builder(appearance);
+@@ -328,6 +371,10 @@ public class ArcartXPlayer extends ArcartXEntity{
  
      /**
--     * 穿戴单个部位（默认不隐藏）
--     *
--     * @param slot    部位枚举
--     * @param modelID 模型 ID
-+     * 移除指定宿主时装槽位。
+      * 提交外观：校验、事件、状态同步和广播。
++     *
++     * @param next  新外观快照
++     * @param reset 是否要求客户端重置模型本体
++     * @return true 表示外观已提交
       */
--    public void equipCostume(CostumeSlot slot, String modelID) {
--        equipCostume(slot, modelID, false);
-+    public boolean removeCostume(String slotID) {
-+        PlayerHostValidation.requireId(slotID);
-+        if (!appearance.getSlots().containsKey(slotID)) {
-+            return false;
-+        }
-+        return commitAppearance(new PlayerAppearance.Builder(appearance)
-+                .removeSlot(slotID)
-+                .build(), null);
+     public boolean commitAppearance(PlayerAppearance next, Boolean reset) {
+         if (!next.getProfileId().isEmpty()) {
+@@ -369,6 +416,11 @@ public class ArcartXPlayer extends ArcartXEntity{
+         return true;
      }
  
-     /**
--     * 移除单个部位装扮
--     *
--     * @param slot 部位枚举
-+     * 清除所有宿主时装槽位。
-      */
--    public void removeCostume(CostumeSlot slot) {
--        PlayerCostumeChangeEvent playerCostumeChangeEvent = new PlayerCostumeChangeEvent(rpgPlayer, PlayerCostumeChangeEvent.Type.REMOVE_SLOT, slot, null, false);
--        MinecraftServer.getGlobalEventHandler().call(playerCostumeChangeEvent);
--        if(playerCostumeChangeEvent.isCancelled()) return;
-+    public boolean clearCostume() {
-+        if (appearance.getSlots().isEmpty()) {
-+            return false;
-+        }
-+        return commitAppearance(new PlayerAppearance.Builder(appearance)
-+                .clearSlots()
-+                .build(), null);
-+    }
- 
--        this.costumeSuit = null;
--        this.costumeSlots.remove(slot);
--        broadcastCostume();
 +    /**
-+     * 在一次回调中批量修改外观，回调结束后统一提交与广播。
++     * 向自己与所有观察者广播当前外观。
++     *
++     * @param reset 是否要求客户端重置模型本体
 +     */
-+    public boolean updateAppearance(Consumer<PlayerAppearance.Builder> updater) {
-+        PlayerAppearance.Builder builder = new PlayerAppearance.Builder(appearance);
-+        updater.accept(builder);
-+        return commitAppearance(builder.build(), null);
-     }
- 
-     /**
--     * 清除所有装扮
-+     * 提交外观：校验、事件、状态同步和广播。
-      */
--    public void clearCostume() {
--        PlayerCostumeChangeEvent playerCostumeChangeEvent = new PlayerCostumeChangeEvent(rpgPlayer, PlayerCostumeChangeEvent.Type.CLEAR, null, null, false);
--        MinecraftServer.getGlobalEventHandler().call(playerCostumeChangeEvent);
--        if(playerCostumeChangeEvent.isCancelled()) return;
-+    public boolean commitAppearance(PlayerAppearance next, Boolean reset) {
-+        if (!next.getProfileId().isEmpty()) {
-+            Map<String, Object> config = PlayerHostProfiles.profile(next.getProfileId());
-+            if (config == null) {
-+                throw new IllegalArgumentException("玩家宿主配置不存在: " + next.getProfileId());
-+            }
-+            if (!Objects.equals(config.get("model"), next.getModel())) {
-+                throw new IllegalArgumentException("玩家宿主配置与模型不匹配: " + next.getProfileId());
-+            }
-+        }
-+
-+        PlayerAppearanceChangeEvent event = new PlayerAppearanceChangeEvent(rpgPlayer, appearance, next);
-+        MinecraftServer.getGlobalEventHandler().call(event);
-+        if (event.isCancelled()) {
-+            return false;
-+        }
-+
-+        //普通外观提交会中断临时试穿
-+        if (appearancePreview != null) {
-+            appearancePreview = null;
-+            if (tryModelTask != null) {
-+                tryModelTask.cancel();
-+                tryModelTask = null;
-+            }
-+        }
-+
-+        this.appearance = next;
-+        this.appearanceRevision++;
-+        this.playerModel = next.getModel();
-+        this.playerModelScale = next.getScale();
-+        this.variant = PlayerModelVariant.valueOf(next.getVariant());
-+        this.animationPackId = next.getPackId();
-+        // 同步父类模型字段，保证 getModel()/碰撞箱等读取到最新值
-+        super.setModel(next.getModel());
-+        setScale(next.getScale());
- 
--        this.costumeSuit = null;
--        this.costumeSlots.clear();
--        broadcastCostume();
-+        broadcastAppearance(reset);
-+        return true;
-+    }
-+
-+    private void broadcastAppearance(Boolean reset) {
-+        sendAppearanceTo(rpgPlayer, reset);
-+        rpgPlayer.getViewers().forEach(viewer -> {
-+            if (viewer instanceof RPGPlayer rpgPlayerViewer) {
-+                sendAppearanceTo(rpgPlayerViewer, reset);
-+            }
-+        });
-+    }
-+
-+    public void sendAppearanceTo(RPGPlayer target) {
-+        sendAppearanceTo(target, null);
-     }
- 
-     /**
--     * 将装扮转换为 DTO，用于网络传输
--     * @return
-+     * 按观察者能力选择完整外观包或基础模型包。
-      */
--    private Map<String, SPackCostume.Slot> costumeSlotsDto() {
--        Map<String, SPackCostume.Slot> result = new LinkedHashMap<>();
--        for (Map.Entry<CostumeSlot, Pair<String, Boolean>> entry : this.costumeSlots.entrySet()) {
--            CostumeSlot slot = entry.getKey();
--            Pair<String, Boolean> v = entry.getValue();
--            result.put(slot.getId(), new SPackCostume.Slot(v.getFirst(), v.getSecond()));
-+    private void sendAppearanceTo(RPGPlayer target, Boolean reset) {
-+        ArcartXPlayer recipient = target == rpgPlayer ? this : target.getArcartXEntity();
-+        PlayerAppearance displayed = appearancePreview != null ? appearancePreview : appearance;
-+        if (recipient == null || !recipient.supportsCustomPlayerHost()) {
-+            NetworkMessageSender.setEntityModel(target, getUuid(), displayed.getModel(), displayed.getScale());
-+            return;
-         }
--        return result;
-+        PlayerAppearance projection = recipient.supportsCapability(PlayerHostValidation.CAP_COSTUME_RENDER_ROOTS)
-+                ? displayed
-+                : displayed.withoutRenderRoots();
-+        NetworkMessageSender.sendPlayerAppearance(target, getUuid(), appearanceRevision,
-+                projection, PlayerHostProfiles.revision(), reset);
-     }
- 
-     /**
--     * 广播装扮给所有可见玩家
-+     * 宿主配置重载后，向所有观察者重发当前外观。
-      */
--    private void broadcastCostume() {
--        Map<String, SPackCostume.Slot> dto = costumeSlotsDto();
--        NetworkMessageSender.sendCostume(rpgPlayer, getUuid(), costumeSuit, costumeSuitHide, dto);
--        //对所有能看到该实体的玩家执行操作
-+    public void syncAppearanceProfiles() {
-+        sendAppearanceTo(rpgPlayer);
+     private void broadcastAppearance(Boolean reset) {
+         sendAppearanceTo(rpgPlayer, reset);
          rpgPlayer.getViewers().forEach(viewer -> {
--            RPGPlayer rpgPlayerViewer = (RPGPlayer) viewer;
--            NetworkMessageSender.sendCostume(rpgPlayerViewer, getUuid(), costumeSuit, costumeSuitHide, dto);
-+            if (viewer instanceof RPGPlayer rpgPlayerViewer) {
-+                sendAppearanceTo(rpgPlayerViewer);
-+            }
+@@ -378,6 +430,11 @@ public class ArcartXPlayer extends ArcartXEntity{
          });
      }
  
-+    public boolean supportsCustomPlayerHost() {
-+        return supportsCapability(PlayerHostValidation.CAP_CUSTOM_PLAYER_HOST);
-+    }
-+
-+    public boolean supportsCapability(String capability) {
-+        return clientCapabilities.contains(capability);
-+    }
-+
++    /**
++     * 向指定观察者发送当前外观。
++     *
++     * @param target 观察者
++     */
+     public void sendAppearanceTo(RPGPlayer target) {
+         sendAppearanceTo(target, null);
+     }
+@@ -411,16 +468,30 @@ public class ArcartXPlayer extends ArcartXEntity{
+         });
+     }
+ 
++    /**
++     * 客户端是否支持自定义玩家宿主协议。
++     *
++     * @return true 表示可以向该客户端发送完整外观包
++     */
+     public boolean supportsCustomPlayerHost() {
+         return supportsCapability(PlayerHostValidation.CAP_CUSTOM_PLAYER_HOST);
+     }
+ 
++    /**
++     * 客户端是否上报了指定能力。
++     *
++     * @param capability 能力名称
++     * @return true 表示客户端支持该能力
++     */
+     public boolean supportsCapability(String capability) {
+         return clientCapabilities.contains(capability);
+     }
+ 
      /**
--     * 模型变体
-+     * 保存客户端握手阶段上报的能力。
+      * 保存客户端握手阶段上报的能力。
++     *
++     * @param capabilities     客户端能力列表
++     * @param minecraftVersion 客户端 Minecraft 版本
       */
--    private void broadcastVariant() {
--        NetworkMessageSender.sendPlayerVariant(rpgPlayer, getUuid(), variant.name());
--        //对所有能看到该实体的玩家执行操作
--        rpgPlayer.getViewers().forEach(viewer -> {
--            RPGPlayer rpgPlayerViewer = (RPGPlayer) viewer;
--            NetworkMessageSender.sendPlayerVariant(rpgPlayerViewer, getUuid(), variant.name());
--        });
-+    public void setClientCapabilities(Collection<String> capabilities, String minecraftVersion) {
-+        this.clientCapabilities = Set.copyOf(capabilities);
-+        this.clientMinecraftVersion = minecraftVersion == null ? "" : minecraftVersion;
-     }
- 
-     /**
-@@ -328,9 +437,13 @@ public class ArcartXPlayer extends ArcartXEntity{
-         MinecraftServer.getGlobalEventHandler().call(playerVariantChangeEvent);
-         if(playerVariantChangeEvent.isCancelled()) return;
- 
--        this.variant = PlayerModelVariant.DEFAULT_BBMODEL;
--        this.setModel("__default_player__", scale);
--        broadcastVariant();
-+        commitAppearance(new PlayerAppearance.Builder(appearance)
-+                .model(PlayerAppearance.DEFAULT_PLAYER_MODEL)
-+                .scale(scale)
-+                .variant(PlayerAppearance.VARIANT_DEFAULT)
-+                .profileId("")
-+                .clearSlots()
-+                .build(), true);
-     }
- 
-     /**
-@@ -351,9 +464,13 @@ public class ArcartXPlayer extends ArcartXEntity{
-         MinecraftServer.getGlobalEventHandler().call(playerVariantChangeEvent);
-         if(playerVariantChangeEvent.isCancelled()) return;
- 
--        this.variant = PlayerModelVariant.CUSTOM_BBMODEL;
--        this.setModel(modelID, scale);
--        broadcastVariant();
-+        commitAppearance(new PlayerAppearance.Builder(appearance)
-+                .model(modelID)
-+                .scale(scale)
-+                .variant(PlayerAppearance.VARIANT_CUSTOM)
-+                .profileId("")
-+                .clearSlots()
-+                .build(), true);
-     }
- 
-     /**
-@@ -365,18 +482,6 @@ public class ArcartXPlayer extends ArcartXEntity{
-         setCustomModel(modelID, 1.0);
-     }
- 
--    /**
--     * 动画包
--     */
--    private void broadcastAnimationPack() {
--        NetworkMessageSender.sendAnimationPack(rpgPlayer, getUuid(), animationPackId);
--        //对所有能看到该实体的玩家执行操作
--        rpgPlayer.getViewers().forEach(viewer -> {
--            RPGPlayer rpgPlayerViewer = (RPGPlayer) viewer;
--            NetworkMessageSender.sendAnimationPack(rpgPlayerViewer, getUuid(), animationPackId);
--        });
--    }
--
-     /**
-      * 设置动画包
-      *
-@@ -385,8 +490,11 @@ public class ArcartXPlayer extends ArcartXEntity{
-     public void setAnimationPack(String packId) {
-         PlayerAnimationPackChangeEvent playerAnimationPackChangeEvent = new PlayerAnimationPackChangeEvent(rpgPlayer, packId);
-         MinecraftServer.getGlobalEventHandler().call(playerAnimationPackChangeEvent);
--        this.animationPackId = packId;
--        broadcastAnimationPack();
-+        if(playerAnimationPackChangeEvent.isCancelled()) return;
-+
-+        commitAppearance(new PlayerAppearance.Builder(appearance)
-+                .packId(packId)
-+                .build(), null);
-     }
- 
-     /**
-@@ -395,8 +503,11 @@ public class ArcartXPlayer extends ArcartXEntity{
-     public void clearAnimationPack() {
-         PlayerAnimationPackChangeEvent playerAnimationPackChangeEvent = new PlayerAnimationPackChangeEvent(rpgPlayer, "");
-         MinecraftServer.getGlobalEventHandler().call(playerAnimationPackChangeEvent);
--        this.animationPackId = "";
--        broadcastAnimationPack();
-+        if(playerAnimationPackChangeEvent.isCancelled()) return;
-+
-+        commitAppearance(new PlayerAppearance.Builder(appearance)
-+                .packId("")
-+                .build(), null);
-         MSLogger.debug("清除动作包");
-     }
- 
-@@ -429,7 +540,7 @@ public class ArcartXPlayer extends ArcartXEntity{
-      */
-     @Override
-     protected void sendModelOnStartSeenBy(RPGPlayer target) {
--        NetworkMessageSender.setEntityModel(target, getUuid(), this.playerModel, this.playerModelScale);
-+        sendAppearanceTo(target);
-     }
- 
-     /**
-@@ -452,14 +563,7 @@ public class ArcartXPlayer extends ArcartXEntity{
-             NetworkMessageSender.sendAddExtraModel(target, uuid, entry.getKey(), entry.getValue());
-         }
- 
--        //装扮：空状态也要发送，确保观察者清除旧套装/分槽时装
--        NetworkMessageSender.sendCostume(target, uuid, this.costumeSuit, this.costumeSuitHide, costumeSlotsDto());
--
--        //变体：默认变体也要发送
--        NetworkMessageSender.sendPlayerVariant(target, uuid, this.variant.name());
--
--        //动画包：空动画包也要发送
--        NetworkMessageSender.sendAnimationPack(target, uuid, this.animationPackId);
-+        //完整外观由父类通过 sendModelOnStartSeenBy 发送
- 
-         //飞行状态
-         NetworkMessageSender.sendFlyingState(target, uuid, rpgPlayer.isFlying());
-@@ -499,19 +603,33 @@ public class ArcartXPlayer extends ArcartXEntity{
-      * 尝试使用模型（临时）
-      * @param modelID 模型ID
-      * @param scale 缩放比例
--     * @param time 持续时间（毫秒）
-+     * @param time 持续时间（秒）
-      */
-     public void tryModel(String modelID, double scale, long time) {
--        // 设置临时模型
--        setModel(modelID, scale);
--        Task tryModelTask = this.tryModelTask;
--        if(tryModelTask != null){
--            tryModelTask.cancel();
-+        Task running = this.tryModelTask;
-+        if(running != null){
-+            running.cancel();
-         }
- 
-+        PlayerAppearance preview = new PlayerAppearance.Builder(PlayerAppearance.empty())
-+                .model(modelID)
-+                .scale(scale)
-+                .variant(PlayerAppearance.VARIANT_CUSTOM)
-+                .build();
-+        this.appearancePreview = preview;
-+        this.appearanceRevision++;
-+        super.setModel(preview.getModel());
-+        setScale(preview.getScale());
-+        broadcastAppearance(true);
-+
-         this.tryModelTask = rpgPlayer.scheduler().
-                 buildTask(()->{
--                    setModel(playerModel, playerModelScale);
-+                    this.appearancePreview = null;
-+                    this.appearanceRevision++;
-+                    super.setModel(appearance.getModel());
-+                    setScale(appearance.getScale());
-+                    broadcastAppearance(true);
-+                    this.tryModelTask = null;
-                 })
-                 .delay(TaskSchedule.seconds(time))
-                 .schedule();
-diff --git a/src/main/java/org/qiuhua/server/arcartx/core/entity/data/CostumeSlot.java b/src/main/java/org/qiuhua/server/arcartx/core/entity/data/CostumeSlot.java
-deleted file mode 100644
-index bd50d2d..0000000
---- a/src/main/java/org/qiuhua/server/arcartx/core/entity/data/CostumeSlot.java
-+++ /dev/null
-@@ -1,19 +0,0 @@
--package org.qiuhua.server.arcartx.core.entity.data;
--
--public enum CostumeSlot {
--    HEAD("HEAD"),
--    BODY("BODY"),
--    LEGS("LEGS"),
--    FEET("FEET"),
--    DECORATION("DECORATION");
--
--    private final String id;
--
--    CostumeSlot(String id) {
--        this.id = id;
--    }
--
--    public String getId() {
--        return id;
--    }
--}
+     public void setClientCapabilities(Collection<String> capabilities, String minecraftVersion) {
+         this.clientCapabilities = Set.copyOf(capabilities);
 diff --git a/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerAppearance.java b/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerAppearance.java
-new file mode 100644
-index 0000000..daf22d5
---- /dev/null
+index daf22d5..cef68b7 100644
+--- a/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerAppearance.java
 +++ b/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerAppearance.java
-@@ -0,0 +1,211 @@
-+package org.qiuhua.server.arcartx.core.playerhost;
-+
-+import org.jetbrains.annotations.Nullable;
-+
-+import java.util.Collections;
-+import java.util.LinkedHashMap;
-+import java.util.Map;
-+
-+/**
-+ * 玩家外观的唯一状态源：模型、变体、动画包与宿主时装槽位必须原子提交。
-+ */
-+public final class PlayerAppearance {
-+
-+    public static final String VARIANT_DEFAULT = "DEFAULT_BBMODEL";
-+    public static final String VARIANT_CUSTOM = "CUSTOM_BBMODEL";
-+    public static final String DEFAULT_PLAYER_MODEL = "__default_player__";
-+
-+    private static final int MAX_SLOTS = 64;
-+    private static final int MAX_ID_LENGTH = 256;
-+
-+    private final String model;
-+
-+    private final double scale;
-+
-+    private final String variant;
-+
-+    private final String profileId;
-+
-+    private final String packId;
-+
-+    private final Map<String, PlayerHostCostume> slots;
-+
-+    private PlayerAppearance(String model, double scale, String variant, String profileId,
-+                             String packId, Map<String, PlayerHostCostume> slots) {
-+        this.model = model == null ? "" : model;
-+        this.scale = scale;
-+        this.variant = variant == null ? VARIANT_DEFAULT : variant;
-+        this.profileId = profileId == null ? "" : profileId;
-+        this.packId = packId == null ? "" : packId;
-+        this.slots = Collections.unmodifiableMap(new LinkedHashMap<>(slots));
-+        validate();
-+    }
-+
-+    public static PlayerAppearance empty() {
-+        return new PlayerAppearance("", 1.0, VARIANT_DEFAULT, "", "", Collections.emptyMap());
-+    }
+@@ -11,25 +11,71 @@ import java.util.Map;
+  */
+ public final class PlayerAppearance {
+ 
++    /**
++     * 默认玩家模型变体，自定义玩家宿主也使用该变体
++     */
+     public static final String VARIANT_DEFAULT = "DEFAULT_BBMODEL";
 +
 +    /**
-+     * 是否显式选择了自定义玩家宿主。
-+     * 宿主模式仍然使用 DEFAULT_BBMODEL 变体，通过 profileId 或非默认模型 ID 判定。
++     * 纯自定义实体模型变体，不带玩家附属物语义
 +     */
-+    public boolean isCustomHost() {
-+        return VARIANT_DEFAULT.equals(variant)
-+                && (!profileId.isEmpty()
-+                || (!model.isEmpty() && !DEFAULT_PLAYER_MODEL.equals(model)));
-+    }
+     public static final String VARIANT_CUSTOM = "CUSTOM_BBMODEL";
 +
 +    /**
-+     * 移除带有 render_roots 的槽位，用于不支持该能力的旧观察者。
++     * 默认玩家模型 ID，表示使用内置玩家身体
 +     */
-+    public PlayerAppearance withoutRenderRoots() {
-+        boolean present = slots.values().stream().anyMatch(costume -> costume.getRenderRoots() != null);
-+        if (!present) {
-+            return this;
-+        }
-+        Map<String, PlayerHostCostume> filtered = new LinkedHashMap<>();
-+        slots.forEach((id, costume) -> {
-+            if (costume.getRenderRoots() == null) {
-+                filtered.put(id, costume);
-+            }
-+        });
-+        return new PlayerAppearance(model, scale, variant, profileId, packId, filtered);
-+    }
-+
-+    private void validate() {
-+        if (!Double.isFinite(scale) || scale <= 0.0 || scale > 1024.0) {
-+            throw new IllegalArgumentException("玩家模型缩放必须大于零且不超过 1024");
-+        }
-+        if (!VARIANT_DEFAULT.equals(variant) && !VARIANT_CUSTOM.equals(variant)) {
-+            throw new IllegalArgumentException("玩家模型变体无效: " + variant);
-+        }
-+        if (model.length() > MAX_ID_LENGTH || packId.length() > MAX_ID_LENGTH
-+                || model.indexOf('\0') >= 0 || packId.indexOf('\0') >= 0) {
-+            throw new IllegalArgumentException("模型或动画包 ID 无效");
-+        }
-+        if (!profileId.isEmpty()) {
-+            PlayerHostValidation.requireId(profileId);
-+        }
-+        if (model.isBlank() && (!slots.isEmpty() || !profileId.isEmpty())) {
-+            throw new IllegalArgumentException("动态时装需要先设置宿主模型");
-+        }
-+        if (slots.size() > MAX_SLOTS) {
-+            throw new IllegalArgumentException("时装槽位过多，最多 " + MAX_SLOTS + " 个");
-+        }
-+        slots.forEach((slotId, costume) -> {
-+            PlayerHostValidation.requireId(slotId);
-+            if (costume == null) {
-+                throw new IllegalArgumentException("时装槽位数据不能为空: " + slotId);
-+            }
-+        });
-+    }
-+
-+    public String getModel() {
-+        return model;
-+    }
-+
-+    public double getScale() {
-+        return scale;
-+    }
-+
-+    public String getVariant() {
-+        return variant;
-+    }
-+
-+    public String getProfileId() {
-+        return profileId;
-+    }
-+
-+    public String getPackId() {
-+        return packId;
-+    }
-+
-+    public Map<String, PlayerHostCostume> getSlots() {
-+        return slots;
-+    }
+     public static final String DEFAULT_PLAYER_MODEL = "__default_player__";
+ 
++    /**
++     * 单次外观允许的最大时装槽位数
++     */
+     private static final int MAX_SLOTS = 64;
 +
 +    /**
-+     * 外观编辑器。updateAppearance 只在回调结束后一次性提交。
++     * 模型 ID 与动画包 ID 的最大长度
 +     */
-+    public static final class Builder {
+     private static final int MAX_ID_LENGTH = 256;
+ 
++    /**
++     * 当前使用的模型 ID
++     */
+     private final String model;
+ 
++    /**
++     * 模型缩放比例
++     */
+     private final double scale;
+ 
++    /**
++     * 模型变体，只能取 {@link #VARIANT_DEFAULT} 或 {@link #VARIANT_CUSTOM}
++     */
+     private final String variant;
+ 
++    /**
++     * 服务端宿主配置 ID；为空表示只使用模型 axmeta 中的 player_host
++     */
+     private final String profileId;
+ 
++    /**
++     * 动画包 ID
++     */
+     private final String packId;
+ 
++    /**
++     * 宿主时装槽位：槽位 ID -> 穿戴数据
++     */
+     private final Map<String, PlayerHostCostume> slots;
+ 
++    /**
++     * 构造外观快照并立即校验、冻结所有集合。
++     *
++     * @param model     模型 ID
++     * @param scale     模型缩放
++     * @param variant   模型变体
++     * @param profileId 宿主配置 ID
++     * @param packId    动画包 ID
++     * @param slots     时装槽位
++     */
+     private PlayerAppearance(String model, double scale, String variant, String profileId,
+                              String packId, Map<String, PlayerHostCostume> slots) {
+         this.model = model == null ? "" : model;
+@@ -41,6 +87,11 @@ public final class PlayerAppearance {
+         validate();
+     }
+ 
++    /**
++     * 创建空外观：无模型、默认变体、无时装。
++     *
++     * @return 空外观
++     */
+     public static PlayerAppearance empty() {
+         return new PlayerAppearance("", 1.0, VARIANT_DEFAULT, "", "", Collections.emptyMap());
+     }
+@@ -48,6 +99,8 @@ public final class PlayerAppearance {
+     /**
+      * 是否显式选择了自定义玩家宿主。
+      * 宿主模式仍然使用 DEFAULT_BBMODEL 变体，通过 profileId 或非默认模型 ID 判定。
++     *
++     * @return true 表示当前外观是自定义玩家宿主
+      */
+     public boolean isCustomHost() {
+         return VARIANT_DEFAULT.equals(variant)
+@@ -57,6 +110,8 @@ public final class PlayerAppearance {
+ 
+     /**
+      * 移除带有 render_roots 的槽位，用于不支持该能力的旧观察者。
++     *
++     * @return 过滤后的外观；没有 render_roots 槽位时返回当前对象
+      */
+     public PlayerAppearance withoutRenderRoots() {
+         boolean present = slots.values().stream().anyMatch(costume -> costume.getRenderRoots() != null);
+@@ -72,6 +127,9 @@ public final class PlayerAppearance {
+         return new PlayerAppearance(model, scale, variant, profileId, packId, filtered);
+     }
+ 
++    /**
++     * 校验外观边界，任何非法值都直接抛出异常，不做兜底。
++     */
+     private void validate() {
+         if (!Double.isFinite(scale) || scale <= 0.0 || scale > 1024.0) {
+             throw new IllegalArgumentException("玩家模型缩放必须大于零且不超过 1024");
+@@ -100,26 +158,56 @@ public final class PlayerAppearance {
+         });
+     }
+ 
++    /**
++     * 获取模型 ID。
++     *
++     * @return 模型 ID
++     */
+     public String getModel() {
+         return model;
+     }
+ 
++    /**
++     * 获取模型缩放。
++     *
++     * @return 缩放比例
++     */
+     public double getScale() {
+         return scale;
+     }
+ 
++    /**
++     * 获取模型变体。
++     *
++     * @return 变体名称
++     */
+     public String getVariant() {
+         return variant;
+     }
+ 
++    /**
++     * 获取宿主配置 ID。
++     *
++     * @return 宿主配置 ID，可能为空
++     */
+     public String getProfileId() {
+         return profileId;
+     }
+ 
++    /**
++     * 获取动画包 ID。
++     *
++     * @return 动画包 ID，可能为空
++     */
+     public String getPackId() {
+         return packId;
+     }
+ 
++    /**
++     * 获取时装槽位。
++     *
++     * @return 不可变的槽位映射
++     */
+     public Map<String, PlayerHostCostume> getSlots() {
+         return slots;
+     }
+@@ -129,13 +217,41 @@ public final class PlayerAppearance {
+      */
+     public static final class Builder {
+ 
++        /**
++         * 待提交的模型 ID
++         */
+         private String model;
 +
-+        private String model;
-+        private double scale;
-+        private String variant;
-+        private String profileId;
-+        private String packId;
-+        private final Map<String, PlayerHostCostume> slots;
++        /**
++         * 待提交的模型缩放
++         */
+         private double scale;
 +
-+        public Builder(PlayerAppearance base) {
-+            this.model = base.model;
-+            this.scale = base.scale;
-+            this.variant = base.variant;
-+            this.profileId = base.profileId;
-+            this.packId = base.packId;
-+            this.slots = new LinkedHashMap<>(base.slots);
-+        }
++        /**
++         * 待提交的模型变体
++         */
+         private String variant;
 +
-+        public static Builder from(PlayerAppearance base) {
-+            return new Builder(base);
-+        }
++        /**
++         * 待提交的宿主配置 ID
++         */
+         private String profileId;
 +
-+        public Builder model(String model) {
-+            this.model = model;
-+            return this;
-+        }
++        /**
++         * 待提交的动画包 ID
++         */
+         private String packId;
 +
-+        public Builder scale(double scale) {
-+            this.scale = scale;
-+            return this;
-+        }
-+
-+        public Builder variant(String variant) {
-+            this.variant = variant;
-+            return this;
-+        }
-+
-+        public Builder profileId(String profileId) {
-+            this.profileId = profileId;
-+            return this;
-+        }
-+
-+        public Builder packId(String packId) {
-+            this.packId = packId;
-+            return this;
-+        }
-+
-+        public Builder slots(Map<String, PlayerHostCostume> slots) {
-+            this.slots.clear();
-+            this.slots.putAll(slots);
-+            return this;
-+        }
-+
-+        public Builder clearSlots() {
-+            this.slots.clear();
-+            return this;
-+        }
-+
-+        public Builder putSlot(String slotId, PlayerHostCostume costume) {
-+            PlayerHostValidation.requireId(slotId);
-+            if (costume == null) {
-+                throw new IllegalArgumentException("时装槽位数据不能为空: " + slotId);
-+            }
-+            this.slots.put(slotId, costume);
-+            return this;
-+        }
-+
-+        public Builder removeSlot(String slotId) {
-+            this.slots.remove(slotId);
-+            return this;
-+        }
-+
-+        @Nullable
-+        public PlayerHostCostume getSlot(String slotId) {
-+            return this.slots.get(slotId);
-+        }
-+
-+        public PlayerAppearance build() {
-+            return new PlayerAppearance(model, scale, variant, profileId, packId, slots);
-+        }
-+    }
-+}
++        /**
++         * 待提交的时装槽位
++         */
+         private final Map<String, PlayerHostCostume> slots;
+ 
++        /**
++         * 基于现有外观创建编辑器。
++         *
++         * @param base 现有外观
++         */
+         public Builder(PlayerAppearance base) {
+             this.model = base.model;
+             this.scale = base.scale;
+@@ -145,46 +261,100 @@ public final class PlayerAppearance {
+             this.slots = new LinkedHashMap<>(base.slots);
+         }
+ 
++        /**
++         * 基于现有外观创建编辑器。
++         *
++         * @param base 现有外观
++         * @return 编辑器
++         */
+         public static Builder from(PlayerAppearance base) {
+             return new Builder(base);
+         }
+ 
++        /**
++         * 设置模型 ID。
++         *
++         * @param model 模型 ID
++         * @return 当前编辑器
++         */
+         public Builder model(String model) {
+             this.model = model;
+             return this;
+         }
+ 
++        /**
++         * 设置模型缩放。
++         *
++         * @param scale 缩放比例
++         * @return 当前编辑器
++         */
+         public Builder scale(double scale) {
+             this.scale = scale;
+             return this;
+         }
+ 
++        /**
++         * 设置模型变体。
++         *
++         * @param variant 变体名称
++         * @return 当前编辑器
++         */
+         public Builder variant(String variant) {
+             this.variant = variant;
+             return this;
+         }
+ 
++        /**
++         * 设置宿主配置 ID。
++         *
++         * @param profileId 宿主配置 ID
++         * @return 当前编辑器
++         */
+         public Builder profileId(String profileId) {
+             this.profileId = profileId;
+             return this;
+         }
+ 
++        /**
++         * 设置动画包 ID。
++         *
++         * @param packId 动画包 ID
++         * @return 当前编辑器
++         */
+         public Builder packId(String packId) {
+             this.packId = packId;
+             return this;
+         }
+ 
++        /**
++         * 整体替换时装槽位。
++         *
++         * @param slots 新的槽位映射
++         * @return 当前编辑器
++         */
+         public Builder slots(Map<String, PlayerHostCostume> slots) {
+             this.slots.clear();
+             this.slots.putAll(slots);
+             return this;
+         }
+ 
++        /**
++         * 清空所有时装槽位。
++         *
++         * @return 当前编辑器
++         */
+         public Builder clearSlots() {
+             this.slots.clear();
+             return this;
+         }
+ 
++        /**
++         * 放入一个时装槽位。
++         *
++         * @param slotId  槽位 ID
++         * @param costume 时装数据
++         * @return 当前编辑器
++         */
+         public Builder putSlot(String slotId, PlayerHostCostume costume) {
+             PlayerHostValidation.requireId(slotId);
+             if (costume == null) {
+@@ -194,16 +364,33 @@ public final class PlayerAppearance {
+             return this;
+         }
+ 
++        /**
++         * 移除一个时装槽位。
++         *
++         * @param slotId 槽位 ID
++         * @return 当前编辑器
++         */
+         public Builder removeSlot(String slotId) {
+             this.slots.remove(slotId);
+             return this;
+         }
+ 
++        /**
++         * 获取指定槽位的时装数据。
++         *
++         * @param slotId 槽位 ID
++         * @return 时装数据，可能为空
++         */
+         @Nullable
+         public PlayerHostCostume getSlot(String slotId) {
+             return this.slots.get(slotId);
+         }
+ 
++        /**
++         * 构建并校验外观快照。
++         *
++         * @return 不可变外观
++         */
+         public PlayerAppearance build() {
+             return new PlayerAppearance(model, scale, variant, profileId, packId, slots);
+         }
 diff --git a/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostAnchor.java b/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostAnchor.java
-new file mode 100644
-index 0000000..a7e01c9
---- /dev/null
+index a7e01c9..921b068 100644
+--- a/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostAnchor.java
 +++ b/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostAnchor.java
-@@ -0,0 +1,33 @@
-+package org.qiuhua.server.arcartx.core.playerhost;
-+
-+import org.jetbrains.annotations.Nullable;
-+
-+/**
-+ * 宿主骨骼锚点。
-+ * locator 为空时表示直接挂到骨骼的 pivot。
-+ */
-+public final class PlayerHostAnchor {
-+
-+    private final String bone;
-+
-+    @Nullable
-+    private final String locator;
-+
-+    public PlayerHostAnchor(String bone) {
-+        this(bone, null);
-+    }
-+
-+    public PlayerHostAnchor(String bone, @Nullable String locator) {
-+        this.bone = bone;
-+        this.locator = locator;
-+    }
-+
-+    public String getBone() {
-+        return bone;
-+    }
-+
-+    @Nullable
-+    public String getLocator() {
-+        return locator;
-+    }
-+}
+@@ -8,24 +8,51 @@ import org.jetbrains.annotations.Nullable;
+  */
+ public final class PlayerHostAnchor {
+ 
++    /**
++     * 宿主骨骼名称
++     */
+     private final String bone;
+ 
++    /**
++     * 宿主骨骼上的定位器名称，为空表示直接使用骨骼 pivot
++     */
+     @Nullable
+     private final String locator;
+ 
++    /**
++     * 创建只指定骨骼的锚点。
++     *
++     * @param bone 宿主骨骼名称
++     */
+     public PlayerHostAnchor(String bone) {
+         this(bone, null);
+     }
+ 
++    /**
++     * 创建完整锚点。
++     *
++     * @param bone    宿主骨骼名称
++     * @param locator 定位器名称，可为空
++     */
+     public PlayerHostAnchor(String bone, @Nullable String locator) {
+         this.bone = bone;
+         this.locator = locator;
+     }
+ 
++    /**
++     * 获取宿主骨骼名称。
++     *
++     * @return 宿主骨骼名称
++     */
+     public String getBone() {
+         return bone;
+     }
+ 
++    /**
++     * 获取定位器名称。
++     *
++     * @return 定位器名称，可能为空
++     */
+     @Nullable
+     public String getLocator() {
+         return locator;
 diff --git a/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostBinding.java b/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostBinding.java
-new file mode 100644
-index 0000000..0b55678
---- /dev/null
+index 0b55678..6723f28 100644
+--- a/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostBinding.java
 +++ b/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostBinding.java
-@@ -0,0 +1,88 @@
-+package org.qiuhua.server.arcartx.core.playerhost;
-+
-+import com.google.gson.annotations.SerializedName;
-+import org.jetbrains.annotations.Nullable;
-+
-+import java.util.Collections;
-+import java.util.LinkedHashMap;
-+import java.util.Map;
-+
-+/**
-+ * 时装到宿主骨架的绑定方式。
-+ *
-+ * <p>mapped：按 bone_map（时装骨名 -> 宿主骨名）绑定，未填写时按同名骨绑定。</p>
-+ * <p>attach：把 source_root 指定的时装骨树挂到 anchor 指定的宿主骨骼/定位器上。</p>
-+ */
-+public final class PlayerHostBinding {
-+
-+    public static final String MODE_MAPPED = "mapped";
-+    public static final String MODE_ATTACH = "attach";
-+
-+    private final String mode;
-+
-+    @SerializedName("source_root")
-+    private final String sourceRoot;
-+
-+    @Nullable
-+    private final PlayerHostAnchor anchor;
-+
-+    @SerializedName("bone_map")
-+    private final Map<String, String> boneMap;
-+
-+    private final PlayerHostOffset offset;
-+
-+    public PlayerHostBinding() {
-+        this(MODE_MAPPED, "", null, Collections.emptyMap(), new PlayerHostOffset());
-+    }
-+
-+    public PlayerHostBinding(String mode, String sourceRoot, @Nullable PlayerHostAnchor anchor,
-+                             Map<String, String> boneMap, PlayerHostOffset offset) {
-+        this.mode = mode;
-+        this.sourceRoot = sourceRoot;
-+        this.anchor = anchor;
-+        this.boneMap = Collections.unmodifiableMap(new LinkedHashMap<>(boneMap));
-+        this.offset = offset == null ? new PlayerHostOffset() : offset;
-+    }
+@@ -15,26 +15,60 @@ import java.util.Map;
+  */
+ public final class PlayerHostBinding {
+ 
++    /**
++     * 多关节绑定：按时装骨骼与宿主骨骼的对应关系分别跟随
++     */
+     public static final String MODE_MAPPED = "mapped";
 +
 +    /**
-+     * 多关节时装：只填写需要映射的骨骼，空映射表示按同名骨绑定。
++     * 刚性挂接：把整棵时装骨树挂到宿主骨骼或定位器上
 +     */
-+    public static PlayerHostBinding mapped(Map<String, String> boneMap) {
-+        return new PlayerHostBinding(MODE_MAPPED, "", null, boneMap, new PlayerHostOffset());
-+    }
-+
+     public static final String MODE_ATTACH = "attach";
+ 
 +    /**
-+     * 刚性附件：把 sourceRoot 时装骨树挂到宿主骨骼。
++     * 绑定模式，只能是 {@link #MODE_MAPPED} 或 {@link #MODE_ATTACH}
 +     */
-+    public static PlayerHostBinding attach(String sourceRoot, String bone) {
-+        return new PlayerHostBinding(MODE_ATTACH, sourceRoot, new PlayerHostAnchor(bone), Collections.emptyMap(), new PlayerHostOffset());
-+    }
-+
+     private final String mode;
+ 
 +    /**
-+     * 刚性附件：把 sourceRoot 时装骨树挂到宿主骨骼上的定位器。
++     * attach 模式下的时装根骨骼名称；mapped 模式为空
 +     */
-+    public static PlayerHostBinding attach(String sourceRoot, String bone, String locator) {
-+        return new PlayerHostBinding(MODE_ATTACH, sourceRoot, new PlayerHostAnchor(bone, locator), Collections.emptyMap(), new PlayerHostOffset());
-+    }
-+
-+    public String getMode() {
-+        return mode;
-+    }
-+
-+    public String getSourceRoot() {
-+        return sourceRoot;
-+    }
-+
-+    @Nullable
-+    public PlayerHostAnchor getAnchor() {
-+        return anchor;
-+    }
-+
-+    public Map<String, String> getBoneMap() {
-+        return boneMap;
-+    }
-+
-+    public PlayerHostOffset getOffset() {
-+        return offset;
-+    }
-+}
+     @SerializedName("source_root")
+     private final String sourceRoot;
+ 
++    /**
++     * attach 模式下的宿主锚点；mapped 模式可为空
++     */
+     @Nullable
+     private final PlayerHostAnchor anchor;
+ 
++    /**
++     * mapped 模式下的骨骼映射：时装骨名 -> 宿主骨名；空映射表示按同名骨绑定
++     */
+     @SerializedName("bone_map")
+     private final Map<String, String> boneMap;
+ 
++    /**
++     * 绑定后的位置、旋转和缩放偏移
++     */
+     private final PlayerHostOffset offset;
+ 
++    /**
++     * 创建默认的 mapped 绑定：空映射、无偏移。
++     */
+     public PlayerHostBinding() {
+         this(MODE_MAPPED, "", null, Collections.emptyMap(), new PlayerHostOffset());
+     }
+ 
++    /**
++     * 创建完整绑定。
++     *
++     * @param mode       绑定模式，mapped 或 attach
++     * @param sourceRoot attach 模式下的时装根骨骼，mapped 模式填空字符串
++     * @param anchor     attach 模式下的宿主锚点，可为空
++     * @param boneMap    mapped 模式下的骨骼映射，可为空映射
++     * @param offset     绑定偏移，为空时使用默认偏移
++     */
+     public PlayerHostBinding(String mode, String sourceRoot, @Nullable PlayerHostAnchor anchor,
+                              Map<String, String> boneMap, PlayerHostOffset offset) {
+         this.mode = mode;
+@@ -45,43 +79,81 @@ public final class PlayerHostBinding {
+     }
+ 
+     /**
+-     * 多关节时装：只填写需要映射的骨骼，空映射表示按同名骨绑定。
++     * 创建多关节绑定。
++     * 只填写需要映射的骨骼，空映射表示按时装与宿主同名骨绑定。
++     *
++     * @param boneMap 时装骨名到宿主骨名的映射
++     * @return mapped 绑定
+      */
+     public static PlayerHostBinding mapped(Map<String, String> boneMap) {
+         return new PlayerHostBinding(MODE_MAPPED, "", null, boneMap, new PlayerHostOffset());
+     }
+ 
+     /**
+-     * 刚性附件：把 sourceRoot 时装骨树挂到宿主骨骼。
++     * 创建刚性挂接绑定，挂到宿主骨骼 pivot。
++     *
++     * @param sourceRoot 时装根骨骼名称
++     * @param bone       宿主骨骼名称
++     * @return attach 绑定
+      */
+     public static PlayerHostBinding attach(String sourceRoot, String bone) {
+         return new PlayerHostBinding(MODE_ATTACH, sourceRoot, new PlayerHostAnchor(bone), Collections.emptyMap(), new PlayerHostOffset());
+     }
+ 
+     /**
+-     * 刚性附件：把 sourceRoot 时装骨树挂到宿主骨骼上的定位器。
++     * 创建刚性挂接绑定，挂到宿主骨骼上的指定定位器。
++     *
++     * @param sourceRoot 时装根骨骼名称
++     * @param bone       宿主骨骼名称
++     * @param locator    宿主定位器名称
++     * @return attach 绑定
+      */
+     public static PlayerHostBinding attach(String sourceRoot, String bone, String locator) {
+         return new PlayerHostBinding(MODE_ATTACH, sourceRoot, new PlayerHostAnchor(bone, locator), Collections.emptyMap(), new PlayerHostOffset());
+     }
+ 
++    /**
++     * 获取绑定模式。
++     *
++     * @return mapped 或 attach
++     */
+     public String getMode() {
+         return mode;
+     }
+ 
++    /**
++     * 获取 attach 模式下的时装根骨骼。
++     *
++     * @return 时装根骨骼名称，mapped 模式为空字符串
++     */
+     public String getSourceRoot() {
+         return sourceRoot;
+     }
+ 
++    /**
++     * 获取 attach 模式下的宿主锚点。
++     *
++     * @return 宿主锚点，mapped 模式可能为空
++     */
+     @Nullable
+     public PlayerHostAnchor getAnchor() {
+         return anchor;
+     }
+ 
++    /**
++     * 获取 mapped 模式下的骨骼映射。
++     *
++     * @return 不可变的时装骨名到宿主骨名映射
++     */
+     public Map<String, String> getBoneMap() {
+         return boneMap;
+     }
+ 
++    /**
++     * 获取绑定偏移。
++     *
++     * @return 位置、旋转和缩放偏移
++     */
+     public PlayerHostOffset getOffset() {
+         return offset;
+     }
 diff --git a/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostCostume.java b/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostCostume.java
-new file mode 100644
-index 0000000..5548eb2
---- /dev/null
+index 5548eb2..009560c 100644
+--- a/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostCostume.java
 +++ b/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostCostume.java
-@@ -0,0 +1,62 @@
-+package org.qiuhua.server.arcartx.core.playerhost;
-+
-+import com.google.gson.annotations.SerializedName;
-+import org.jetbrains.annotations.Nullable;
-+
-+import java.util.ArrayList;
-+import java.util.Collections;
-+import java.util.List;
-+
-+/**
-+ * 一个宿主时装槽位的穿戴数据。
-+ */
-+public final class PlayerHostCostume {
-+
-+    private final String model;
-+
-+    private final PlayerHostBinding binding;
-+
-+    @Nullable
-+    private final PlayerHostHide hide;
-+
-+    @SerializedName("render_roots")
-+    @Nullable
-+    private final List<String> renderRoots;
-+
-+    public PlayerHostCostume(String model) {
-+        this(model, new PlayerHostBinding(), null, null);
-+    }
-+
-+    public PlayerHostCostume(String model, PlayerHostBinding binding) {
-+        this(model, binding, null, null);
-+    }
-+
-+    public PlayerHostCostume(String model, PlayerHostBinding binding, @Nullable PlayerHostHide hide,
-+                             @Nullable List<String> renderRoots) {
-+        PlayerHostValidation.validateCostume(model, binding, hide, renderRoots);
-+        this.model = model;
-+        this.binding = binding;
-+        this.hide = hide;
-+        this.renderRoots = renderRoots == null
-+                ? null
-+                : Collections.unmodifiableList(new ArrayList<>(renderRoots));
-+    }
-+
-+    public String getModel() {
-+        return model;
-+    }
-+
-+    public PlayerHostBinding getBinding() {
-+        return binding;
-+    }
-+
-+    @Nullable
-+    public PlayerHostHide getHide() {
-+        return hide;
-+    }
-+
-+    @Nullable
-+    public List<String> getRenderRoots() {
-+        return renderRoots;
-+    }
-+}
+@@ -12,25 +12,56 @@ import java.util.List;
+  */
+ public final class PlayerHostCostume {
+ 
++    /**
++     * 时装模型 ID
++     */
+     private final String model;
+ 
++    /**
++     * 时装到宿主骨架的绑定方式
++     */
+     private final PlayerHostBinding binding;
+ 
++    /**
++     * 穿戴后需要隐藏的宿主几何，可为空
++     */
+     @Nullable
+     private final PlayerHostHide hide;
+ 
++    /**
++     * 该槽位需要渲染的时装根骨骼；用于把一套时装拆给多个槽位复用
++     */
+     @SerializedName("render_roots")
+     @Nullable
+     private final List<String> renderRoots;
+ 
++    /**
++     * 创建最简时装：mapped 绑定，不隐藏，不限制渲染根骨骼。
++     *
++     * @param model 时装模型 ID
++     */
+     public PlayerHostCostume(String model) {
+         this(model, new PlayerHostBinding(), null, null);
+     }
+ 
++    /**
++     * 创建指定绑定的时装。
++     *
++     * @param model   时装模型 ID
++     * @param binding 绑定方式
++     */
+     public PlayerHostCostume(String model, PlayerHostBinding binding) {
+         this(model, binding, null, null);
+     }
+ 
++    /**
++     * 创建完整时装数据。
++     *
++     * @param model       时装模型 ID
++     * @param binding     绑定方式
++     * @param hide        穿戴后需要隐藏的宿主几何，可为空
++     * @param renderRoots 需要渲染的时装根骨骼，可为空
++     */
+     public PlayerHostCostume(String model, PlayerHostBinding binding, @Nullable PlayerHostHide hide,
+                              @Nullable List<String> renderRoots) {
+         PlayerHostValidation.validateCostume(model, binding, hide, renderRoots);
+@@ -42,19 +73,39 @@ public final class PlayerHostCostume {
+                 : Collections.unmodifiableList(new ArrayList<>(renderRoots));
+     }
+ 
++    /**
++     * 获取时装模型 ID。
++     *
++     * @return 时装模型 ID
++     */
+     public String getModel() {
+         return model;
+     }
+ 
++    /**
++     * 获取绑定方式。
++     *
++     * @return 时装到宿主骨架的绑定
++     */
+     public PlayerHostBinding getBinding() {
+         return binding;
+     }
+ 
++    /**
++     * 获取穿戴后需要隐藏的宿主几何。
++     *
++     * @return 隐藏配置，可能为空
++     */
+     @Nullable
+     public PlayerHostHide getHide() {
+         return hide;
+     }
+ 
++    /**
++     * 获取需要渲染的时装根骨骼。
++     *
++     * @return 根骨骼列表，可能为空
++     */
+     @Nullable
+     public List<String> getRenderRoots() {
+         return renderRoots;
 diff --git a/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostHide.java b/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostHide.java
-new file mode 100644
-index 0000000..309fbef
---- /dev/null
+index 309fbef..008b2c9 100644
+--- a/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostHide.java
 +++ b/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostHide.java
-@@ -0,0 +1,40 @@
-+package org.qiuhua.server.arcartx.core.playerhost;
-+
-+import java.util.ArrayList;
-+import java.util.Collections;
-+import java.util.List;
-+
-+/**
-+ * 宿主几何隐藏范围。
-+ * parts 隐藏整个部位（HEAD/BODY/LEGS/FEET/OTHER），bones 只隐藏精确骨骼自身。
-+ */
-+public final class PlayerHostHide {
-+
-+    private final List<String> parts;
-+
-+    private final List<String> bones;
-+
-+    public PlayerHostHide() {
-+        this(Collections.emptyList(), Collections.emptyList());
-+    }
-+
-+    public PlayerHostHide(List<String> parts, List<String> bones) {
-+        this.parts = Collections.unmodifiableList(new ArrayList<>(parts));
-+        this.bones = Collections.unmodifiableList(new ArrayList<>(bones));
-+    }
-+
+@@ -10,14 +10,29 @@ import java.util.List;
+  */
+ public final class PlayerHostHide {
+ 
 +    /**
-+     * 明确不隐藏任何宿主几何。
++     * 需要隐藏的宿主部位，只允许 HEAD、BODY、LEGS、FEET、OTHER
 +     */
-+    public static PlayerHostHide none() {
-+        return new PlayerHostHide();
-+    }
-+
-+    public List<String> getParts() {
-+        return parts;
-+    }
-+
-+    public List<String> getBones() {
-+        return bones;
-+    }
-+}
+     private final List<String> parts;
+ 
++    /**
++     * 需要隐藏的精确骨骼名称，不会自动扩大到子骨骼
++     */
+     private final List<String> bones;
+ 
++    /**
++     * 创建空隐藏配置，不隐藏任何宿主几何。
++     */
+     public PlayerHostHide() {
+         this(Collections.emptyList(), Collections.emptyList());
+     }
+ 
++    /**
++     * 创建指定隐藏配置。
++     *
++     * @param parts 需要隐藏的部位
++     * @param bones 需要隐藏的精确骨骼
++     */
+     public PlayerHostHide(List<String> parts, List<String> bones) {
+         this.parts = Collections.unmodifiableList(new ArrayList<>(parts));
+         this.bones = Collections.unmodifiableList(new ArrayList<>(bones));
+@@ -25,15 +40,27 @@ public final class PlayerHostHide {
+ 
+     /**
+      * 明确不隐藏任何宿主几何。
++     *
++     * @return 空隐藏配置
+      */
+     public static PlayerHostHide none() {
+         return new PlayerHostHide();
+     }
+ 
++    /**
++     * 获取需要隐藏的部位。
++     *
++     * @return 不可变的部位列表
++     */
+     public List<String> getParts() {
+         return parts;
+     }
+ 
++    /**
++     * 获取需要隐藏的精确骨骼。
++     *
++     * @return 不可变的骨骼列表
++     */
+     public List<String> getBones() {
+         return bones;
+     }
 diff --git a/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostOffset.java b/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostOffset.java
-new file mode 100644
-index 0000000..41c08ec
---- /dev/null
+index 41c08ec..1d7c3fe 100644
+--- a/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostOffset.java
 +++ b/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostOffset.java
-@@ -0,0 +1,44 @@
-+package org.qiuhua.server.arcartx.core.playerhost;
-+
-+import java.util.ArrayList;
-+import java.util.Collections;
-+import java.util.List;
-+
-+/**
-+ * 时装绑定偏移。
-+ * 位置单位为模型像素（16 像素 = 1 格），旋转单位为度，缩放不允许为 0。
-+ */
-+public final class PlayerHostOffset {
-+
-+    private final List<Double> position;
-+
-+    private final List<Double> rotation;
-+
-+    private final List<Double> scale;
-+
-+    public PlayerHostOffset() {
-+        this(List.of(0.0, 0.0, 0.0), List.of(0.0, 0.0, 0.0), List.of(1.0, 1.0, 1.0));
-+    }
-+
-+    public PlayerHostOffset(List<Double> position, List<Double> rotation, List<Double> scale) {
-+        this.position = freeze(position);
-+        this.rotation = freeze(rotation);
-+        this.scale = freeze(scale);
-+    }
-+
-+    public List<Double> getPosition() {
-+        return position;
-+    }
-+
-+    public List<Double> getRotation() {
-+        return rotation;
-+    }
-+
-+    public List<Double> getScale() {
-+        return scale;
-+    }
-+
-+    private static List<Double> freeze(List<Double> values) {
-+        return Collections.unmodifiableList(new ArrayList<>(values));
-+    }
-+}
+@@ -10,34 +10,74 @@ import java.util.List;
+  */
+ public final class PlayerHostOffset {
+ 
++    /**
++     * 位置偏移，固定三个值：[x, y, z]
++     */
+     private final List<Double> position;
+ 
++    /**
++     * 旋转偏移，固定三个值：[pitch, yaw, roll]，单位为度
++     */
+     private final List<Double> rotation;
+ 
++    /**
++     * 缩放，固定三个值：[x, y, z]，任一轴都不能接近 0
++     */
+     private final List<Double> scale;
+ 
++    /**
++     * 创建默认偏移：位置和旋转为 0，缩放为 1。
++     */
+     public PlayerHostOffset() {
+         this(List.of(0.0, 0.0, 0.0), List.of(0.0, 0.0, 0.0), List.of(1.0, 1.0, 1.0));
+     }
+ 
++    /**
++     * 创建指定偏移。
++     *
++     * @param position 位置偏移，三个值
++     * @param rotation 旋转偏移，三个值
++     * @param scale    缩放，三个值
++     */
+     public PlayerHostOffset(List<Double> position, List<Double> rotation, List<Double> scale) {
+         this.position = freeze(position);
+         this.rotation = freeze(rotation);
+         this.scale = freeze(scale);
+     }
+ 
++    /**
++     * 获取位置偏移。
++     *
++     * @return 不可变的三元位置列表
++     */
+     public List<Double> getPosition() {
+         return position;
+     }
+ 
++    /**
++     * 获取旋转偏移。
++     *
++     * @return 不可变的三元旋转列表
++     */
+     public List<Double> getRotation() {
+         return rotation;
+     }
+ 
++    /**
++     * 获取缩放。
++     *
++     * @return 不可变的三元缩放列表
++     */
+     public List<Double> getScale() {
+         return scale;
+     }
+ 
++    /**
++     * 复制并冻结向量，避免外部修改内部状态。
++     *
++     * @param values 原始向量
++     * @return 不可变副本
++     */
+     private static List<Double> freeze(List<Double> values) {
+         return Collections.unmodifiableList(new ArrayList<>(values));
+     }
 diff --git a/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostProfiles.java b/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostProfiles.java
-new file mode 100644
-index 0000000..4a0b51e
---- /dev/null
+index 4a0b51e..bc7eb90 100644
+--- a/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostProfiles.java
 +++ b/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostProfiles.java
-@@ -0,0 +1,130 @@
-+package org.qiuhua.server.arcartx.core.playerhost;
-+
-+import net.minestom.server.MinecraftServer;
-+import net.minestom.server.entity.Player;
-+import org.qiuhua.server.arcartx.core.entity.data.ArcartXPlayer;
-+import org.qiuhua.server.arcartx.network.NetworkMessageSender;
-+import org.qiuhua.server.base.config.IConfig;
-+import org.qiuhua.server.module.player.RPGPlayer;
-+import org.qiuhua.server.utils.FileUtils;
-+import org.qiuhua.server.utils.logger.MSLogger;
-+import org.qiuhua.server.utils.yaml.ConfigurationSection;
-+import org.qiuhua.server.utils.yaml.file.YamlConfiguration;
-+
-+import java.io.File;
-+import java.util.Collections;
-+import java.util.LinkedHashMap;
-+import java.util.Map;
-+
-+/**
-+ * 玩家自定义宿主配置。
-+ *
-+ * <p>目录为 arcartx/player_host，每个 yml 使用 root 注册宿主配置。
-+ * 服务端配置会作为稀疏覆盖发送给客户端，客户端再与模型 axmeta 中的 player_host 合并。</p>
-+ */
-+public final class PlayerHostProfiles implements IConfig {
-+
-+    private static final String FOLDER = "arcartx/player_host";
-+    private static final String SAMPLE = FOLDER + "/示例.yml";
+@@ -24,7 +24,14 @@ import java.util.Map;
+  */
+ public final class PlayerHostProfiles implements IConfig {
+ 
++    /**
++     * 宿主配置目录，相对服务器运行目录
++     */
+     private static final String FOLDER = "arcartx/player_host";
 +
 +    /**
-+     * 一份不可变快照，重载成功后整体替换。
++     * 随插件分发的示例配置，目录不存在时自动释放
 +     */
-+    private static volatile Map<String, Map<String, Object>> profiles = Collections.emptyMap();
-+
+     private static final String SAMPLE = FOLDER + "/示例.yml";
+ 
+     /**
+@@ -37,24 +44,47 @@ public final class PlayerHostProfiles implements IConfig {
+      */
+     private static volatile long revision = 0L;
+ 
 +    /**
-+     * 配置修订号，客户端用它判断宿主配置是否过期。
++     * 获取当前宿主配置快照。
++     *
++     * @return 不可变的配置 ID 到原始配置映射
 +     */
-+    private static volatile long revision = 0L;
-+
-+    public static Map<String, Map<String, Object>> snapshotProfiles() {
-+        return profiles;
-+    }
-+
-+    public static long revision() {
-+        return revision;
-+    }
-+
-+    public static Map<String, Object> profile(String id) {
-+        return profiles.get(id);
-+    }
-+
-+    @Override
-+    public void reload() {
-+        load();
-+        syncPlayers();
-+    }
-+
-+    @Override
-+    public void load() {
-+        Map<String, Map<String, Object>> next = new LinkedHashMap<>();
-+        try {
-+            File folder = new File(FileUtils.getDataFolder(), FOLDER);
-+            if (!folder.exists()) {
-+                FileUtils.saveResource(SAMPLE, false);
-+            }
-+            for (Map.Entry<String, YamlConfiguration> entry : FileUtils.loadFiles(FOLDER).entrySet()) {
-+                YamlConfiguration config = entry.getValue();
-+                ConfigurationSection root = config.getConfigurationSection("root");
-+                if (root == null) {
-+                    continue;
-+                }
-+                for (String id : root.getKeys(false)) {
-+                    Object raw = root.get(id);
-+                    if (!(raw instanceof ConfigurationSection section)) {
-+                        throw new IllegalArgumentException("宿主配置 " + id + " 必须是配置段");
-+                    }
-+                    if (next.containsKey(id)) {
-+                        throw new IllegalArgumentException("宿主配置 ID 重复: " + id);
-+                    }
-+                    try {
-+                        next.put(id, PlayerHostValidation.validateProfile(id, toMap(section)));
-+                    } catch (IllegalArgumentException e) {
-+                        throw new IllegalArgumentException("文件 " + entry.getKey() + " 配置 " + id + ": " + e.getMessage(), e);
-+                    }
-+                }
-+            }
-+            publish(next);
-+            MSLogger.info("加载 {} 个玩家宿主配置", next.size());
-+        } catch (Exception e) {
-+            MSLogger.error("玩家宿主配置读取失败，继续使用上一份配置", e);
-+        }
-+    }
-+
-+    private static synchronized void publish(Map<String, Map<String, Object>> next) {
-+        if (next.equals(profiles)) {
-+            return;
-+        }
-+        profiles = Collections.unmodifiableMap(new LinkedHashMap<>(next));
-+        revision++;
-+    }
-+
+     public static Map<String, Map<String, Object>> snapshotProfiles() {
+         return profiles;
+     }
+ 
 +    /**
-+     * 配置重载后同步所有已握手玩家：先发设置快照，再重发外观。
++     * 获取当前配置修订号。
++     *
++     * @return 修订号，每次配置变化后自增
 +     */
-+    public static void syncPlayers() {
-+        if (MinecraftServer.getConnectionManager() == null) {
-+            return;
-+        }
-+        for (Player player : MinecraftServer.getConnectionManager().getOnlinePlayers()) {
-+            if (!(player instanceof RPGPlayer rpgPlayer)) {
-+                continue;
-+            }
-+            ArcartXPlayer arcartXPlayer = rpgPlayer.getArcartXEntity();
-+            if (arcartXPlayer == null || arcartXPlayer.getEncryptor() == null) {
-+                continue;
-+            }
-+            NetworkMessageSender.sendSettingReload(rpgPlayer);
-+            arcartXPlayer.syncAppearanceProfiles();
-+        }
-+    }
-+
-+    private static Map<String, Object> toMap(ConfigurationSection section) {
-+        Map<String, Object> result = new LinkedHashMap<>();
-+        for (String key : section.getKeys(false)) {
-+            Object value = section.get(key);
-+            result.put(key, value instanceof ConfigurationSection child ? toMap(child) : value);
-+        }
-+        return result;
-+    }
-+}
-diff --git a/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostValidation.java b/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostValidation.java
-new file mode 100644
-index 0000000..e4de7f9
---- /dev/null
-+++ b/src/main/java/org/qiuhua/server/arcartx/core/playerhost/PlayerHostValidation.java
-@@ -0,0 +1,347 @@
-+package org.qiuhua.server.arcartx.core.playerhost;
-+
-+import org.qiuhua.server.arcartx.util.JsonUtils;
-+
-+import java.util.ArrayList;
-+import java.util.Collections;
-+import java.util.HashSet;
-+import java.util.LinkedHashMap;
-+import java.util.LinkedHashSet;
-+import java.util.List;
-+import java.util.Map;
-+import java.util.Set;
-+import java.util.regex.Pattern;
-+
-+/**
-+ * 玩家宿主配置与外观数据的边界校验。
-+ * 所有输入都来自服务端配置或插件 API，校验失败直接拒绝，不做兜底映射。
-+ */
-+public final class PlayerHostValidation {
-+
-+    public static final String CAP_CUSTOM_PLAYER_HOST = "custom_player_host_v1";
-+    public static final String CAP_COSTUME_RENDER_ROOTS = "custom_costume_render_roots_v1";
-+
-+    private static final Pattern ID_PATTERN = Pattern.compile("[a-z][a-z0-9_.-]{0,63}");
-+    private static final Set<String> PROFILE_FIELDS =
-+            Set.of("schema", "model", "parts", "semantic_bones", "locators", "slots");
-+    private static final Set<String> PART_KEYS = Set.of("HEAD", "BODY", "LEGS", "FEET");
-+    private static final Set<String> HIDE_PARTS = Set.of("HEAD", "BODY", "LEGS", "FEET", "OTHER");
-+    private static final Set<String> LOCATOR_KEYS =
-+            Set.of("left_hand", "right_hand", "elytra", "elytra_left", "elytra_right");
-+    private static final int MAX_CAPABILITIES = 128;
-+    private static final int MAX_SLOTS = 64;
-+    private static final int MAX_RENDER_ROOTS = 4096;
-+    private static final int MAX_BONE_MAP = 4096;
-+    private static final int MAX_PROFILE_JSON = 524288;
-+
-+    private PlayerHostValidation() {
-+    }
-+
+     public static long revision() {
+         return revision;
+     }
+ 
 +    /**
-+     * 解析客户端能力列表。返回 null 表示整个握手包畸形，应直接丢弃。
++     * 获取指定宿主配置。
++     *
++     * @param id 配置 ID
++     * @return 原始配置映射，不存在时返回 null
 +     */
-+    public static Set<String> parseCapabilities(List<String> values) {
-+        if (values == null) {
-+            return Collections.emptySet();
-+        }
-+        if (values.size() > MAX_CAPABILITIES) {
-+            return null;
-+        }
-+        Set<String> result = new LinkedHashSet<>();
-+        for (String value : values) {
-+            if (value == null || !ID_PATTERN.matcher(value).matches()) {
-+                return null;
-+            }
-+            result.add(value);
-+        }
-+        return Collections.unmodifiableSet(result);
-+    }
-+
-+    public static void requireId(String id) {
-+        if (id == null || !ID_PATTERN.matcher(id).matches()) {
-+            throw new IllegalArgumentException("ID 必须以小写字母开头，最多 64 位，仅使用小写字母、数字、点、下划线和短横线: " + id);
-+        }
-+    }
-+
-+    public static void requireName(String name) {
-+        if (name == null || name.isBlank() || name.length() > 256 || name.indexOf('\0') >= 0) {
-+            throw new IllegalArgumentException("模型、骨骼或定位器名称必须为 1 至 256 位非空文本");
-+        }
-+    }
-+
-+    public static void requireHide(List<String> parts, List<String> bones) {
-+        if (parts.size() > 4096 || bones.size() > 4096) {
-+            throw new IllegalArgumentException("隐藏部位或骨骼数量过多");
-+        }
-+        for (String part : parts) {
-+            if (!HIDE_PARTS.contains(part)) {
-+                throw new IllegalArgumentException("隐藏部位仅支持 HEAD、BODY、LEGS、FEET、OTHER: " + part);
-+            }
-+        }
-+        bones.forEach(PlayerHostValidation::requireName);
-+    }
-+
+     public static Map<String, Object> profile(String id) {
+         return profiles.get(id);
+     }
+ 
 +    /**
-+     * 校验并冻结一份宿主配置（服务端 yml）。
++     * 重载配置，并同步所有已握手玩家的设置与外观。
 +     */
-+    public static Map<String, Object> validateProfile(String id, Map<String, Object> raw) {
-+        requireId(id);
-+        Map<String, Object> snapshot = freezeMap(raw);
-+        if (!PROFILE_FIELDS.containsAll(snapshot.keySet())) {
-+            Set<String> unknown = new HashSet<>(snapshot.keySet());
-+            unknown.removeAll(PROFILE_FIELDS);
-+            throw new IllegalArgumentException("宿主配置包含未知字段: " + unknown);
-+        }
-+        Object model = snapshot.get("model");
-+        if (!(model instanceof String modelId)) {
-+            throw new IllegalArgumentException("宿主配置需要 model");
-+        }
-+        requireName(modelId);
-+        if (JsonUtils.toJson(snapshot).length() > MAX_PROFILE_JSON) {
-+            throw new IllegalArgumentException("宿主配置过大");
-+        }
-+
-+        Object schema = snapshot.get("schema");
-+        if (schema != null && (!(schema instanceof Number number) || number.doubleValue() != 1.0)) {
-+            throw new IllegalArgumentException("宿主配置 schema 必须是 1");
-+        }
-+
-+        validateParts(snapshot.get("parts"));
-+        validateSemanticBones(snapshot.get("semantic_bones"));
-+        validateLocators(snapshot.get("locators"));
-+        validateSlots(snapshot.get("slots"));
-+
-+        return snapshot;
-+    }
-+
+     @Override
+     public void reload() {
+         load();
+         syncPlayers();
+     }
+ 
 +    /**
-+     * 校验单个时装槽位的穿戴数据。
++     * 从 arcartx/player_host 读取并校验所有宿主配置。
++     * 读取失败时保留上一份快照。
 +     */
-+    public static void validateCostume(String model, PlayerHostBinding binding,
-+                                       PlayerHostHide hide, List<String> renderRoots) {
-+        requireName(model);
-+        if (binding == null) {
-+            throw new IllegalArgumentException("时装绑定不能为空");
-+        }
-+        String mode = binding.getMode();
-+        if (!PlayerHostBinding.MODE_ATTACH.equals(mode) && !PlayerHostBinding.MODE_MAPPED.equals(mode)) {
-+            throw new IllegalArgumentException("时装绑定模式必须是 attach 或 mapped: " + mode);
-+        }
-+        if (PlayerHostBinding.MODE_ATTACH.equals(mode)) {
-+            requireName(binding.getSourceRoot());
-+            if (binding.getAnchor() == null || binding.getAnchor().getBone() == null
-+                    || binding.getAnchor().getBone().isBlank()) {
-+                throw new IllegalArgumentException("attach 时装需要宿主骨骼");
-+            }
-+        }
-+        PlayerHostAnchor anchor = binding.getAnchor();
-+        if (anchor != null) {
-+            requireName(anchor.getBone());
-+            if (anchor.getLocator() != null) {
-+                requireName(anchor.getLocator());
-+            }
-+        }
-+        if (binding.getBoneMap().size() > MAX_BONE_MAP) {
-+            throw new IllegalArgumentException("时装骨骼映射过多");
-+        }
-+        binding.getBoneMap().forEach((source, target) -> {
-+            requireName(source);
-+            requireName(target);
-+        });
-+        validateOffset(binding.getOffset());
-+
-+        if (hide != null) {
-+            requireHide(hide.getParts(), hide.getBones());
-+        }
-+        if (renderRoots != null) {
-+            if (renderRoots.isEmpty() || renderRoots.size() > MAX_RENDER_ROOTS) {
-+                throw new IllegalArgumentException("render_roots 需要 1 至 " + MAX_RENDER_ROOTS + " 个骨骼名称");
-+            }
-+            renderRoots.forEach(PlayerHostValidation::requireName);
-+        }
-+    }
-+
-+    private static void validateParts(Object value) {
-+        if (value == null) {
-+            return;
-+        }
-+        Map<String, Object> parts = asMap(value, "parts");
-+        Set<String> assigned = new HashSet<>();
-+        for (Map.Entry<String, Object> entry : parts.entrySet()) {
-+            if (!PART_KEYS.contains(entry.getKey())) {
-+                throw new IllegalArgumentException("分部仅支持 HEAD、BODY、LEGS、FEET: " + entry.getKey());
-+            }
-+            for (String bone : asStringList(entry.getValue(), "parts")) {
-+                requireName(bone);
-+                if (!assigned.add(bone)) {
-+                    throw new IllegalArgumentException("骨骼不能重复归属: " + bone);
-+                }
-+            }
-+        }
-+    }
-+
-+    private static void validateSemanticBones(Object value) {
-+        if (value == null) {
-+            return;
-+        }
-+        Map<String, Object> semantic = asMap(value, "semantic_bones");
-+        semantic.forEach((key, bone) -> {
-+            requireName(key);
-+            if (!(bone instanceof String name)) {
-+                throw new IllegalArgumentException("语义骨骼名称无效: " + key);
-+            }
-+            requireName(name);
-+        });
-+    }
-+
-+    private static void validateLocators(Object value) {
-+        if (value == null) {
-+            return;
-+        }
-+        Map<String, Object> locators = asMap(value, "locators");
-+        if (locators.size() > 32) {
-+            throw new IllegalArgumentException("定位器配置过多");
-+        }
-+        if (locators.containsKey("elytra")
-+                && (locators.containsKey("elytra_left") || locators.containsKey("elytra_right"))) {
-+            throw new IllegalArgumentException("整体鞘翅定位器不能与双翼定位器混用");
-+        }
-+        locators.forEach((key, item) -> {
-+            if (!LOCATOR_KEYS.contains(key)) {
-+                throw new IllegalArgumentException("未知附件定位器: " + key);
-+            }
-+            Map<String, Object> locator = asMap(item, "locators." + key);
-+            if (!Set.of("bone", "locator").containsAll(locator.keySet())) {
-+                throw new IllegalArgumentException("定位器配置包含未知字段: " + key);
-+            }
-+            Object bone = locator.get("bone");
-+            Object locatorName = locator.get("locator");
-+            if (!(bone instanceof String boneName) || !(locatorName instanceof String locatorId)) {
-+                throw new IllegalArgumentException("定位器需要骨骼和 locator 名称: " + key);
-+            }
-+            requireName(boneName);
-+            requireName(locatorId);
-+        });
-+    }
-+
-+    private static void validateSlots(Object value) {
-+        if (value == null) {
-+            return;
-+        }
-+        Map<String, Object> slots = asMap(value, "slots");
-+        if (slots.size() > MAX_SLOTS) {
-+            throw new IllegalArgumentException("时装槽位过多，最多 " + MAX_SLOTS + " 个");
-+        }
-+        slots.forEach((slotId, item) -> {
-+            requireId(slotId);
-+            Map<String, Object> slot = asMap(item, "slots." + slotId);
-+            if (!Set.of("label", "order", "default_hide").containsAll(slot.keySet())) {
-+                throw new IllegalArgumentException("时装槽位配置包含未知字段: " + slotId);
-+            }
-+            Object label = slot.get("label");
-+            if (label != null && (!(label instanceof String text) || text.length() > 128)) {
-+                throw new IllegalArgumentException("槽位名称不能超过 128 位: " + slotId);
-+            }
-+            Object order = slot.get("order");
-+            if (order != null) {
-+                if (!(order instanceof Number number)) {
-+                    throw new IllegalArgumentException("槽位排序必须是整数: " + slotId);
-+                }
-+                double valueNumber = number.doubleValue();
-+                if (!Double.isFinite(valueNumber) || valueNumber % 1.0 != 0.0
-+                        || valueNumber < Integer.MIN_VALUE || valueNumber > Integer.MAX_VALUE) {
-+                    throw new IllegalArgumentException("槽位排序必须是整数: " + slotId);
-+                }
-+            }
-+            Object defaultHide = slot.get("default_hide");
-+            if (defaultHide != null) {
-+                Map<String, Object> hide = asMap(defaultHide, "slots." + slotId + ".default_hide");
-+                if (!Set.of("parts", "bones").containsAll(hide.keySet())) {
-+                    throw new IllegalArgumentException("隐藏配置包含未知字段: " + slotId);
-+                }
-+                List<String> parts = hide.containsKey("parts")
-+                        ? asStringList(hide.get("parts"), "default_hide.parts")
-+                        : Collections.emptyList();
-+                List<String> bones = hide.containsKey("bones")
-+                        ? asStringList(hide.get("bones"), "default_hide.bones")
-+                        : Collections.emptyList();
-+                requireHide(parts, bones);
-+            }
-+        });
-+    }
-+
-+    private static void validateOffset(PlayerHostOffset offset) {
-+        PlayerHostOffset value = offset == null ? new PlayerHostOffset() : offset;
-+        validateVector(value.getPosition(), false);
-+        validateVector(value.getRotation(), false);
-+        validateVector(value.getScale(), true);
-+    }
-+
-+    private static void validateVector(List<Double> values, boolean invertible) {
-+        if (values.size() != 3) {
-+            throw new IllegalArgumentException("时装偏移需要三个有效数");
-+        }
-+        for (Double number : values) {
-+            if (number == null || !Double.isFinite(number) || Math.abs(number) > 1000000.0
-+                    || (invertible && Math.abs(number) < 0.000001)) {
-+                throw new IllegalArgumentException("时装偏移数值无效");
-+            }
-+        }
-+    }
-+
-+    private static Map<String, Object> asMap(Object value, String field) {
-+        if (!(value instanceof Map<?, ?> map)) {
-+            throw new IllegalArgumentException(field + " 必须是映射");
-+        }
-+        Map<String, Object> result = new LinkedHashMap<>();
-+        for (Map.Entry<?, ?> entry : map.entrySet()) {
-+            if (!(entry.getKey() instanceof String key)) {
-+                throw new IllegalArgumentException(field + " 必须是字符串键映射");
-+            }
-+            result.put(key, entry.getValue());
-+        }
-+        return result;
-+    }
-+
-+    private static List<String> asStringList(Object value, String field) {
-+        if (!(value instanceof List<?> list) || list.size() > 4096) {
-+            throw new IllegalArgumentException(field + " 必须是字符串列表");
-+        }
-+        List<String> result = new ArrayList<>(list.size());
-+        for (Object item : list) {
-+            if (!(item instanceof String text)) {
-+                throw new IllegalArgumentException(field + " 中的元素必须是字符串");
-+            }
-+            result.add(text);
-+        }
-+        return result;
-+    }
-+
-+    private static Map<String, Object> freezeMap(Map<String, Object> raw) {
-+        Map<String, Object> result = new LinkedHashMap<>();
-+        raw.forEach((key, value) -> result.put(key, freeze(value)));
-+        return Collections.unmodifiableMap(result);
-+    }
-+
-+    private static Object freeze(Object value) {
-+        if (value instanceof Map<?, ?> map) {
-+            Map<String, Object> result = new LinkedHashMap<>();
-+            for (Map.Entry<?, ?> entry : map.entrySet()) {
-+                if (!(entry.getKey() instanceof String key)) {
-+                    throw new IllegalArgumentException("宿主配置需要字符串键映射");
-+                }
-+                result.put(key, freeze(entry.getValue()));
-+            }
-+            return Collections.unmodifiableMap(result);
-+        }
-+        if (value instanceof List<?> list) {
-+            List<Object> result = new ArrayList<>(list.size());
-+            list.forEach(item -> result.add(freeze(item)));
-+            return Collections.unmodifiableList(result);
-+        }
-+        if (value instanceof Number || value instanceof String || value instanceof Boolean || value == null) {
-+            return value;
-+        }
-+        throw new IllegalArgumentException("宿主配置包含不支持的值类型: " + value.getClass().getName());
-+    }
-+}
+     @Override
+     public void load() {
+         Map<String, Map<String, Object>> next = new LinkedHashMap<>();
+@@ -91,6 +121,11 @@ public final class PlayerHostProfiles implements IConfig {
+         }
+     }
+ 
++    /**
++     * 发布新快照；内容未变化时不递增修订号。
++     *
++     * @param next 新配置快照
++     */
+     private static synchronized void publish(Map<String, Map<String, Object>> next) {
+         if (next.equals(profiles)) {
+             return;
+@@ -119,6 +154,12 @@ public final class PlayerHostProfiles implements IConfig {
+         }
+     }
+ 
++    /**
++     * 将 YAML 配置段递归转换为普通 Map，便于发送给客户端和校验。
++     *
++     * @param section 配置段
++     * @return 普通 Map
++     */
+     private static Map<String, Object> toMap(ConfigurationSection section) {
+         Map<String, Object> result = new LinkedHashMap<>();
+         for (String key : section.getKeys(false)) {
 diff --git a/src/main/java/org/qiuhua/server/arcartx/event/player/PlayerAppearanceChangeEvent.java b/src/main/java/org/qiuhua/server/arcartx/event/player/PlayerAppearanceChangeEvent.java
-new file mode 100644
-index 0000000..69c4732
---- /dev/null
+index 69c4732..cc1a98a 100644
+--- a/src/main/java/org/qiuhua/server/arcartx/event/player/PlayerAppearanceChangeEvent.java
 +++ b/src/main/java/org/qiuhua/server/arcartx/event/player/PlayerAppearanceChangeEvent.java
-@@ -0,0 +1,37 @@
-+package org.qiuhua.server.arcartx.event.player;
-+
-+import lombok.Getter;
-+import lombok.Setter;
-+import net.minestom.server.event.trait.CancellableEvent;
-+import net.minestom.server.event.trait.PlayerEvent;
-+import org.qiuhua.server.arcartx.core.playerhost.PlayerAppearance;
-+import org.qiuhua.server.module.player.RPGPlayer;
-+
-+/**
-+ * 玩家完整外观提交前触发。取消后所有字段保持不变。
-+ */
-+public class PlayerAppearanceChangeEvent implements PlayerEvent, CancellableEvent {
-+
-+    @Getter
-+    private final RPGPlayer player;
-+
-+    @Getter
-+    private final PlayerAppearance previous;
-+
-+    @Getter
-+    private final PlayerAppearance next;
-+
-+    @Setter
-+    private boolean cancelled = false;
-+
-+    public PlayerAppearanceChangeEvent(RPGPlayer player, PlayerAppearance previous, PlayerAppearance next) {
-+        this.player = player;
-+        this.previous = previous;
-+        this.next = next;
-+    }
-+
-+    @Override
-+    public boolean isCancelled() {
-+        return cancelled;
-+    }
-+}
-diff --git a/src/main/java/org/qiuhua/server/arcartx/event/player/PlayerCostumeChangeEvent.java b/src/main/java/org/qiuhua/server/arcartx/event/player/PlayerCostumeChangeEvent.java
-deleted file mode 100644
-index 8c95787..0000000
---- a/src/main/java/org/qiuhua/server/arcartx/event/player/PlayerCostumeChangeEvent.java
-+++ /dev/null
-@@ -1,63 +0,0 @@
--package org.qiuhua.server.arcartx.event.player;
--
--import lombok.Getter;
--import lombok.Setter;
--import net.minestom.server.event.trait.CancellableEvent;
--import net.minestom.server.event.trait.PlayerEvent;
--import org.qiuhua.server.arcartx.core.entity.data.CostumeSlot;
--import org.qiuhua.server.module.player.RPGPlayer;
--
--public class PlayerCostumeChangeEvent implements PlayerEvent, CancellableEvent {
--
--    @Getter
--    private final RPGPlayer player;
--
--    @Setter
--    private boolean cancelled = false;
--
--    @Override
--    public boolean isCancelled() {
--        return cancelled;
--    }
--
--    @Getter
--    private final Type type;
--    @Getter
--    private final CostumeSlot slot;
--    @Getter
--    private final String modelID;
--    @Getter
--    private final boolean hide;
--
--    /**
--     * 构造事件
--     *
--     * @param rpgPlayer  玩家
--     * @param type    操作类型（穿戴套装、穿戴部位、移除部位、清除全部）
--     * @param slot    操作部位（仅当 type 为 EQUIP_SLOT 或 REMOVE_SLOT 时有效）
--     * @param modelID 模型 ID（仅当 type 为 EQUIP_SUIT 或 EQUIP_SLOT 时有效）
--     * @param hide    是否隐藏原模型（仅当 type 为 EQUIP_SUIT 或 EQUIP_SLOT 时有效）
--     */
--    public PlayerCostumeChangeEvent(RPGPlayer rpgPlayer, Type type, CostumeSlot slot, String modelID, boolean hide) {
--        this.player = rpgPlayer;
--        this.type = type;
--        this.slot = slot;
--        this.modelID = modelID;
--        this.hide = hide;
--    }
--
--    /**
--     * 装扮操作类型
--     */
--    public enum Type {
--        /** 穿戴整套套装（替换所有部位） */
--        EQUIP_SUIT,
--        /** 穿戴单个部位 */
--        EQUIP_SLOT,
--        /** 移除单个部位 */
--        REMOVE_SLOT,
--        /** 清除所有装扮（恢复默认） */
--        CLEAR
--    }
--
--}
+@@ -12,24 +12,48 @@ import org.qiuhua.server.module.player.RPGPlayer;
+  */
+ public class PlayerAppearanceChangeEvent implements PlayerEvent, CancellableEvent {
+ 
++    /**
++     * 外观即将变化的玩家
++     */
+     @Getter
+     private final RPGPlayer player;
+ 
++    /**
++     * 提交前的外观快照
++     */
+     @Getter
+     private final PlayerAppearance previous;
+ 
++    /**
++     * 即将提交的外观快照
++     */
+     @Getter
+     private final PlayerAppearance next;
+ 
++    /**
++     * 是否取消本次外观提交
++     */
+     @Setter
+     private boolean cancelled = false;
+ 
++    /**
++     * 创建玩家外观变更事件。
++     *
++     * @param player   外观即将变化的玩家
++     * @param previous 旧外观
++     * @param next     新外观
++     */
+     public PlayerAppearanceChangeEvent(RPGPlayer player, PlayerAppearance previous, PlayerAppearance next) {
+         this.player = player;
+         this.previous = previous;
+         this.next = next;
+     }
+ 
++    /**
++     * 判断事件是否已被取消。
++     *
++     * @return true 表示本次外观提交会被跳过
++     */
+     @Override
+     public boolean isCancelled() {
+         return cancelled;
 diff --git a/src/main/java/org/qiuhua/server/arcartx/network/NetworkMessageSender.java b/src/main/java/org/qiuhua/server/arcartx/network/NetworkMessageSender.java
-index d574ab6..306a985 100644
+index 306a985..8614164 100644
 --- a/src/main/java/org/qiuhua/server/arcartx/network/NetworkMessageSender.java
 +++ b/src/main/java/org/qiuhua/server/arcartx/network/NetworkMessageSender.java
-@@ -12,6 +12,7 @@ import org.qiuhua.server.arcartx.core.config.ui.type.UI;
- import org.qiuhua.server.arcartx.core.effect.data.EffectPosition;
- import org.qiuhua.server.arcartx.core.effect.data.WorldTextureBuilder;
- import org.qiuhua.server.arcartx.core.entity.data.ArcartXPlayer;
-+import org.qiuhua.server.arcartx.core.playerhost.PlayerAppearance;
- import org.qiuhua.server.arcartx.event.client.ClientInitializedEvent;
- import org.qiuhua.server.arcartx.network.encryptor.AESEncryptor;
- import org.qiuhua.server.arcartx.network.message.DecodeType;
-@@ -94,7 +95,7 @@ public class NetworkMessageSender {
-      * @param rpgPlayer 目标玩家
-      */
-     public static void sendSetting(RPGPlayer rpgPlayer) {
--        sendPacketAsync(rpgPlayer, MessageID.Server.SETTING, DecodeType.NORMAL, new SPackSettings());
-+        sendPacketSync(rpgPlayer, MessageID.Server.SETTING, DecodeType.NORMAL, new SPackSettings());
-     }
+@@ -91,6 +91,7 @@ public class NetworkMessageSender {
  
      /**
-@@ -103,7 +104,7 @@ public class NetworkMessageSender {
-      * @param rpgPlayer 目标玩家
-      */
-     public static void sendSettingReload(RPGPlayer rpgPlayer) {
--        sendPacketAsync(rpgPlayer, MessageID.Server.SETTING, DecodeType.NORMAL, new SPackSettings(true));
-+        sendPacketSync(rpgPlayer, MessageID.Server.SETTING, DecodeType.NORMAL, new SPackSettings(true));
-     }
- 
-     /**
-@@ -154,16 +155,19 @@ public class NetworkMessageSender {
-     }
- 
-     /**
--     * 发送装扮数据
-+     * 发送玩家完整外观（自定义玩家宿主）
+      * 发送客户端设置（初始）
++     * <p>同步序列化并入队，确保设置包先于实体外观包到达客户端。</p>
       *
--     * @param rpgPlayer   目标玩家
--     * @param target   被装扮的实体 UUID
--     * @param suit     套装名称（可为 null）
--     * @param suitHide 是否隐藏套装
--     * @param slots    槽位映射表（键为槽位名，值为 {@link SPackCostume.Slot} 对象）
-+     * @param rpgPlayer       观察者
-+     * @param target          被观察的实体 UUID
+      * @param rpgPlayer 目标玩家
+      */
+@@ -100,6 +101,7 @@ public class NetworkMessageSender {
+ 
+     /**
+      * 发送客户端设置重载
++     * <p>同步序列化并入队，保证重载后的宿主配置先于外观包下发。</p>
+      *
+      * @param rpgPlayer 目标玩家
+      */
+diff --git a/src/main/java/org/qiuhua/server/arcartx/network/packet/server/SPackPlayerAppearance.java b/src/main/java/org/qiuhua/server/arcartx/network/packet/server/SPackPlayerAppearance.java
+index 2df7aac..aacc77b 100644
+--- a/src/main/java/org/qiuhua/server/arcartx/network/packet/server/SPackPlayerAppearance.java
++++ b/src/main/java/org/qiuhua/server/arcartx/network/packet/server/SPackPlayerAppearance.java
+@@ -13,28 +13,58 @@ import java.util.UUID;
+  */
+ public final class SPackPlayerAppearance implements ServerPacket {
+ 
++    /**
++     * 被同步外观的实体 UUID
++     */
+     @SerializedName("uuid")
+     private final UUID target;
+ 
++    /**
++     * 外观修订号，客户端用它丢弃过期快照
++     */
+     private final long revision;
+ 
++    /**
++     * 模型 ID
++     */
+     private final String model;
+ 
++    /**
++     * 模型缩放
++     */
+     private final double scale;
+ 
++    /**
++     * 模型变体
++     */
+     private final String variant;
+ 
++    /**
++     * 服务端宿主配置 ID
++     */
+     @SerializedName("profile_id")
+     private final String profileId;
+ 
++    /**
++     * 动画包 ID
++     */
+     @SerializedName("pack_id")
+     private final String packId;
+ 
++    /**
++     * 宿主时装槽位
++     */
+     private final Map<String, PlayerHostCostume> slots;
+ 
++    /**
++     * 旧版套装状态，当前始终为空
++     */
+     @SerializedName("legacy_costume")
+     private final LegacyCostume legacyCostume;
+ 
++    /**
++     * 宿主配置修订号，客户端用它判断是否需要请求新的宿主配置
++     */
+     @SerializedName("profile_revision")
+     private final long profileRevision;
+ 
+@@ -43,6 +73,15 @@ public final class SPackPlayerAppearance implements ServerPacket {
+      */
+     private final Boolean reset;
+ 
++    /**
++     * 创建玩家完整外观包。
++     *
++     * @param target          被同步外观的实体 UUID
 +     * @param revision        外观修订号
 +     * @param appearance      外观快照
 +     * @param profileRevision 宿主配置修订号
 +     * @param reset           是否重置模型本体
++     */
+     public SPackPlayerAppearance(UUID target, long revision, PlayerAppearance appearance,
+                                  long profileRevision, Boolean reset) {
+         this.target = target;
+@@ -63,10 +102,19 @@ public final class SPackPlayerAppearance implements ServerPacket {
       */
--    public static void sendCostume(RPGPlayer rpgPlayer, UUID target, String suit, boolean suitHide, Map<String, SPackCostume.Slot> slots) {
--        sendPacketSync(rpgPlayer, MessageID.Server.COSTUME, DecodeType.NORMAL, new SPackCostume(target, suit, suitHide, slots));
-+    public static void sendPlayerAppearance(RPGPlayer rpgPlayer, UUID target, long revision,
-+                                            PlayerAppearance appearance, long profileRevision, Boolean reset) {
-+        sendPacketSync(rpgPlayer, MessageID.Server.PLAYER_APPEARANCE, DecodeType.NORMAL,
-+                new SPackPlayerAppearance(target, revision, appearance, profileRevision, reset));
+     public static final class LegacyCostume {
+ 
++        /**
++         * 旧版套装名称，固定为空
++         */
+         private final String suit = null;
+ 
++        /**
++         * 旧版套装是否隐藏，固定为 false
++         */
+         private final boolean suitHide = false;
+ 
++        /**
++         * 旧版分槽时装，固定为空
++         */
+         private final Map<String, Object> slots = Map.of();
      }
- 
-     /**
-diff --git a/src/main/java/org/qiuhua/server/arcartx/network/message/MessageID.java b/src/main/java/org/qiuhua/server/arcartx/network/message/MessageID.java
-index 7a9f77f..a3baffc 100644
---- a/src/main/java/org/qiuhua/server/arcartx/network/message/MessageID.java
-+++ b/src/main/java/org/qiuhua/server/arcartx/network/message/MessageID.java
-@@ -194,14 +194,14 @@ public interface MessageID {
-         FIRST_PERSON_ANIMATION(63),
-         /** 飞行状态 */
-         FLYING_STATE(64),
--        /** 装扮 */
--        COSTUME(65),
-         /** 变体 */
-         PLAYER_VARIANT(66),
-         /** 动画包 */
-         ANIMATION_PACK(67),
-         /** 单张聊天卡片模板注册/重载/注销 */
--        CHAT_CARD_CONFIG(68);
-+        CHAT_CARD_CONFIG(68),
-+        /** 玩家完整外观（自定义玩家宿主） */
-+        PLAYER_APPEARANCE(69);
-         private final int id;
- 
-         Server(int id) {
-diff --git a/src/main/java/org/qiuhua/server/arcartx/network/packet/client/CPackConnection.java b/src/main/java/org/qiuhua/server/arcartx/network/packet/client/CPackConnection.java
-index e067d7a..3b3511f 100644
---- a/src/main/java/org/qiuhua/server/arcartx/network/packet/client/CPackConnection.java
-+++ b/src/main/java/org/qiuhua/server/arcartx/network/packet/client/CPackConnection.java
-@@ -5,6 +5,7 @@ import lombok.Getter;
- import lombok.Setter;
- import org.qiuhua.server.arcartx.core.config.Setting;
- import org.qiuhua.server.arcartx.core.entity.data.ArcartXPlayer;
-+import org.qiuhua.server.arcartx.core.playerhost.PlayerHostValidation;
- import org.qiuhua.server.arcartx.network.encryptor.AESEncryptor;
- import org.qiuhua.server.arcartx.network.encryptor.Base64Encryptor;
- import org.qiuhua.server.arcartx.network.encryptor.DHEncryptor;
-@@ -39,6 +40,20 @@ public class CPackConnection implements ClientPacket {
-     @Setter @Getter
-     private Map<String, String> resource = new HashMap<>();
- 
-+    /**
-+     * 客户端上报的能力列表（自定义玩家宿主、render_roots 等）
-+     */
-+    @SerializedName(value="capabilities")
-+    @Setter @Getter
-+    private List<String> capabilities = new ArrayList<>();
-+
-+    /**
-+     * 客户端 Minecraft 版本
-+     */
-+    @SerializedName(value="minecraftVersion")
-+    @Setter @Getter
-+    private String minecraftVersion;
-+
-     /**
-      * 最大密钥长度
-      */
-@@ -54,6 +69,12 @@ public class CPackConnection implements ClientPacket {
-      */
-     private static final int MAX_RESOURCE_ENTRIES = 100000;
- 
-+    /**
-+     * Minecraft 版本格式，例如 1.21.11
-+     */
-+    private static final java.util.regex.Pattern MINECRAFT_RELEASE =
-+            java.util.regex.Pattern.compile("[0-9]{1,3}(\\.[0-9]{1,3}){1,2}");
-+
-     /**
-      * 处理数据包的核心方法
-      * 1. 获取玩家实体
-@@ -82,6 +103,12 @@ public class CPackConnection implements ClientPacket {
-             return;
-         }
- 
-+        //解析并校验客户端能力列表，畸形握手包直接丢弃
-+        Set<String> supported = PlayerHostValidation.parseCapabilities(this.capabilities);
-+        if(supported == null){
-+            return;
-+        }
-+
-         //根据本地密钥和客户端消息生成共享密钥（DH密钥交换）
-         SecretKey secretKey = createSecretKey(arcartXPlayer.getKey());
- 
-@@ -98,6 +125,11 @@ public class CPackConnection implements ClientPacket {
-             return;
-         }
- 
-+        //保存客户端能力，供外观广播按观察者分流
-+        String version = this.minecraftVersion != null && MINECRAFT_RELEASE.matcher(this.minecraftVersion).matches()
-+                ? this.minecraftVersion : "";
-+        arcartXPlayer.setClientCapabilities(supported, version);
-+
-         //发送资源更新或通知资源已加载
-         sendOrUpdate(rpgPlayer);
-     }
-diff --git a/src/main/java/org/qiuhua/server/arcartx/network/packet/server/SPackCostume.java b/src/main/java/org/qiuhua/server/arcartx/network/packet/server/SPackCostume.java
-deleted file mode 100644
-index 2e6057b..0000000
---- a/src/main/java/org/qiuhua/server/arcartx/network/packet/server/SPackCostume.java
-+++ /dev/null
-@@ -1,44 +0,0 @@
--package org.qiuhua.server.arcartx.network.packet.server;
--
--import com.google.gson.annotations.SerializedName;
--
--import java.util.Map;
--import java.util.UUID;
--
--public class SPackCostume implements ServerPacket {
--
--    @SerializedName("uuid")
--    private final UUID target;
--
--    @SerializedName("suit")
--    private final String suit;
--
--    @SerializedName("suitHide")
--    private final boolean suitHide;
--
--    @SerializedName("slots")
--    private final Map<String, Slot> slots;
--
--
--    public SPackCostume(UUID target, String suit, boolean suitHide, Map<String, Slot> slots) {
--        this.target = target;
--        this.suit = suit;
--        this.suitHide = suitHide;
--        this.slots = slots;
--    }
--
--    public static final class Slot {
--
--        @SerializedName("model")
--        private final String model;
--
--        @SerializedName("hide")
--        private final boolean hide;
--
--
--        public Slot(String model, boolean hide) {
--            this.model = model;
--            this.hide = hide;
--        }
--    }
--}
-diff --git a/src/main/java/org/qiuhua/server/arcartx/network/packet/server/SPackPlayerAppearance.java b/src/main/java/org/qiuhua/server/arcartx/network/packet/server/SPackPlayerAppearance.java
-new file mode 100644
-index 0000000..2df7aac
---- /dev/null
-+++ b/src/main/java/org/qiuhua/server/arcartx/network/packet/server/SPackPlayerAppearance.java
-@@ -0,0 +1,72 @@
-+package org.qiuhua.server.arcartx.network.packet.server;
-+
-+import com.google.gson.annotations.SerializedName;
-+import org.qiuhua.server.arcartx.core.playerhost.PlayerAppearance;
-+import org.qiuhua.server.arcartx.core.playerhost.PlayerHostCostume;
-+
-+import java.util.Map;
-+import java.util.UUID;
-+
-+/**
-+ * 玩家完整外观封包（自定义玩家宿主）。
-+ * 模型、变体、动画包、宿主时装槽位一次性同步，避免旧版多包之间的中间态。
-+ */
-+public final class SPackPlayerAppearance implements ServerPacket {
-+
-+    @SerializedName("uuid")
-+    private final UUID target;
-+
-+    private final long revision;
-+
-+    private final String model;
-+
-+    private final double scale;
-+
-+    private final String variant;
-+
-+    @SerializedName("profile_id")
-+    private final String profileId;
-+
-+    @SerializedName("pack_id")
-+    private final String packId;
-+
-+    private final Map<String, PlayerHostCostume> slots;
-+
-+    @SerializedName("legacy_costume")
-+    private final LegacyCostume legacyCostume;
-+
-+    @SerializedName("profile_revision")
-+    private final long profileRevision;
-+
-+    /**
-+     * null 表示沿用客户端自动快照策略，false 表示旧 API 的显式意图。
-+     */
-+    private final Boolean reset;
-+
-+    public SPackPlayerAppearance(UUID target, long revision, PlayerAppearance appearance,
-+                                 long profileRevision, Boolean reset) {
-+        this.target = target;
-+        this.revision = revision;
-+        this.model = appearance.getModel();
-+        this.scale = appearance.getScale();
-+        this.variant = appearance.getVariant();
-+        this.profileId = appearance.getProfileId();
-+        this.packId = appearance.getPackId();
-+        this.slots = appearance.getSlots();
-+        this.legacyCostume = new LegacyCostume();
-+        this.profileRevision = profileRevision;
-+        this.reset = reset;
-+    }
-+
-+    /**
-+     * 旧版套装字段。旧时装功能已移除，这里始终发送空状态。
-+     */
-+    public static final class LegacyCostume {
-+
-+        private final String suit = null;
-+
-+        private final boolean suitHide = false;
-+
-+        private final Map<String, Object> slots = Map.of();
-+    }
-+}
-diff --git a/src/main/java/org/qiuhua/server/arcartx/network/packet/server/SPackSettings.java b/src/main/java/org/qiuhua/server/arcartx/network/packet/server/SPackSettings.java
-index 038328e..f1447cd 100644
---- a/src/main/java/org/qiuhua/server/arcartx/network/packet/server/SPackSettings.java
-+++ b/src/main/java/org/qiuhua/server/arcartx/network/packet/server/SPackSettings.java
-@@ -35,6 +35,7 @@ import org.qiuhua.server.arcartx.core.config.waypoint.WaypointData;
- import org.qiuhua.server.arcartx.core.config.waypoint.WaypointFolder;
- import org.qiuhua.server.arcartx.core.controller.ControllerRegistry;
- import org.qiuhua.server.arcartx.core.keybind.ArcartXKeyBindRegistry;
-+import org.qiuhua.server.arcartx.core.playerhost.PlayerHostProfiles;
- import org.qiuhua.server.arcartx.core.ui.ArcartXUIRegistry;
- import org.qiuhua.server.base.config.ConfigManager;
- 
-@@ -164,6 +165,18 @@ public class SPackSettings implements ServerPacket{
-     @SerializedName(value="model_link")
-     private final Map<String, ModelLinkData> modelLink = new HashMap<>();
- 
-+    /**
-+     * 玩家自定义宿主配置（服务端稀疏覆盖，客户端与模型 axmeta 合并）
-+     */
-+    @SerializedName(value="player_host_profiles")
-+    private final Map<String, Map<String, Object>> playerHostProfiles = PlayerHostProfiles.snapshotProfiles();
-+
-+    /**
-+     * 宿主配置修订号
-+     */
-+    @SerializedName(value="player_host_registry_revision")
-+    private final long playerHostRegistryRevision = PlayerHostProfiles.revision();
-+
-     /**
-      * 是否重载客户端资源
-      */
-diff --git "a/src/main/resources/arcartx/player_host/\347\244\272\344\276\213.yml" "b/src/main/resources/arcartx/player_host/\347\244\272\344\276\213.yml"
-new file mode 100644
-index 0000000..1fd8b19
---- /dev/null
-+++ "b/src/main/resources/arcartx/player_host/\347\244\272\344\276\213.yml"
-@@ -0,0 +1,50 @@
-+# 自定义玩家宿主示例配置
-+# 目录：arcartx/player_host
-+# 服务端配置只描述骨骼归属、附件定位器和时装槽位，模型与时装资源仍需放在客户端。
-+root:
-+  example_hero:
-+    schema: 1
-+    model: "player/example_hero"
-+    # 身体分部：不能写 OTHER，同一骨骼不能重复归属
-+    parts:
-+      HEAD: [skull, hair_base]
-+      BODY: [torso, arm_l, arm_r]
-+      LEGS: [leg_l, leg_r]
-+      FEET: [boot_l, boot_r]
-+    # 语义骨骼：只作为标识，头部视角需要模型动画使用 ax.head_pitch / ax.head_yaw
-+    semantic_bones:
-+      head: skull
-+      body: torso
-+      left_arm: arm_l
-+      right_arm: arm_r
-+      left_leg: leg_l
-+      right_leg: leg_r
-+    # 手持物与鞘翅锚点；整体 elytra 不能与 elytra_left/elytra_right 混用
-+    locators:
-+      left_hand:
-+        bone: arm_l
-+        locator: grip_l
-+      right_hand:
-+        bone: arm_r
-+        locator: grip_r
-+      elytra:
-+        bone: torso
-+        locator: wings
-+    # 动态时装槽位，最多 64 个；order 决定界面排序
-+    slots:
-+      hair:
-+        label: "头发"
-+        order: 10
-+        default_hide:
-+          bones: [hair_base]
-+      face:
-+        label: "脸"
-+        order: 20
-+      clothes:
-+        label: "衣服"
-+        order: 30
-+        default_hide:
-+          parts: [BODY]
-+      decoration:
-+        label: "装饰"
-+        order: 40
+ }

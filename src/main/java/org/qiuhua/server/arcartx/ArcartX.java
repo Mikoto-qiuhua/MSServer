@@ -51,6 +51,7 @@ public class ArcartX {
         ConfigManager.loadConfig("arcartx", "hologram_entity_heal_bar", new HologramEntityFolder());
         ConfigManager.loadConfig("arcartx", "hologram_location", new HologramLocationFolder());
         ConfigManager.loadConfig("arcartx", "waypoint", new WaypointFolder());
+        //玩家自定义宿主配置，目录 arcartx/player_host
         ConfigManager.loadConfig("arcartx", "player_host", new PlayerHostProfiles());
         new ArcartXListener();
         new NetWorkManager();

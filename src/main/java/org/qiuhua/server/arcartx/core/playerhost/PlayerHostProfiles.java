@@ -24,7 +24,14 @@ import java.util.Map;
  */
 public final class PlayerHostProfiles implements IConfig {
 
+    /**
+     * 宿主配置目录，相对服务器运行目录
+     */
     private static final String FOLDER = "arcartx/player_host";
+
+    /**
+     * 随插件分发的示例配置，目录不存在时自动释放
+     */
     private static final String SAMPLE = FOLDER + "/示例.yml";
 
     /**
@@ -37,24 +44,47 @@ public final class PlayerHostProfiles implements IConfig {
      */
     private static volatile long revision = 0L;
 
+    /**
+     * 获取当前宿主配置快照。
+     *
+     * @return 不可变的配置 ID 到原始配置映射
+     */
     public static Map<String, Map<String, Object>> snapshotProfiles() {
         return profiles;
     }
 
+    /**
+     * 获取当前配置修订号。
+     *
+     * @return 修订号，每次配置变化后自增
+     */
     public static long revision() {
         return revision;
     }
 
+    /**
+     * 获取指定宿主配置。
+     *
+     * @param id 配置 ID
+     * @return 原始配置映射，不存在时返回 null
+     */
     public static Map<String, Object> profile(String id) {
         return profiles.get(id);
     }
 
+    /**
+     * 重载配置，并同步所有已握手玩家的设置与外观。
+     */
     @Override
     public void reload() {
         load();
         syncPlayers();
     }
 
+    /**
+     * 从 arcartx/player_host 读取并校验所有宿主配置。
+     * 读取失败时保留上一份快照。
+     */
     @Override
     public void load() {
         Map<String, Map<String, Object>> next = new LinkedHashMap<>();
@@ -91,6 +121,11 @@ public final class PlayerHostProfiles implements IConfig {
         }
     }
 
+    /**
+     * 发布新快照；内容未变化时不递增修订号。
+     *
+     * @param next 新配置快照
+     */
     private static synchronized void publish(Map<String, Map<String, Object>> next) {
         if (next.equals(profiles)) {
             return;
@@ -119,6 +154,12 @@ public final class PlayerHostProfiles implements IConfig {
         }
     }
 
+    /**
+     * 将 YAML 配置段递归转换为普通 Map，便于发送给客户端和校验。
+     *
+     * @param section 配置段
+     * @return 普通 Map
+     */
     private static Map<String, Object> toMap(ConfigurationSection section) {
         Map<String, Object> result = new LinkedHashMap<>();
         for (String key : section.getKeys(false)) {

@@ -242,6 +242,7 @@ public class ArcartXPlayer extends ArcartXEntity{
      * @param modelID   宿主模型 ID，必须与客户端资源一致
      * @param profileID 服务端宿主配置 ID；只使用模型 axmeta 时填空字符串
      * @param scale     模型缩放
+     * @return true 表示外观已提交
      */
     public boolean setPlayerHost(String modelID, String profileID, double scale) {
         if (modelID == null || modelID.isBlank()) {
@@ -266,25 +267,59 @@ public class ArcartXPlayer extends ArcartXEntity{
                 .build(), true);
     }
 
+    /**
+     * 使用模型 axmeta 中的宿主配置设置自定义玩家宿主。
+     *
+     * @param modelID 宿主模型 ID
+     * @return true 表示外观已提交
+     */
     public boolean setPlayerHost(String modelID) {
         return setPlayerHost(modelID, "", 1.0);
     }
 
     /**
      * 穿戴宿主时装（mapped，同名骨绑定）。
+     *
+     * @param slotID  槽位 ID
+     * @param modelID 时装模型 ID
+     * @return true 表示外观已提交
      */
     public boolean equipCostume(String slotID, String modelID) {
         return equipCostume(slotID, modelID, new PlayerHostBinding(), null);
     }
 
+    /**
+     * 穿戴宿主时装，使用指定绑定方式。
+     *
+     * @param slotID  槽位 ID
+     * @param modelID 时装模型 ID
+     * @param binding 绑定方式
+     * @return true 表示外观已提交
+     */
     public boolean equipCostume(String slotID, String modelID, PlayerHostBinding binding) {
         return equipCostume(slotID, modelID, binding, null);
     }
 
+    /**
+     * 穿戴宿主时装，使用指定绑定方式和隐藏配置。
+     *
+     * @param slotID  槽位 ID
+     * @param modelID 时装模型 ID
+     * @param binding 绑定方式
+     * @param hide    穿戴后需要隐藏的宿主几何，可为空
+     * @return true 表示外观已提交
+     */
     public boolean equipCostume(String slotID, String modelID, PlayerHostBinding binding, PlayerHostHide hide) {
         return equipCostume(slotID, new PlayerHostCostume(modelID, binding, hide, null));
     }
 
+    /**
+     * 穿戴一个已构造好的宿主时装槽位。
+     *
+     * @param slotID  槽位 ID
+     * @param costume 时装数据
+     * @return true 表示外观已提交
+     */
     public boolean equipCostume(String slotID, PlayerHostCostume costume) {
         PlayerHostValidation.requireId(slotID);
         return commitAppearance(new PlayerAppearance.Builder(appearance)
@@ -294,6 +329,9 @@ public class ArcartXPlayer extends ArcartXEntity{
 
     /**
      * 移除指定宿主时装槽位。
+     *
+     * @param slotID 槽位 ID
+     * @return true 表示外观已提交
      */
     public boolean removeCostume(String slotID) {
         PlayerHostValidation.requireId(slotID);
@@ -307,6 +345,8 @@ public class ArcartXPlayer extends ArcartXEntity{
 
     /**
      * 清除所有宿主时装槽位。
+     *
+     * @return true 表示外观已提交
      */
     public boolean clearCostume() {
         if (appearance.getSlots().isEmpty()) {
@@ -319,6 +359,9 @@ public class ArcartXPlayer extends ArcartXEntity{
 
     /**
      * 在一次回调中批量修改外观，回调结束后统一提交与广播。
+     *
+     * @param updater 外观编辑器回调
+     * @return true 表示外观已提交
      */
     public boolean updateAppearance(Consumer<PlayerAppearance.Builder> updater) {
         PlayerAppearance.Builder builder = new PlayerAppearance.Builder(appearance);
@@ -328,6 +371,10 @@ public class ArcartXPlayer extends ArcartXEntity{
 
     /**
      * 提交外观：校验、事件、状态同步和广播。
+     *
+     * @param next  新外观快照
+     * @param reset 是否要求客户端重置模型本体
+     * @return true 表示外观已提交
      */
     public boolean commitAppearance(PlayerAppearance next, Boolean reset) {
         if (!next.getProfileId().isEmpty()) {
@@ -369,6 +416,11 @@ public class ArcartXPlayer extends ArcartXEntity{
         return true;
     }
 
+    /**
+     * 向自己与所有观察者广播当前外观。
+     *
+     * @param reset 是否要求客户端重置模型本体
+     */
     private void broadcastAppearance(Boolean reset) {
         sendAppearanceTo(rpgPlayer, reset);
         rpgPlayer.getViewers().forEach(viewer -> {
@@ -378,6 +430,11 @@ public class ArcartXPlayer extends ArcartXEntity{
         });
     }
 
+    /**
+     * 向指定观察者发送当前外观。
+     *
+     * @param target 观察者
+     */
     public void sendAppearanceTo(RPGPlayer target) {
         sendAppearanceTo(target, null);
     }
@@ -411,16 +468,30 @@ public class ArcartXPlayer extends ArcartXEntity{
         });
     }
 
+    /**
+     * 客户端是否支持自定义玩家宿主协议。
+     *
+     * @return true 表示可以向该客户端发送完整外观包
+     */
     public boolean supportsCustomPlayerHost() {
         return supportsCapability(PlayerHostValidation.CAP_CUSTOM_PLAYER_HOST);
     }
 
+    /**
+     * 客户端是否上报了指定能力。
+     *
+     * @param capability 能力名称
+     * @return true 表示客户端支持该能力
+     */
     public boolean supportsCapability(String capability) {
         return clientCapabilities.contains(capability);
     }
 
     /**
      * 保存客户端握手阶段上报的能力。
+     *
+     * @param capabilities     客户端能力列表
+     * @param minecraftVersion 客户端 Minecraft 版本
      */
     public void setClientCapabilities(Collection<String> capabilities, String minecraftVersion) {
         this.clientCapabilities = Set.copyOf(capabilities);
