@@ -77,7 +77,7 @@ public class EquipSlot extends AbstractSlotData {
      * 刷新整个装备列表 保留最后一个有效的数据
      */
     public void refreshState(){
-        String controllerId = PlayerConfig.defaultController;
+        String controllerId = PlayerConfig.model_controller;
         String animationPacketId = "";
         String normalAttackSkillId = "";
         var arcartXEntity = rpgPlayer.getArcartXEntity();

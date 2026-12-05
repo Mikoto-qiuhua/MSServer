@@ -124,8 +124,6 @@ public class ArcartXPlayer extends ArcartXEntity{
     @Getter
     private String clientMinecraftVersion = "";
 
-    @Getter
-    private PlayerModelVariant variant = PlayerModelVariant.DEFAULT_BBMODEL;
 
     @Getter
     private String animationPackId = "";
@@ -139,12 +137,6 @@ public class ArcartXPlayer extends ArcartXEntity{
     public ArcartXPlayer(RPGPlayer rpgPlayer){
         super(rpgPlayer);
         this.rpgPlayer = rpgPlayer;
-        if(!PlayerConfig.defaultModel.isEmpty()){
-            setModel(PlayerConfig.defaultModel, 1);
-            if(!PlayerConfig.defaultController.isEmpty()){
-                setController(PlayerConfig.defaultController);
-            }
-        }
     }
 
 
@@ -411,7 +403,6 @@ public class ArcartXPlayer extends ArcartXEntity{
         this.appearanceRevision++;
         this.playerModel = next.getModel();
         this.playerModelScale = next.getScale();
-        this.variant = PlayerModelVariant.valueOf(next.getVariant());
         this.animationPackId = next.getPackId();
         // 同步父类模型字段，保证 getModel()/碰撞箱等读取到最新值
         super.setModel(next.getModel());
@@ -509,7 +500,7 @@ public class ArcartXPlayer extends ArcartXEntity{
      * @param scale 缩放
      */
     public void setDefaultModel(double scale) {
-        PlayerVariantChangeEvent playerVariantChangeEvent = new PlayerVariantChangeEvent(rpgPlayer, PlayerModelVariant.DEFAULT_BBMODEL);
+        PlayerVariantChangeEvent playerVariantChangeEvent = new PlayerVariantChangeEvent(rpgPlayer, PlayerAppearance.VARIANT_DEFAULT);
         MinecraftServer.getGlobalEventHandler().call(playerVariantChangeEvent);
         if(playerVariantChangeEvent.isCancelled()) return;
 
@@ -527,35 +518,6 @@ public class ArcartXPlayer extends ArcartXEntity{
      */
     public void setDefaultModel() {
         setDefaultModel(1.0);
-    }
-
-    /**
-     * 设置为自定义模型
-     *
-     * @param modelID 模型 ID
-     * @param scale   缩放
-     */
-    public void setCustomModel(String modelID, double scale) {
-        PlayerVariantChangeEvent playerVariantChangeEvent = new PlayerVariantChangeEvent(rpgPlayer, PlayerModelVariant.CUSTOM_BBMODEL);
-        MinecraftServer.getGlobalEventHandler().call(playerVariantChangeEvent);
-        if(playerVariantChangeEvent.isCancelled()) return;
-
-        commitAppearance(new PlayerAppearance.Builder(appearance)
-                .model(modelID)
-                .scale(scale)
-                .variant(PlayerAppearance.VARIANT_CUSTOM)
-                .profileId("")
-                .clearSlots()
-                .build(), true);
-    }
-
-    /**
-     * 设置为自定义模型，缩放 1.0
-     *
-     * @param modelID 模型 ID
-     */
-    public void setCustomModel( String modelID) {
-        setCustomModel(modelID, 1.0);
     }
 
     /**

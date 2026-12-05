@@ -36,12 +36,17 @@ public class PlayerConfig implements IConfig {
     /**
      * 玩家默认使用的模型
      */
-    public static String defaultModel = "";
+    public static String model_id = "";
 
     /**
      * 玩家默认使用的控制器
      */
-    public static String defaultController = "";
+    public static String model_controller = "";
+
+    /**
+     * 玩家默认使用的宿主配置
+     */
+    public static String model_playerHostId = "";
 
     /**
      * 当玩家装备技能后 技能的惩罚冷却时间 (秒)
@@ -69,8 +74,9 @@ public class PlayerConfig implements IConfig {
         mainLevel = config.getString("MainLevel", "");
         magicAttributeKey = config.getString("MagicAttributeKey", "魔力值");
         magicRestoreAttributeKey = config.getString("MagicRestoreAttributeKey", "魔力恢复");
-        defaultModel = config.getString("DefaultModel", "");
-        defaultController = config.getString("DefaultController", "");
+        model_id = config.getString("Model.modelId", "");
+        model_controller = config.getString("Model.controller", "");
+        model_playerHostId = config.getString("Model.playerHostId", "");
         skillSlotCoolDown = config.getInt("SkillSlotCoolDown", 10);
 
         //读取槽位

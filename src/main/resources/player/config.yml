@@ -4,13 +4,17 @@ MainLevel: 示例等级
 MagicAttributeKey: "魔力值"
 #魔力恢复的属性Key
 MagicRestoreAttributeKey: "魔力恢复"
-#使用的默认模型
-#这里有一点说明
-#默认模型中建议只包含基础的动作 不要添加一些技能动作啥的
-#技能动作建议使用动作包增加 配合武器类自动切换动作包实现专属动作
-DefaultModel: "player/default_model"
-#默认使用的控制器 只有设置了默认模型才会使用这个
-DefaultController: "玩家基础控制器"
+Model:
+  #默认模型
+  #设置__default_player__则使用ax默认提供的模型
+  modelId: "__default_player__"
+  #宿主配置 为空则不启用
+  playerHostId: ""
+  #默认控制器
+  controller: "玩家基础控制器"
+#当玩家装备技能后 技能的惩罚冷却时间 (秒)
+#如果技能本身冷却超过这个时间则不触发
+SkillSlotCoolDown: "10"
 
 Slots:
   #槽位id

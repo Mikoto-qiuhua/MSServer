@@ -13,11 +13,9 @@ import net.minestom.server.inventory.PlayerInventory;
 import net.minestom.server.inventory.click.Click;
 import net.minestom.server.item.ItemStack;
 import org.qiuhua.server.arcartx.core.config.camera.CameraSetting;
+import org.qiuhua.server.arcartx.core.entity.data.ArcartXPlayer;
 import org.qiuhua.server.arcartx.core.ui.adapter.ArcartXUI;
-import org.qiuhua.server.arcartx.event.client.ClientMenuCloseEvent;
-import org.qiuhua.server.arcartx.event.client.ClientMenuOpenEvent;
-import org.qiuhua.server.arcartx.event.client.ClientMouseClickEvent;
-import org.qiuhua.server.arcartx.event.client.ClientSimpleKeyPressEvent;
+import org.qiuhua.server.arcartx.event.client.*;
 import org.qiuhua.server.base.config.ConfigManager;
 import org.qiuhua.server.base.listener.AbstractListener;
 import org.qiuhua.server.base.listener.EventListener;
@@ -26,6 +24,7 @@ import org.qiuhua.server.module.database.event.DataLoadCompleteEvent;
 import org.qiuhua.server.module.itemlib.ItemManager;
 import org.qiuhua.server.module.login.event.LoginSuccessfulEvent;
 import org.qiuhua.server.module.player.RPGPlayer;
+import org.qiuhua.server.module.player.config.PlayerConfig;
 import org.qiuhua.server.module.player.event.PlayerMagicEvent;
 import org.qiuhua.server.module.player.ui.PlayerMainHUD;
 import org.qiuhua.server.module.player.event.PlayerJumpEvent;
@@ -41,6 +40,23 @@ import java.util.Set;
 
 public class PlayerListener extends AbstractListener {
 
+
+    /**
+     * 在客户端加载结束后 给玩家添加模型
+     * @param event
+     */
+    @EventListener(priority = EventPriority.MONITOR)
+    public void onClientInitializedEndEvent(ClientInitializedEvent.End event){
+        RPGPlayer rpgPlayer = event.getPlayer();
+        ArcartXPlayer arcartXPlayer = rpgPlayer.getArcartXEntity();
+        if(PlayerConfig.model_id.isEmpty()) return;
+        if(PlayerConfig.model_playerHostId.isEmpty()){
+            arcartXPlayer.setModel(PlayerConfig.model_id);
+        }else {
+            arcartXPlayer.setPlayerHost(PlayerConfig.model_id, PlayerConfig.model_playerHostId, 1);
+        }
+        arcartXPlayer.setController(PlayerConfig.model_controller);
+    }
 
     /**
      * 监听客户端左键释放玩家的基础攻击

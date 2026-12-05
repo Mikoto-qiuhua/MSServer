@@ -29,7 +29,7 @@ public class PlayerHostProfiles implements IConfig {
 
 
 
-    public static Map<String, Map<String, Object>> profiles = Collections.emptyMap();
+    public static Map<String, Map<String, Object>> profiles = new LinkedHashMap<>();
 
     /**
      * 配置修订号，客户端用它判断宿主配置是否过期。
@@ -76,7 +76,11 @@ public class PlayerHostProfiles implements IConfig {
 
             for(String id : root.getKeys(false)){
                 ConfigurationSection section = root.getConfigurationSection(id);
-                profiles.put(id, PlayerHostValidation.validateProfile(id, section.toMap()));
+                try {
+                    profiles.put(id, PlayerHostValidation.validateProfile(id, section.toMap()));
+                } catch (IllegalArgumentException e) {
+                    MSLogger.error("文件 {} 配置错误", e, entry.getKey());
+                }
             }
         }
         revision++;

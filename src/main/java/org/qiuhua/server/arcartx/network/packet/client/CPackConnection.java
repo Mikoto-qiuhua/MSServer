@@ -71,12 +71,6 @@ public class CPackConnection implements ClientPacket {
     private static final int MAX_RESOURCE_ENTRIES = 100000;
 
     /**
-     * Minecraft 版本格式，例如 1.21.11
-     */
-    private static final Pattern MINECRAFT_RELEASE = Pattern.compile("[0-9]{1,3}(\\.[0-9]{1,3}){1,2}");
-
-
-    /**
      * 处理数据包的核心方法
      * 1. 获取玩家实体
      * 2. 验证消息长度和条目数限制
@@ -127,11 +121,13 @@ public class CPackConnection implements ClientPacket {
         }
 
         //保存客户端能力，供外观广播按观察者分流
-        String version = this.minecraftVersion != null && MINECRAFT_RELEASE.matcher(this.minecraftVersion).matches() ? this.minecraftVersion : "";
+        String version = this.minecraftVersion;
         arcartXPlayer.setClientCapabilities(supported, version);
 
         //发送资源更新或通知资源已加载
         sendOrUpdate(rpgPlayer);
+
+        MSLogger.debug(rpgPlayer,"客户端玩家 {} 能力={} 版本={}", rpgPlayer.getUsername(), supported, version);
     }
 
 
