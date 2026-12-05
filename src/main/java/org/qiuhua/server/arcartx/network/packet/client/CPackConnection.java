@@ -5,6 +5,7 @@ import lombok.Getter;
 import lombok.Setter;
 import org.qiuhua.server.arcartx.core.config.Setting;
 import org.qiuhua.server.arcartx.core.entity.data.ArcartXPlayer;
+import org.qiuhua.server.arcartx.core.playerhost.PlayerHostValidation;
 import org.qiuhua.server.arcartx.network.encryptor.AESEncryptor;
 import org.qiuhua.server.arcartx.network.encryptor.Base64Encryptor;
 import org.qiuhua.server.arcartx.network.encryptor.DHEncryptor;
@@ -40,6 +41,20 @@ public class CPackConnection implements ClientPacket {
     private Map<String, String> resource = new HashMap<>();
 
     /**
+     * 客户端上报的能力列表（自定义玩家宿主、render_roots 等）
+     */
+    @SerializedName(value="capabilities")
+    @Setter @Getter
+    private List<String> capabilities = new ArrayList<>();
+
+    /**
+     * 客户端 Minecraft 版本
+     */
+    @SerializedName(value="minecraftVersion")
+    @Setter @Getter
+    private String minecraftVersion;
+
+    /**
      * 最大密钥长度
      */
     private static final int MAX_KEY_LENGTH = 8192;
@@ -53,6 +68,12 @@ public class CPackConnection implements ClientPacket {
      * resource最大条目
      */
     private static final int MAX_RESOURCE_ENTRIES = 100000;
+
+    /**
+     * Minecraft 版本格式，例如 1.21.11
+     */
+    private static final java.util.regex.Pattern MINECRAFT_RELEASE =
+            java.util.regex.Pattern.compile("[0-9]{1,3}(\\.[0-9]{1,3}){1,2}");
 
     /**
      * 处理数据包的核心方法
@@ -82,6 +103,12 @@ public class CPackConnection implements ClientPacket {
             return;
         }
 
+        //解析并校验客户端能力列表，畸形握手包直接丢弃
+        Set<String> supported = PlayerHostValidation.parseCapabilities(this.capabilities);
+        if(supported == null){
+            return;
+        }
+
         //根据本地密钥和客户端消息生成共享密钥（DH密钥交换）
         SecretKey secretKey = createSecretKey(arcartXPlayer.getKey());
 
@@ -97,6 +124,11 @@ public class CPackConnection implements ClientPacket {
         if(!checkCrc64(rpgPlayer, clientCrcList)){
             return;
         }
+
+        //保存客户端能力，供外观广播按观察者分流
+        String version = this.minecraftVersion != null && MINECRAFT_RELEASE.matcher(this.minecraftVersion).matches()
+                ? this.minecraftVersion : "";
+        arcartXPlayer.setClientCapabilities(supported, version);
 
         //发送资源更新或通知资源已加载
         sendOrUpdate(rpgPlayer);

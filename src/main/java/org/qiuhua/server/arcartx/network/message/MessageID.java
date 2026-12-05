@@ -194,14 +194,14 @@ public interface MessageID {
         FIRST_PERSON_ANIMATION(63),
         /** 飞行状态 */
         FLYING_STATE(64),
-        /** 装扮 */
-        COSTUME(65),
         /** 变体 */
         PLAYER_VARIANT(66),
         /** 动画包 */
         ANIMATION_PACK(67),
         /** 单张聊天卡片模板注册/重载/注销 */
-        CHAT_CARD_CONFIG(68);
+        CHAT_CARD_CONFIG(68),
+        /** 玩家完整外观（自定义玩家宿主） */
+        PLAYER_APPEARANCE(69);
         private final int id;
 
         Server(int id) {
