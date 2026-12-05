@@ -1,0 +1,84 @@
+# 自定义玩家宿主配置
+# 模型：default_model.bbmodel
+# 放置位置：服务器运行目录/arcartx/player_host/default_model.yml
+# 服务端配置优先于模型 axmeta；未填写的字段保留 axmeta，映射按键合并。
+root:
+  default_model:
+    schema: 1
+
+    # 必须与客户端模型 ID 完全一致。
+    # 如果文件在 ArcartX/resource/model/player/default_model.bbmodel，填 player/default_model；
+    # 如果直接在 ArcartX/resource/model/default_model.bbmodel，改成 default_model。
+    model: "player/default_model"
+
+    # 骨骼归属：只写各部位的根骨，未单独分类的子骨会自动继承。
+    # HEAD  -> AllHead，包含 Head、Hair
+    # BODY  -> UpBody，包含 Body、双臂、袖子、前臂、手部空骨
+    # LEGS  -> Leg，包含 LeftLeg、RightLeg
+    # FEET  -> 小腿，当前模型没有独立脚骨，用 ForeLeg 代替
+    parts:
+      HEAD: [AllHead]
+      BODY: [UpBody]
+      LEGS: [Leg]
+      FEET: [LeftForeLeg, RightForeLeg]
+
+    # 语义骨骼：动画事件的部位名称对应的实际骨骼。
+    # 你的 walk 动画头部旋转在 AllHead 上，所以 head 用 AllHead。
+    # 上身整体旋转在 UpBody 上，所以 body 用 UpBody；若只希望躯干单独旋转，可改成 Body。
+    semantic_bones:
+      head: AllHead
+      body: UpBody
+      left_arm: LeftArm
+      right_arm: RightArm
+      left_leg: LeftLeg
+      right_leg: RightLeg
+
+    # 模型已有唯一的 left_hand / right_hand 标准定位器，可以省略 locators。
+    # 如果需要显式指定，取消下面注释：
+    # locators:
+    #   left_hand:
+    #     bone: LeftHand
+    #     locator: left_hand
+    #   right_hand:
+    #     bone: RightHand
+    #     locator: right_hand
+
+    # 槽位按 order 从小到大渲染；相同 order 再按槽位 ID 排序。
+    slots:
+      hair:
+        label: 头发
+        order: 10
+        default_hide:
+          bones: [Hair]
+
+      face:
+        label: 脸
+        order: 20
+        default_hide:
+          parts: []
+          bones: []
+
+      clothes:
+        label: 衣服
+        order: 30
+        default_hide:
+          parts: [BODY]
+
+      pants:
+        label: 裤子
+        order: 40
+        default_hide:
+          parts: [LEGS, FEET]
+
+      shoes:
+        label: 鞋子
+        order: 50
+        default_hide:
+          parts: [FEET]
+
+      decoration:
+        label: 装饰
+        order: 60
+        default_hide:
+          parts: []
+          bones: []
