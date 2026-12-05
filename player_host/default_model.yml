@@ -14,12 +14,12 @@ root:
     # 骨骼归属：只写各部位的根骨，未单独分类的子骨会自动继承。
     # HEAD  -> AllHead，包含 Head、Hair
     # BODY  -> UpBody，包含 Body、双臂、袖子、前臂、手部空骨
-    # LEGS  -> Leg，包含 LeftLeg、RightLeg
+    # LEGS  -> 直接列 LeftLeg、RightLeg，避免依赖空的 Leg 包装组
     # FEET  -> 小腿，当前模型没有独立脚骨，用 ForeLeg 代替
     parts:
       HEAD: [AllHead]
       BODY: [UpBody]
-      LEGS: [Leg]
+      LEGS: [LeftLeg, RightLeg]
       FEET: [LeftForeLeg, RightForeLeg]
 
     # 语义骨骼：动画事件的部位名称对应的实际骨骼。
