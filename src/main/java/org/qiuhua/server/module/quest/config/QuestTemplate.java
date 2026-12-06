@@ -163,6 +163,7 @@ public class QuestTemplate {
      * @return
      */
     public boolean isAccept(RPGPlayer rpgPlayer){
+        if(!rpgPlayer.isDataLoadingComplete()) return false;
         //获取任务记录
         QuestRecord questRecord = rpgPlayer.getQuestRecordMap().get(questTemplateId);
 

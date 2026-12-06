@@ -135,6 +135,7 @@ public abstract class AbstractObjectiveCountable<E extends Event>{
      * @param event 触发目标的事件
      */
     protected void handlePlayerQuests(RPGPlayer player, E event) {
+        if(!player.isDataLoadingComplete()) return;
         player.getQuestMap().values().forEach(quest -> {
             if(quest.getStatus() != Quest.Status.ACTIVE) return;
             if(quest.getQuestTemplate() == null) return;

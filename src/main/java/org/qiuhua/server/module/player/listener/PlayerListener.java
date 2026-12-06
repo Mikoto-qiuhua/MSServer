@@ -25,21 +25,20 @@ import org.qiuhua.server.module.itemlib.ItemManager;
 import org.qiuhua.server.module.login.event.LoginSuccessfulEvent;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.module.player.config.PlayerConfig;
-import org.qiuhua.server.module.player.event.PlayerMagicEvent;
-import org.qiuhua.server.module.player.ui.PlayerMainHUD;
 import org.qiuhua.server.module.player.event.PlayerJumpEvent;
 import org.qiuhua.server.module.skill.SkillManager;
 import org.qiuhua.server.module.skill.event.CastSkillEvent;
-import org.qiuhua.server.module.skill.skills.SkillGroup;
-import org.qiuhua.server.utils.TimeUtils;
-import org.qiuhua.server.utils.logger.MSLogger;
-
-import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 
 public class PlayerListener extends AbstractListener {
 
+    /** 会话结束时取消待执行的资产事务。 */
+    @EventListener(priority = EventPriority.LOWEST)
+    public void onPlayerDisconnectEvent(PlayerDisconnectEvent event) {
+        if (event.getPlayer() instanceof RPGPlayer rpgPlayer) {
+            rpgPlayer.getAssetTransactionQueue().cancelOnDisconnect();
+        }
+    }
 
     /**
      * 在客户端加载结束后 给玩家添加模型
@@ -93,8 +92,6 @@ public class PlayerListener extends AbstractListener {
 //        );
 //        rpgPlayer.addEffect(potion);
 
-        rpgPlayer.refreshSlotLocks();
-        rpgPlayer.refreshMappedInventorySlots();
     }
 
     /**
@@ -134,21 +131,21 @@ public class PlayerListener extends AbstractListener {
     public void onPlayerGameModeChangeEvent(PlayerGameModeChangeEvent event){
         RPGPlayer rpgPlayer = (RPGPlayer) event.getPlayer();
         rpgPlayer.scheduleNextTick(entity -> {
-            rpgPlayer.refreshMappedInventorySlots();
+            if(rpgPlayer.isDataLoadingComplete()) rpgPlayer.refreshMappedInventorySlots();
         });
         CameraSetting cameraSetting = (CameraSetting) ConfigManager.getAllConfig().get("arcartx:camera_setting");
         rpgPlayer.getArcartXEntity().setViewLockMode(event.getNewGameMode() != GameMode.CREATIVE ? cameraSetting.getForce() : 0);
     }
 
     /**
-     * 禁止交互的槽位
+     * 加载完成后才允许背包交互，并保留映射槽位的限制。
      * @param event
      */
     @EventListener(priority = EventPriority.LOWEST)
     public void onInventoryPreClickEvent(InventoryPreClickEvent event){
+        RPGPlayer rpgPlayer = (RPGPlayer) event.getPlayer();
         AbstractInventory abstractInventory = event.getInventory();
         if(!(abstractInventory instanceof PlayerInventory)) return;
-        RPGPlayer rpgPlayer = (RPGPlayer) event.getPlayer();
         if(rpgPlayer.getGameMode() == GameMode.CREATIVE) return;
         Set<Integer> disabledSlots = rpgPlayer.getMappedInventorySlots();
         int slot = event.getSlot();

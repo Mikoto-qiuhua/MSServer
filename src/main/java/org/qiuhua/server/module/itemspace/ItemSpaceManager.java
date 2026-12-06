@@ -7,6 +7,7 @@ import org.qiuhua.server.base.config.ConfigManager;
 
 
 import org.qiuhua.server.module.database.DatabaseManager;
+import org.qiuhua.server.module.itemlib.ItemManager;
 import org.qiuhua.server.module.itemspace.command.ItemSpaceCommand;
 import org.qiuhua.server.module.itemspace.config.ItemSpaceConfigData;
 import org.qiuhua.server.module.itemspace.config.ItemSpaceFileConfig;
@@ -15,8 +16,11 @@ import org.qiuhua.server.module.itemspace.event.ItemSpacePutItemEvent;
 import org.qiuhua.server.module.itemspace.event.ItemSpaceTakeItemEvent;
 import org.qiuhua.server.module.itemspace.ui.ItemSpaceMainUi;
 import org.qiuhua.server.module.player.RPGPlayer;
+import org.qiuhua.server.utils.ItemUtils;
 import org.qiuhua.server.utils.logger.MSLogger;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 public class ItemSpaceManager {
@@ -37,8 +41,8 @@ public class ItemSpaceManager {
      * @return
      */
     public static boolean createItemSpace(RPGPlayer rpgPlayer, String itemSpaceId){
-        //玩家没登入前不能执行
-        if(!rpgPlayer.getLoginData().isLoginSuccessful()) return false;
+        //玩家登入且数据加载完成后才能执行
+        if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return false;
 
         ItemSpaceConfigData itemSpaceConfigData = ItemSpaceFileConfig.allItemSpaceConfig.get(itemSpaceId);
         if(itemSpaceConfigData == null) return false;
@@ -58,8 +62,8 @@ public class ItemSpaceManager {
      */
     @Nullable
     public static Integer putItem(RPGPlayer rpgPlayer, UUID itemSpaceUUID, ItemStack itemStack, int amount){
-        //玩家没登入前不能执行
-        if(!rpgPlayer.getLoginData().isLoginSuccessful()) return null;
+        //玩家登入且数据加载完成后才能执行
+        if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return null;
 
         ItemSpaceData itemSpaceData = rpgPlayer.getItemSpaceMap().get(itemSpaceUUID);
         if(itemSpaceData == null) return null;
@@ -84,8 +88,8 @@ public class ItemSpaceManager {
      * @return
      */
     public static boolean putItem(RPGPlayer rpgPlayer, UUID itemSpaceUUID, int slotId, ItemStack itemStack, int amount){
-        //玩家没登入前不能执行
-        if(!rpgPlayer.getLoginData().isLoginSuccessful()) return false;
+        //玩家登入且数据加载完成后才能执行
+        if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return false;
 
         ItemSpaceData itemSpaceData = rpgPlayer.getItemSpaceMap().get(itemSpaceUUID);
         if(itemSpaceData == null) return false;
@@ -108,8 +112,8 @@ public class ItemSpaceManager {
      * @return
      */
     public static ItemStack takeItem(RPGPlayer rpgPlayer, UUID itemSpaceUUID, int slotId, int amount){
-        //玩家没登入前不能执行
-        if(!rpgPlayer.getLoginData().isLoginSuccessful()) return ItemStack.AIR;
+        //玩家登入且数据加载完成后才能执行
+        if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return ItemStack.AIR;
 
         ItemSpaceData itemSpaceData = rpgPlayer.getItemSpaceMap().get(itemSpaceUUID);
         if(itemSpaceData == null) return ItemStack.AIR;
@@ -120,7 +124,79 @@ public class ItemSpaceManager {
         return itemSpaceData.takeItem(itemSpaceTakeItemEvent.getSlotId(), itemSpaceTakeItemEvent.getAmount());
     }
 
+    /**
+     * 查询其所有仓库中指定物品的总数量和槽位明细。
+     *
+     * @param rpgPlayer 所查询的玩家
+     * @param itemId 物品库 ID
+     * @return 数量快照。玩家未登录、ID 为空或没有匹配物品时，总数为 0 且明细为空
+     */
+    public static ItemAmountDetails findItemAmounts(RPGPlayer rpgPlayer, String itemId) {
+        if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete() || itemId == null || itemId.isEmpty()){
+            return new ItemAmountDetails(0, List.of());
+        }
+        return findItemAmounts(itemId, rpgPlayer.getItemSpaceMap().values().stream().toList());
+    }
 
+
+    public static ItemAmountDetails findItemAmounts(String itemId, List<ItemSpaceData> itemSpaceDataList){
+        List<ItemSlotAmount> slots = new ArrayList<>();
+        long totalAmount = 0;
+        for (ItemSpaceData itemSpaceData : itemSpaceDataList) {
+            //空间查找物品数量
+            for(ItemSlotAmount itemSlotAmount : itemSpaceData.findItemAmounts(itemId)){
+                slots.add(itemSlotAmount);
+                totalAmount += itemSlotAmount.amount;
+            }
+        }
+        return new ItemAmountDetails(totalAmount, slots);
+    }
+
+    /**
+     * 在玩家所属 tick 按物品库 ID 从其所有仓库扣除指定数量的物品。
+     * 库存充足时按匹配的槽位扣减，库存不足时保留原有库存。
+     *
+     * @param rpgPlayer 仓库所属玩家
+     * @param itemId 物品库 ID
+     * @param amount 要扣除的正数数量
+     * @return 足额扣除时返回 true，玩家未登录、参数无效或库存不足时返回 false
+     */
+    public static boolean deductItem(RPGPlayer rpgPlayer, String itemId, long amount) {
+        if (amount <= 0) return false;
+        ItemAmountDetails details = findItemAmounts(rpgPlayer, itemId);
+        if (details.totalAmount() < amount) return false;
+        long remaining = amount;
+        for (ItemSlotAmount slot : details.slots()) {
+            if (slot.amount() <= 0) continue;
+            int deducted = (int) Math.min(remaining, slot.amount());
+            slot.itemSpaceData().deductItem(slot.slotId(), deducted);
+            remaining -= deducted;
+            if (remaining == 0) break;
+        }
+        return true;
+    }
+
+
+    /**
+     * @param totalAmount 所有匹配槽位的物品总数
+     * @param slots 匹配槽位的明细列表
+     */
+    public record ItemAmountDetails(long totalAmount, List<ItemSlotAmount> slots) {
+    }
+
+    /**
+     * @param itemSpaceData 空间对象
+     * @param slotId 空间槽位 ID
+     * @param amount 此槽位的实际堆叠数量
+     */
+    public record ItemSlotAmount(ItemSpaceData itemSpaceData, int slotId, int amount) {
+    }
+
+
+    
+    
+    
+    
     /**
      * 切换自动拾取
      * @param rpgPlayer
@@ -128,8 +204,8 @@ public class ItemSpaceManager {
      * @return
      */
     public static boolean switchAutoPickup(RPGPlayer rpgPlayer, UUID itemSpaceUUID){
-        //玩家没登入前不能执行
-        if(!rpgPlayer.getLoginData().isLoginSuccessful()) return false;
+        //玩家登入且数据加载完成后才能执行
+        if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return false;
 
         ItemSpaceData itemSpaceData = rpgPlayer.getItemSpaceMap().get(itemSpaceUUID);
         if(itemSpaceData == null) return false;
@@ -148,8 +224,8 @@ public class ItemSpaceManager {
      * @return
      */
     public static boolean switchItemCondition(RPGPlayer rpgPlayer, UUID itemSpaceUUID, String conditionId){
-        //玩家没登入前不能执行
-        if(!rpgPlayer.getLoginData().isLoginSuccessful()) return false;
+        //玩家登入且数据加载完成后才能执行
+        if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return false;
 
         ItemSpaceData itemSpaceData = rpgPlayer.getItemSpaceMap().get(itemSpaceUUID);
         if(itemSpaceData == null) return false;

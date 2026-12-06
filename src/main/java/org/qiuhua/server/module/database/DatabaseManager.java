@@ -199,6 +199,8 @@ public class DatabaseManager {
             }
         }, SchedulerManager.getAsyncExecutor()).thenRun(() -> {
             player.scheduler().scheduleNextTick(() -> {
+                if(!player.isOnline()) return;
+                player.setDataLoadingComplete(true);
                 MinecraftServer.getGlobalEventHandler().call(new DataLoadCompleteEvent(player));
             });
         });

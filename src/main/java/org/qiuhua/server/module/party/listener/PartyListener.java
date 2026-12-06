@@ -4,8 +4,8 @@ import net.minestom.server.event.player.PlayerDisconnectEvent;
 import org.qiuhua.server.base.listener.AbstractListener;
 import org.qiuhua.server.base.listener.EventListener;
 import org.qiuhua.server.base.listener.EventPriority;
+import org.qiuhua.server.module.database.event.DataLoadCompleteEvent;
 import org.qiuhua.server.module.dungeon.DungeonState;
-import org.qiuhua.server.module.login.event.LoginSuccessfulEvent;
 import org.qiuhua.server.module.party.PartyData;
 import org.qiuhua.server.module.party.event.PartyPreEvent;
 import org.qiuhua.server.module.player.RPGPlayer;
@@ -51,12 +51,12 @@ public class PartyListener extends AbstractListener {
     }
 
     /**
-     * 玩家登入成功
+     * 玩家数据加载完成
      * 尝试恢复之前的队伍数据
      * @param event
      */
     @EventListener(priority = EventPriority.HIGHEST)
-    private void onLoginSuccessfulEvent(LoginSuccessfulEvent event){
+    private void onDataLoadCompleteEvent(DataLoadCompleteEvent event){
         RPGPlayer rpgPlayer = event.getPlayer();
         UUID uuid = rpgPlayer.getUuid();
         if(playerPartyCache.containsKey(uuid)){

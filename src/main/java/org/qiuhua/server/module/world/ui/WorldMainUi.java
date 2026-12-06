@@ -74,8 +74,8 @@ public class WorldMainUi implements IConfig {
             if(data.isEmpty()) return;
             MSLogger.debug("{} 收到包 {} | {}", UI_ID, identifier, data);
             if(player instanceof RPGPlayer rpgPlayer){
-                //玩家没登入前不能执行
-                if(!rpgPlayer.getLoginData().isLoginSuccessful()) return;
+                //玩家登入且数据加载完成后才能执行
+                if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return;
                 //只有管理员可以执行操作
                 if(!rpgPlayer.isAdmin()) return;
                 switch (identifier){

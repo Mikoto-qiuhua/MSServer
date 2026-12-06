@@ -16,11 +16,11 @@ import org.qiuhua.server.arcartx.core.ui.adapter.CallBackType;
 import org.qiuhua.server.base.config.IConfig;
 import org.qiuhua.server.base.dungeon.AbstractDungeonTheme;
 import org.qiuhua.server.base.listener.EventListenerRegistry;
+import org.qiuhua.server.module.database.event.DataLoadCompleteEvent;
 import org.qiuhua.server.module.dungeon.DungeonManager;
 import org.qiuhua.server.module.dungeon.config.DungeonConfig;
 import org.qiuhua.server.module.dungeon.config.DungeonMessageConfig;
 import org.qiuhua.server.module.dungeon.theme.DungeonDepthInfoTemplate;
-import org.qiuhua.server.module.login.event.LoginSuccessfulEvent;
 import org.qiuhua.server.module.party.PartyData;
 import org.qiuhua.server.module.party.config.PartyConfig;
 import org.qiuhua.server.module.party.event.PartyPostEvent;
@@ -85,8 +85,8 @@ public class DungeonMainUi implements IConfig {
             uiDataCache.removeViewPlayer(rpgPlayer);
             uiDataCache.forEachPlayer(DungeonMainUi::sendPartyInfoPacket);
         });
-        //玩家进入服务器 要给派对内打开了界面的玩家更新界面
-        EventListenerRegistry.MONITOR.addListener(LoginSuccessfulEvent.class, event -> {
+        //玩家数据加载完成后，为派对内打开了界面的玩家更新界面。
+        EventListenerRegistry.MONITOR.addListener(DataLoadCompleteEvent.class, event -> {
             RPGPlayer rpgPlayer = event.getPlayer();
             PartyData partyData = rpgPlayer.getPartyData();
             if(partyData == null) return;
@@ -148,8 +148,8 @@ public class DungeonMainUi implements IConfig {
             if(data.isEmpty()) return;
             MSLogger.debug("{} 收到包 {} | {}", UI_ID, identifier, data);
             if(player instanceof RPGPlayer rpgPlayer){
-                //玩家没登入前不能执行
-                if(!rpgPlayer.getLoginData().isLoginSuccessful()) return;
+                //玩家登入且数据加载完成后才能执行
+                if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return;
 
                 if(identifier.equals("createParty")){
                     //如果玩家有派对就结束
@@ -208,6 +208,7 @@ public class DungeonMainUi implements IConfig {
                             String themeId = uiDataCache.themeId;
                             Integer depth = uiDataCache.depth;
                             if(themeId == null || depth == null) return;
+                            if(partyData.getPlayer().stream().anyMatch(p -> p.isOnline() && !p.isDataLoadingComplete())) return;
                             //关掉玩家现在的全部界面
                             partyData.getPlayer().forEach(p -> {
                                 ArcartXUI a = p.getArcartXUI();
@@ -271,6 +272,7 @@ public class DungeonMainUi implements IConfig {
      * @param rpgPlayer
      */
     public static void open(RPGPlayer rpgPlayer){
+        if(!rpgPlayer.isDataLoadingComplete()) return;
         arcartXUI.open(rpgPlayer, ()->{
             sendPartyInfoPacket(rpgPlayer);
             UIDataCache uiDataCache = getViewUiData(rpgPlayer);

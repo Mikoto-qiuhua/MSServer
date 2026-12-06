@@ -22,8 +22,8 @@ public class NPCListener extends AbstractListener {
         //不是主手交互就取消
         if(event.getHand() != PlayerHand.MAIN) return;
         RPGPlayer rpgPlayer = (RPGPlayer) event.getPlayer();
-        //玩家没登入前不能执行
-        if(!rpgPlayer.getLoginData().isLoginSuccessful()) return;
+        //玩家登入且数据加载完成后才能执行
+        if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return;
         if(event.getTarget() instanceof NPCEntity npcEntity){
             NPCInteractEvent npcInteractEvent = new NPCInteractEvent(rpgPlayer, npcEntity);
             MinecraftServer.getGlobalEventHandler().call(npcInteractEvent);

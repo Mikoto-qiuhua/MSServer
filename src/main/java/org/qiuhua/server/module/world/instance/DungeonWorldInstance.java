@@ -300,6 +300,7 @@ public class DungeonWorldInstance extends AbstractWorldInstance {
                 MSLogger.debug(rpgPlayer, "领取地牢 {} 奖励失败,玩家不在线", dungeonTheme.getThemeId());
                 return;
             }
+            if(!rpgPlayer.isDataLoadingComplete()) return;
 
             DungeonThemePlayerData dungeonThemePlayerData = rpgPlayer.getDungeonThemeDataMap().get(dungeonTheme.getThemeId());
             //有通关次数的情况

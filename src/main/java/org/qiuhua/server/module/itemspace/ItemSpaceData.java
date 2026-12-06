@@ -6,6 +6,7 @@ import net.minestom.server.MinecraftServer;
 import net.minestom.server.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 import org.qiuhua.server.Main;
+import org.qiuhua.server.module.itemlib.ItemManager;
 import org.qiuhua.server.module.itemlib.ItemSerializer;
 import org.qiuhua.server.module.itemspace.config.ItemSpaceConfigData;
 import org.qiuhua.server.module.itemspace.config.ItemSpaceFileConfig;
@@ -163,26 +164,28 @@ public class ItemSpaceData {
         ItemPile itemPile = itemMap.get(slotId);
         if(itemPile == null || itemPile.itemStack == ItemStack.AIR) return ItemStack.AIR;
 
-        int maxStackSize = itemPile.itemStack.maxStackSize();
-        int availableAmount = itemPile.amount;
-        //不能超过堆叠数量
-        int takeAmount = Math.min(amount, maxStackSize);
-        ItemStack takenStack;
-        //检查数量是否足够
-        //如果不够或正好就全部拿出来
-        if(availableAmount <= takeAmount){
-            takenStack = itemPile.itemStack.withAmount(availableAmount);
-            //清空原槽位
-            itemPile.itemStack = ItemStack.AIR;
-            itemPile.amount = 0;
-        }else {
-            //如果足够只取出指定数量
-            takenStack = itemPile.itemStack.withAmount(takeAmount);
-            //更新原槽位剩余数量
-            itemPile.amount -= takeAmount;
-        }
+        //单次取出的数量受普通堆叠上限和槽位存量限制。
+        int takeAmount = Math.min(amount, Math.min(itemPile.itemStack.maxStackSize(), itemPile.amount));
+        ItemStack takenStack = itemPile.itemStack.withAmount(takeAmount);
+        decreaseAmount(itemPile, takeAmount);
         MSLogger.debug("{} 空间槽位 {} 取出物品 {} 个", spaceUUID, slotId, takenStack.amount());
         return takenStack;
+    }
+
+    /**
+     * 扣减已确认数量足够的槽位库存，由管理器在玩家所属 tick 调用。
+     */
+    public void deductItem(int slotId, int amount) {
+        decreaseAmount(itemMap.get(slotId), amount);
+    }
+
+    private static void decreaseAmount(ItemPile itemPile, int amount) {
+        if (itemPile.amount == amount) {
+            itemPile.itemStack = ItemStack.AIR;
+            itemPile.amount = 0;
+            return;
+        }
+        itemPile.amount -= amount;
     }
 
     /**
@@ -267,6 +270,29 @@ public class ItemSpaceData {
         return itemPile.itemStack.withAmount(itemPile.amount);
     }
 
+
+    /**
+     * 查找当前仓库中符合的物品数量
+     * @param itemId 物品id
+     * @return 返回物品明细
+     */
+    public List<ItemSpaceManager.ItemSlotAmount> findItemAmounts(String itemId){
+        List<ItemSpaceManager.ItemSlotAmount> result = new ArrayList<>();
+        itemMap.forEach((slotId, itemPile) -> {
+            ItemStack itemStack = itemPile.itemStack;
+            if(itemStack == null || itemStack.isAir()) return;
+            String storedItemId = ItemManager.getItemId(itemStack);
+            if(itemId.equals(storedItemId)){
+                int amount = itemPile.amount;
+                ItemSpaceManager.ItemSlotAmount itemSlotAmount = new ItemSpaceManager.ItemSlotAmount(this, slotId, amount);
+                result.add(itemSlotAmount);
+            }
+        });
+        return result;
+    }
+    
+    
+    
 
 
     private static class ItemPile{

@@ -39,6 +39,7 @@ import org.qiuhua.server.module.player.event.PlayerMagicEvent;
 import org.qiuhua.server.module.player.level.LevelData;
 import org.qiuhua.server.module.player.config.LevelConfig;
 import org.qiuhua.server.base.meta.IMeta;
+import org.qiuhua.server.base.transaction.AssetTransactionQueue;
 import org.qiuhua.server.base.config.ServerConfig;
 import org.qiuhua.server.base.player.slot.AbstractSlotData;
 import org.qiuhua.server.module.combat.CombatData;
@@ -171,6 +172,10 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
     @Getter
     private final ConcurrentHashMap<String, Long> currencyMap = new ConcurrentHashMap<>();
 
+    /** 当前玩家会话的资产事务队列。 */
+    @Getter
+    private final AssetTransactionQueue assetTransactionQueue = new AssetTransactionQueue(this);
+
     /**
      * 玩家当前的队伍
      */
@@ -265,6 +270,7 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
      */
     @Nullable
     public ItemStack putEquipSlotItem(String slotId, ItemStack itemStack){
+        if(!isDataLoadingComplete()) return null;
         AbstractSlotData slotData = slotDataMap.get(slotId);
         if(slotData == null) return null;
         //检查槽位是否满足放入条件
@@ -291,6 +297,7 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
      */
     @Nullable
     public ItemStack takeEquipSlotItem(String slotId){
+        if(!isDataLoadingComplete()) return null;
         AbstractSlotData slotData = slotDataMap.get(slotId);
         if(slotData == null) return null;
 
@@ -362,6 +369,7 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
      * @param amount
      */
     public void addExp(String levelId ,int amount){
+        if(!isDataLoadingComplete()) return;
         if(amount <= 0) {
             MSLogger.warn(this, "添加的经验必须大于0");
             return;
@@ -598,12 +606,12 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
     @Override
     public void tick(long time){
         super.tick(time);
-        tickBuffEffects();
+        if(isDataLoadingComplete()) tickBuffEffects();
         if(!loginData.isLoginSuccessful() && getAliveTicks() > LoginConfig.timeout_login_timeout){
             kick("登入超时");
         }
         //每秒恢复一次魔力值
-        if(loginData.isLoginSuccessful() && ++magicRestoreTick >= 20){
+        if(loginData.isLoginSuccessful() && isDataLoadingComplete() && ++magicRestoreTick >= 20){
             magicRestoreTick = 0;
             addMagic(restoreMagic);
         }
@@ -624,6 +632,7 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
      */
     @Override
     public boolean damage(Damage damage){
+        if(!isDataLoadingComplete()) return false;
         if(damage instanceof CombatData combatData){
             long nowTime = TimeUtils.systemTimestamp();
             //这里是攻击间隔必须大于100ms
@@ -670,6 +679,7 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
      * @param combatData
      */
     public void restoreHealth(CombatData combatData){
+        if(!isDataLoadingComplete()) return;
         RestoreHealthCalculateEvent.Start restoreHealthCalculateStartEvent = new RestoreHealthCalculateEvent.Start(this, combatData);
         MinecraftServer.getGlobalEventHandler().call(restoreHealthCalculateStartEvent);
         if(restoreHealthCalculateStartEvent.isCancelled()) return;
@@ -724,5 +734,7 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
         });
         EnchantmentManager.reconcileEntityEnchantments(this, candidates);
     }
+
+
 
 }

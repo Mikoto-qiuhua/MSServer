@@ -49,6 +49,7 @@ public class QuestManager {
         SchedulerManager.scheduleTimer(20L, 20L, ()->{
             MinecraftServer.getConnectionManager().getOnlinePlayers().forEach(player -> {
                 RPGPlayer rpgPlayer = (RPGPlayer) player;
+                if(!rpgPlayer.isDataLoadingComplete()) return;
                 rpgPlayer.getQuestMap().values().forEach(quest -> {
                     if(quest.isTimeout()){
                         MSLogger.debug(rpgPlayer, "任务 {} 过期", quest.getQuestTemplateId());
@@ -66,8 +67,8 @@ public class QuestManager {
      * @param rpgPlayer
      */
     public static boolean acceptQuest(String questId, RPGPlayer rpgPlayer){
-        //玩家没登入前不能执行
-        if(!rpgPlayer.getLoginData().isLoginSuccessful()) return false;
+        //玩家登入且数据加载完成后才能执行
+        if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return false;
         QuestTemplate questTemplate = QuestManager.questTemplate.get(questId);
         if(questTemplate == null) return false;
         return questTemplate.accept(rpgPlayer);
@@ -81,8 +82,8 @@ public class QuestManager {
      * @return
      */
     public static void failQuest(String questId, RPGPlayer rpgPlayer){
-        //玩家没登入前不能执行
-        if(!rpgPlayer.getLoginData().isLoginSuccessful()) return;
+        //玩家登入且数据加载完成后才能执行
+        if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return;
         Quest quest = rpgPlayer.getQuestMap().get(questId);
         if(quest == null) return;
         quest.failQuest();
@@ -95,8 +96,8 @@ public class QuestManager {
      * @return
      */
     public static void cancelledQuest(String questId, RPGPlayer rpgPlayer){
-        //玩家没登入前不能执行
-        if(!rpgPlayer.getLoginData().isLoginSuccessful()) return;
+        //玩家登入且数据加载完成后才能执行
+        if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return;
         Quest quest = rpgPlayer.getQuestMap().get(questId);
         if(quest == null) return;
         quest.cancelledQuest();
@@ -109,8 +110,8 @@ public class QuestManager {
      * @return
      */
     public static void restartQuest(String questId, RPGPlayer rpgPlayer){
-        //玩家没登入前不能执行
-        if(!rpgPlayer.getLoginData().isLoginSuccessful()) return;
+        //玩家登入且数据加载完成后才能执行
+        if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return;
         Quest quest = rpgPlayer.getQuestMap().get(questId);
         if(quest == null) return;
         quest.restartQuest();
@@ -122,8 +123,8 @@ public class QuestManager {
      * @param rpgPlayer
      */
     public static void completeQuest(String questId, RPGPlayer rpgPlayer){
-        //玩家没登入前不能执行
-        if(!rpgPlayer.getLoginData().isLoginSuccessful()) return;
+        //玩家登入且数据加载完成后才能执行
+        if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return;
         Quest quest = rpgPlayer.getQuestMap().get(questId);
         if(quest == null) return;
         quest.completeQuest();
@@ -136,6 +137,7 @@ public class QuestManager {
      * @param rpgPlayer
      */
     public static List<String> getQuestInfo(String questId, RPGPlayer rpgPlayer){
+        if(!rpgPlayer.isDataLoadingComplete()) return List.of();
         Quest quest = rpgPlayer.getQuestMap().get(questId);
         QuestRecord questRecord = rpgPlayer.getQuestRecordMap().get(questId);
         List<String> list = new ArrayList<>();

@@ -136,6 +136,7 @@ public class DungeonManager {
      */
     @Nullable
     public static DungeonWorldInstance create(String themeId, @Nullable String templateId, PartyData party,  @Nullable Integer depth){
+        if(party.getPlayer().stream().anyMatch(player -> !player.isDataLoadingComplete())) return null;
         AbstractDungeonTheme dungeonTheme = themeMap.get(themeId);
         if(dungeonTheme == null){
             MSLogger.warn(party.getOwner(), "未加载的地牢主题 {}", themeId);
@@ -214,7 +215,8 @@ public class DungeonManager {
     public static int getPartyAvailableDepth(AbstractDungeonTheme dungeonTheme, PartyData party){
         int availableDepth = dungeonTheme.getMaxDepth();
         for(RPGPlayer player : party.getPlayer()){
-            DungeonThemePlayerData playerData = player.getDungeonThemeDataMap().get(dungeonTheme.getThemeId());
+            DungeonThemePlayerData playerData = player.isDataLoadingComplete()
+                    ? player.getDungeonThemeDataMap().get(dungeonTheme.getThemeId()) : null;
             int playerDepth = playerData == null ? dungeonTheme.getDefaultDepth() : playerData.getDepth();
             availableDepth = Math.min(availableDepth, playerDepth);
         }

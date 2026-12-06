@@ -33,8 +33,8 @@ public class ConversationManager {
      * @param themeId
      */
     public static void openConversationTheme(RPGPlayer rpgPlayer, String themeId){
-        //玩家没登入前不能执行
-        if(!rpgPlayer.getLoginData().isLoginSuccessful()) return;
+        //玩家登入且数据加载完成后才能执行
+        if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return;
 
         ConversationTheme conversationTheme = allConversationDataMap.get(themeId);
         if(conversationTheme == null) return;

@@ -110,7 +110,7 @@ public class ItemLoot extends AbstractLoot {
          */
         @Override
         public boolean run(RPGPlayer rpgPlayer) {
-            if(!rpgPlayer.isOnline()){
+            if(!rpgPlayer.isOnline() || !rpgPlayer.isDataLoadingComplete()){
                 return false;
             }
             //背包无法容纳全部战利品时通知监听器处理剩余物品

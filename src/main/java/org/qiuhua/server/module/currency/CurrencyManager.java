@@ -1,16 +1,21 @@
 package org.qiuhua.server.module.currency;
 
+import net.minestom.server.MinecraftServer;
 import org.qiuhua.server.base.config.ConfigManager;
+import org.qiuhua.server.module.currency.command.CurrencyCommand;
 import org.qiuhua.server.module.currency.config.CurrencyTypeConfig;
+import org.qiuhua.server.module.currency.event.PlayerCurrencyEvent;
 import org.qiuhua.server.module.player.RPGPlayer;
+import org.qiuhua.server.utils.logger.MSLogger;
 
-import java.util.Currency;
+
 import java.util.Map;
 
 public class CurrencyManager {
 
     public static void init(){
         ConfigManager.loadConfig("currency", "type", new CurrencyTypeConfig());
+        new CurrencyCommand();
     }
 
 
@@ -22,6 +27,9 @@ public class CurrencyManager {
      * @return
      */
     public static long getBalance(RPGPlayer rpgPlayer, String currencyId){
+        //玩家登入且数据加载完成后才能执行
+        if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return 0;
+
         if(!hasCurrency(currencyId)) return 0;
         return rpgPlayer.getCurrencyMap().computeIfAbsent(currencyId, k -> 0L);
     }
@@ -34,6 +42,9 @@ public class CurrencyManager {
      * @return
      */
     public static boolean hasBalance(RPGPlayer rpgPlayer,String currencyId, long amount){
+        //玩家登入且数据加载完成后才能执行
+        if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return false;
+
         if(!hasCurrency(currencyId)) return false;
         long balance = getBalance(rpgPlayer, currencyId);
         return balance >= amount;
@@ -59,8 +70,18 @@ public class CurrencyManager {
      * @return
      */
     public static boolean deposit(RPGPlayer rpgPlayer ,String currencyId, long amount){
-        if(!hasCurrency(currencyId) || amount <= 0) return false;
-        long balanceMax = CurrencyTypeConfig.definitions.get(currencyId).getMax();
+        //玩家登入且数据加载完成后才能执行
+        if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return false;
+
+        CurrencyDefinition definition = CurrencyTypeConfig.definitions.get(currencyId);
+        if(definition == null || amount <= 0) return false;
+
+        PlayerCurrencyEvent.Deposit playerCurrencyEvent = new PlayerCurrencyEvent.Deposit(rpgPlayer, currencyId, amount);
+        MinecraftServer.getGlobalEventHandler().call(playerCurrencyEvent);
+        if(playerCurrencyEvent.isCancelled()) return false;
+        amount = playerCurrencyEvent.getAmount();
+
+        long balanceMax = definition.getMax();
         Map<String, Long> currencyMap = rpgPlayer.getCurrencyMap();
 
         //当前余额不存在视为 0
@@ -73,6 +94,7 @@ public class CurrencyManager {
         long newBalance = (amount >= remaining) ? balanceMax : current + amount;
 
         currencyMap.put(currencyId, newBalance);
+        MSLogger.debug(rpgPlayer, "货币 {} 余额增加 {},当前 {} -> {}", currencyId, amount, current, newBalance);
         return true;
     }
 
@@ -84,17 +106,27 @@ public class CurrencyManager {
      * @return
      */
     public static boolean setBalance(RPGPlayer rpgPlayer ,String currencyId, long amount){
-        if(!hasCurrency(currencyId) || amount <= 0) return false;
-        long balanceMax = CurrencyTypeConfig.definitions.get(currencyId).getMax();
+        //玩家登入且数据加载完成后才能执行
+        if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return false;
+
+        CurrencyDefinition definition = CurrencyTypeConfig.definitions.get(currencyId);
+        if(definition == null || amount <= 0) return false;
+
+        PlayerCurrencyEvent.Set playerCurrencyEvent = new PlayerCurrencyEvent.Set(rpgPlayer, currencyId, amount);
+        MinecraftServer.getGlobalEventHandler().call(playerCurrencyEvent);
+        if(playerCurrencyEvent.isCancelled()) return false;
+        amount = playerCurrencyEvent.getAmount();
+
+        long balanceMax = definition.getMax();
         amount = Math.min(amount, balanceMax);
         rpgPlayer.getCurrencyMap().put(currencyId, amount);
+        MSLogger.debug(rpgPlayer, "货币 {} 余额设置为 {}", currencyId, amount);
         return true;
     }
 
     /**
      * 扣除货币
      * 扣除的数值不允许小于或等于0
-     * 扣除后的结果不会超出设定的最小值
      * 只有余额够的情况下才能扣除
      * @param rpgPlayer
      * @param currencyId
@@ -102,8 +134,17 @@ public class CurrencyManager {
      * @return
      */
     public static boolean withdraw(RPGPlayer rpgPlayer ,String currencyId, long amount){
-        if(!hasCurrency(currencyId) || amount <= 0) return false;
-        long balanceMin = CurrencyTypeConfig.definitions.get(currencyId).getMin();
+        //玩家登入且数据加载完成后才能执行
+        if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return false;
+
+        CurrencyDefinition definition = CurrencyTypeConfig.definitions.get(currencyId);
+        if(definition == null || amount <= 0) return false;
+
+        PlayerCurrencyEvent.Withdraw playerCurrencyEvent = new PlayerCurrencyEvent.Withdraw(rpgPlayer, currencyId, amount);
+        MinecraftServer.getGlobalEventHandler().call(playerCurrencyEvent);
+        if(playerCurrencyEvent.isCancelled()) return false;
+        amount = playerCurrencyEvent.getAmount();
+
         Map<String, Long> currencyMap = rpgPlayer.getCurrencyMap();
 
         //当前余额不存在视为 0
@@ -115,9 +156,8 @@ public class CurrencyManager {
         //安全相减：current >= amount 结果落在 [0, current] 不会下溢
         long newBalance = current - amount;
 
-        //扣除后低于最小值 同样视为不够
-        if(newBalance < balanceMin) return false;
         currencyMap.put(currencyId, newBalance);
+        MSLogger.debug(rpgPlayer, "货币 {} 余额扣除 {}", currencyId, amount, current, newBalance);
         return true;
     }
 

@@ -120,6 +120,7 @@ public class PartyData {
      * @return
      */
     public boolean join(RPGPlayer rpgPlayer){
+        if(!rpgPlayer.isDataLoadingComplete()) return false;
         if(isLocked()){
             MSLogger.debug(rpgPlayer, "派对已锁定,无法加入 {} 的派对", owner.getUsername());
             PartyMessageConfig.instance.sendMessage("Lock", rpgPlayer);

@@ -53,7 +53,7 @@ public class DungeonCommand extends AbstractCommand {
             ArgumentString recordId = ArgumentType.String("recordId");
             recordId.setDefaultValue("");
             addSyntax((sender, context) -> {
-                if(!(sender instanceof RPGPlayer player)) return;
+                if(!(sender instanceof RPGPlayer player) || !player.isDataLoadingComplete()) return;
                 String theme = context.get(themeId);
                 String selectedRecord = context.get(recordId);
                 if(!selectedRecord.isEmpty()){
@@ -123,7 +123,7 @@ public class DungeonCommand extends AbstractCommand {
             ArgumentString playerName = AbstractCommand.createPlayerNameArgument();
             addSyntax((sender, context) -> {
                 RPGPlayer targetPlayer = AbstractCommand.resolveTargetPlayer(sender, context, playerName);
-                if (targetPlayer == null) {
+                if (targetPlayer == null || !targetPlayer.isDataLoadingComplete()) {
                     return;
                 }
                 String requestedThemeId = context.get(themeId);
@@ -210,6 +210,7 @@ public class DungeonCommand extends AbstractCommand {
 
             addSyntax((sender, context) -> {
                 if(sender instanceof RPGPlayer rpgPlayer){
+                    if(!rpgPlayer.isDataLoadingComplete()) return;
                     String theme = context.get(themeId);
                     String template = context.get(templateId);
                     Integer depthValue = context.get(depth);

@@ -35,8 +35,8 @@ public class FurnitureListener extends AbstractListener {
         if(event.getHand() != PlayerHand.MAIN) return;
 
         RPGPlayer rpgPlayer = (RPGPlayer) event.getPlayer();
-        //玩家没登入前不能执行
-        if(!rpgPlayer.getLoginData().isLoginSuccessful()) return;
+        //玩家登入且数据加载完成后才能执行
+        if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return;
 
         //获取当前主手的物品
         ItemStack itemStack = rpgPlayer.getItemInMainHand();
@@ -70,8 +70,8 @@ public class FurnitureListener extends AbstractListener {
     @EventListener(priority = EventPriority.MONITOR)
     public void onPlayerEntityInteractEvent(PlayerEntityInteractEvent event){
         RPGPlayer rpgPlayer = (RPGPlayer) event.getPlayer();
-        //玩家没登入前不能执行
-        if(!rpgPlayer.getLoginData().isLoginSuccessful()) return;
+        //玩家登入且数据加载完成后才能执行
+        if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return;
 
         //不是左手交互就取消
         if(event.getHand() != PlayerHand.MAIN) return;
@@ -105,8 +105,8 @@ public class FurnitureListener extends AbstractListener {
     @EventListener(priority = EventPriority.MONITOR)
     public void onEntityAttackEvent(EntityAttackEvent event){
         if(event.getEntity() instanceof RPGPlayer rpgPlayer){
-            //玩家没登入前不能执行
-            if(!rpgPlayer.getLoginData().isLoginSuccessful()) return;
+            //玩家登入且数据加载完成后才能执行
+            if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return;
             //拿到实际的家具模型实体
             FurnitureModelEntity furnitureModelEntity = FurnitureManager.getFurnitureModelEntity(event.getTarget());
             if(furnitureModelEntity == null) return;

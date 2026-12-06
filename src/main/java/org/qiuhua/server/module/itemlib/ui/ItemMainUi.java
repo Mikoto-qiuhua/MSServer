@@ -64,8 +64,8 @@ public class ItemMainUi implements IConfig {
      * @param rpgPlayer
      */
     public static void open(RPGPlayer rpgPlayer) {
-        //玩家没登入前不能执行
-        if(!rpgPlayer.getLoginData().isLoginSuccessful()) return;
+        //玩家登入且数据加载完成后才能执行
+        if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return;
         arcartXUI.open(rpgPlayer, ()->{
             sendGroupListPacket(rpgPlayer);
         });
@@ -134,8 +134,8 @@ public class ItemMainUi implements IConfig {
             if(data.isEmpty()) return;
             MSLogger.debug("{} 收到包 {} | {}", UI_ID, identifier, data);
             if(player instanceof RPGPlayer rpgPlayer){
-                //玩家没登入前不能执行
-                if(!rpgPlayer.getLoginData().isLoginSuccessful()) return;
+                //玩家登入且数据加载完成后才能执行
+                if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return;
                 if(!rpgPlayer.isAdmin()) return;
                 switch (identifier){
                     case "switchGroup":

@@ -86,8 +86,8 @@ public class PartyMainHUD implements IConfig {
             if(data.isEmpty()) return;
             MSLogger.debug("{} 收到包 {} | {}", UI_ID, identifier, data);
             if(player instanceof RPGPlayer rpgPlayer){
-                //玩家没登入前不能执行
-                if(!rpgPlayer.getLoginData().isLoginSuccessful()) return;
+                //玩家登入且数据加载完成后才能执行
+                if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return;
                 PartyData partyData = rpgPlayer.getPartyData();
                 switch (identifier){
                     //投票
@@ -236,5 +236,4 @@ public class PartyMainHUD implements IConfig {
 
 
 }
-
 

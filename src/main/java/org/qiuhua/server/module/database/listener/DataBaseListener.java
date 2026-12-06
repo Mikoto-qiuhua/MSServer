@@ -8,6 +8,7 @@ import org.qiuhua.server.base.listener.EventPriority;
 import org.qiuhua.server.module.database.DatabaseManager;
 import org.qiuhua.server.module.database.cache.CacheManager;
 import org.qiuhua.server.module.database.config.DatabaseConfig;
+import org.qiuhua.server.module.database.event.DataLoadCompleteEvent;
 import org.qiuhua.server.module.database.ui.LoadingMainUi;
 import org.qiuhua.server.module.login.event.LoginSuccessfulEvent;
 import org.qiuhua.server.module.player.RPGPlayer;
@@ -49,11 +50,6 @@ public class DataBaseListener extends AbstractListener {
             if(!rpgPlayer.isOnline()) return;
             CacheManager cacheManager = DatabaseManager.getCacheManager();
             DatabaseManager.loadAllData(rpgPlayer).thenAccept(v -> {
-                rpgPlayer.scheduler().scheduleNextTick(() -> {
-                    if(!rpgPlayer.isOnline()) return;
-                    rpgPlayer.setDataLoadingComplete(true);
-                    LoadingMainUi.close(rpgPlayer);
-                });
                 if(cacheManager.isRedisEnabled())
                     MSLogger.info(rpgPlayer, "数据加载完成 Redis {}", AbstractDataModule.getHitRateStats());
                 else
@@ -64,5 +60,10 @@ public class DataBaseListener extends AbstractListener {
                 return null;
             });
         });
+    }
+
+    @EventListener(priority = EventPriority.LOWEST)
+    public void onDataLoadCompleteEvent(DataLoadCompleteEvent event) {
+        LoadingMainUi.close(event.getPlayer());
     }
 }

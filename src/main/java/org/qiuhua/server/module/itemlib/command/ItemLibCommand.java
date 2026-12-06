@@ -75,7 +75,7 @@ public class ItemLibCommand extends AbstractCommand {
 
             addSyntax((sender, context) -> {
                 RPGPlayer targetPlayer = AbstractCommand.resolveTargetPlayer(sender, context, playerName);
-                if (targetPlayer == null) {
+                if (targetPlayer == null || !targetPlayer.isDataLoadingComplete()) {
                     return;
                 }
                 Map<String, String> nodeData = parseData(context.get(data));
@@ -115,7 +115,7 @@ public class ItemLibCommand extends AbstractCommand {
         private Inspect() {
             super("inspect");
             setDefaultExecutor((sender, context) -> {
-                if (sender instanceof RPGPlayer rpgPlayer) {
+                if (sender instanceof RPGPlayer rpgPlayer && rpgPlayer.isDataLoadingComplete()) {
                     inspectItem(rpgPlayer).forEach(sender::sendMessage);
                 }
             });
@@ -127,7 +127,7 @@ public class ItemLibCommand extends AbstractCommand {
         private Refresh() {
             super("refresh");
             setDefaultExecutor((sender, context) -> {
-                if (sender instanceof RPGPlayer rpgPlayer) {
+                if (sender instanceof RPGPlayer rpgPlayer && rpgPlayer.isDataLoadingComplete()) {
                     rpgPlayer.setItemInMainHand(ItemManager.refresh(
                             rpgPlayer.getItemInMainHand(), rpgPlayer));
                 }
@@ -140,7 +140,7 @@ public class ItemLibCommand extends AbstractCommand {
         private Reroll() {
             super("reroll");
             setDefaultExecutor((sender, context) -> {
-                if (sender instanceof RPGPlayer rpgPlayer) {
+                if (sender instanceof RPGPlayer rpgPlayer && rpgPlayer.isDataLoadingComplete()) {
                     rpgPlayer.setItemInMainHand(ItemManager.reroll(rpgPlayer.getItemInMainHand(), rpgPlayer));
                 }
             });
@@ -152,7 +152,7 @@ public class ItemLibCommand extends AbstractCommand {
         private Serialize() {
             super("serialize");
             setDefaultExecutor((sender, context) -> {
-                if (sender instanceof RPGPlayer rpgPlayer) {
+                if (sender instanceof RPGPlayer rpgPlayer && rpgPlayer.isDataLoadingComplete()) {
                     String json = ItemSerializer.serialize(rpgPlayer.getItemInMainHand());
                     MSLogger.debug(rpgPlayer, "物品库物品 JSON: {}", json);
                 }

@@ -37,9 +37,12 @@ public class LootTable {
         EventListenerRegistry.NORMAL.addListener(PickupItemEvent.class, event -> {
             if (event.isCancelled()) return;
 
-            if (!(event.getItemEntity() instanceof DropItemEntity dropItemEntity) || !(event.getEntity() instanceof RPGPlayer rpgPlayer)) {
+            if (!(event.getEntity() instanceof RPGPlayer rpgPlayer)) return;
+            if (!rpgPlayer.isDataLoadingComplete()) {
+                event.setCancelled(true);
                 return;
             }
+            if (!(event.getItemEntity() instanceof DropItemEntity dropItemEntity)) return;
 
             //检查是否是可见玩家
             if(!dropItemEntity.getViewerPlayers().contains(rpgPlayer)) {
@@ -240,6 +243,7 @@ public class LootTable {
             });
         };
         players.forEach(rpgPlayer -> {
+            if(!rpgPlayer.isDataLoadingComplete()) return;
             try {
                 List<ILootResult> lootResults = getLootResult(rpgPlayer, variables);
                 LootsDistributeEvent lootsDistributeEvent = new LootsDistributeEvent(rpgPlayer, lootResults);
@@ -277,6 +281,7 @@ public class LootTable {
             });
         };
         players.forEach(rpgPlayer -> {
+            if(!rpgPlayer.isDataLoadingComplete()) return;
             try {
                 List<ILootResult> lootResults = getLootResult(rpgPlayer, variables);
                 LootsDistributeEvent lootsDistributeEvent = new LootsDistributeEvent(rpgPlayer, lootResults);
