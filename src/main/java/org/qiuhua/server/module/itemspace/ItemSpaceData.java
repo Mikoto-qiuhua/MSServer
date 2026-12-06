@@ -267,6 +267,60 @@ public class ItemSpaceData {
         return itemPile.itemStack.withAmount(itemPile.amount);
     }
 
+    /**
+     * 读取一个槽位当前堆叠的不可变快照，供事务规划与恢复使用。
+     *
+     * @param slotId 槽位编号
+     * @return 槽位快照，空槽返回 null
+     */
+    @Nullable
+    public SlotSnapshot snapshotSlot(int slotId){
+        ItemPile itemPile = itemMap.get(slotId);
+        if(itemPile == null || itemPile.itemStack.isAir() || itemPile.amount <= 0) return null;
+        return new SlotSnapshot(itemPile.itemStack, itemPile.amount);
+    }
+
+    /**
+     * 直接替换一个槽位的堆叠数量和物品模板，供事务提交使用。
+     * 数量小于等于 0 或物品为空气时保留原槽位编号并清空内容。
+     *
+     * @param slotId 槽位编号
+     * @param itemStack 物品模板，数量固定按 1 保存
+     * @param amount 实际堆叠数量
+     */
+    public void setSlot(int slotId, ItemStack itemStack, int amount){
+        if(itemStack == null || itemStack.isAir() || amount <= 0){
+            itemMap.put(slotId, new ItemPile());
+        }else {
+            itemMap.put(slotId, new ItemPile(itemStack, amount));
+        }
+    }
+
+    /**
+     * 将槽位恢复到事务开始前的快照。
+     *
+     * @param slotId 槽位编号
+     * @param snapshot 原快照，null 表示原来没有可展示内容
+     */
+    public void restoreSlot(int slotId, @Nullable SlotSnapshot snapshot){
+        if(snapshot == null || snapshot.itemStack() == null || snapshot.itemStack().isAir()
+                || snapshot.amount() <= 0){
+            itemMap.put(slotId, new ItemPile());
+        }else {
+            itemMap.put(slotId, new ItemPile(snapshot.itemStack(), snapshot.amount()));
+        }
+    }
+
+    /**
+     * 仓库槽位的不可变快照。
+     *
+     * @param itemStack 物品模板，数量固定为 1
+     * @param amount 实际堆叠数量
+     */
+    public record SlotSnapshot(ItemStack itemStack, int amount) {
+    }
+
+
 
 
     private static class ItemPile{

@@ -59,6 +59,8 @@ import org.qiuhua.server.module.login.config.LoginConfig;
 import org.qiuhua.server.module.player.config.PlayerConfig;
 import org.qiuhua.server.module.player.event.PlayerEquipEvent;
 import org.qiuhua.server.module.attribute.EntityAttributesData;
+import org.qiuhua.server.module.transaction.PlayerAssetQueue;
+import org.qiuhua.server.module.transaction.TransactionPlayerInventory;
 import org.qiuhua.server.utils.TimeUtils;
 import org.qiuhua.server.utils.logger.MSLogger;
 import org.qiuhua.server.utils.yaml.ConfigurationSection;
@@ -172,6 +174,18 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
     private final ConcurrentHashMap<String, Long> currencyMap = new ConcurrentHashMap<>();
 
     /**
+     * 玩家本次在线会话的资产扣除队列。
+     */
+    @Getter
+    private final PlayerAssetQueue assetQueue = new PlayerAssetQueue(this);
+
+    /**
+     * 事务受控写入使用的背包实现。
+     */
+    @Getter
+    private final TransactionPlayerInventory transactionInventory;
+
+    /**
      * 玩家当前的队伍
      */
     @Getter @Setter
@@ -219,6 +233,9 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
 
     public RPGPlayer(PlayerConnection playerConnection, GameProfile gameProfile) {
         super(playerConnection, gameProfile);
+        //接入事务背包，后续 Minestom 初始化流程会为新背包添加查看者
+        transactionInventory = new TransactionPlayerInventory(this);
+        inventory = transactionInventory;
         isAdmin = ServerConfig.adminList.contains(getUsername());
         //加载等级数据
         LevelConfig.definitions.forEach((id, definition) -> {

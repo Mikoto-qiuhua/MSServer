@@ -461,6 +461,33 @@ public class ItemSpaceMainUi implements IConfig {
         arcartXUI.sendPacket(rpgPlayer, new BasePacket(200, "UpdateSlotDataPacket", packet));
     }
 
+    /**
+     * 事务提交后刷新当前正在查看的仓库槽位。
+     * 只有界面正在展示该空间且槽位位于当前页时才发送更新包。
+     *
+     * @param rpgPlayer 正在查看界面的玩家
+     * @param itemSpaceUUID 发生变化的空间 UUID
+     * @param slotId 发生变化的槽位
+     */
+    public static void refreshSlot(RPGPlayer rpgPlayer, UUID itemSpaceUUID, int slotId){
+        if(rpgPlayer == null || itemSpaceUUID == null) return;
+        ViewUiData viewUiData = viewUiDataMap.get(rpgPlayer.getUuid());
+        if(viewUiData == null || viewUiData.spaceUUID == null
+                || !viewUiData.spaceUUID.equals(itemSpaceUUID)) return;
+        ItemSpaceData itemSpaceData = viewUiData.getTargetRpgPlayer().getItemSpaceMap().get(itemSpaceUUID);
+        if(itemSpaceData == null) return;
+        int displayQuantity = itemSpaceData.getItemSpaceConfigData().getDisplayQuantity();
+        int startIndex = (viewUiData.page - 1) * displayQuantity;
+        if(startIndex != 0){
+            startIndex ++;
+        }
+        int endIndex = startIndex + displayQuantity;
+        if(slotId < startIndex || slotId > endIndex) return;
+        ItemStack itemStack = itemSpaceData.getSlotItem(slotId);
+        if(itemStack == null) return;
+        sendUpdateSlotDataPacket(rpgPlayer, false, slotId, itemStack);
+    }
+
 
 
     /**

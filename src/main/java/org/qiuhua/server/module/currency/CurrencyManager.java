@@ -54,24 +54,30 @@ public class CurrencyManager {
      * 增加货币
      * 增加的数值不允许小于或等于0
      * 增加后的结果不会超出设定的最大值
+     * 有效请求即使实际增加量为零也按成功受理处理
      * @param currencyId
      * @param amount
      * @return
      */
     public static boolean deposit(RPGPlayer rpgPlayer ,String currencyId, long amount){
-        if(!hasCurrency(currencyId) || amount <= 0) return false;
-        long balanceMax = CurrencyTypeConfig.definitions.get(currencyId).getMax();
-        Map<String, Long> currencyMap = rpgPlayer.getCurrencyMap();
+        if(!rpgPlayer.isOnline() || !rpgPlayer.isDataLoadingComplete() || amount <= 0) return false;
+        CurrencyDefinition definition = CurrencyTypeConfig.definitions.get(currencyId);
+        if(definition == null) return false;
 
+        Map<String, Long> currencyMap = rpgPlayer.getCurrencyMap();
         //当前余额不存在视为 0
         long current = currencyMap.getOrDefault(currencyId, 0L);
+        long balanceMax = definition.getMax();
+        //已达到或高于最大值时实际增加量为零
+        if(current >= balanceMax) return true;
 
-        //剩余可增加额度（current >= balanceMax 时 <= 0，表示已满）
-        long remaining = balanceMax - current;
-
-        //amount >= remaining 时封顶 否则 current + amount 不会超过 balanceMax 也不会溢出
-        long newBalance = (amount >= remaining) ? balanceMax : current + amount;
-
+        long newBalance;
+        try {
+            newBalance = Math.min(Math.addExact(current, amount), balanceMax);
+        } catch (ArithmeticException overflow) {
+            //发放金额为正，溢出说明数学结果大于可表示的最大余额
+            newBalance = balanceMax;
+        }
         currencyMap.put(currencyId, newBalance);
         return true;
     }

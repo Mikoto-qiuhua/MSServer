@@ -11,6 +11,8 @@ import org.qiuhua.server.module.database.config.DatabaseConfig;
 import org.qiuhua.server.module.database.ui.LoadingMainUi;
 import org.qiuhua.server.module.login.event.LoginSuccessfulEvent;
 import org.qiuhua.server.module.player.RPGPlayer;
+import org.qiuhua.server.module.transaction.AssetTransactionManager;
+import org.qiuhua.server.module.transaction.Status;
 import org.qiuhua.server.utils.logger.MSLogger;
 import org.qiuhua.server.utils.scheduler.SchedulerManager;
 
@@ -27,6 +29,8 @@ public class DataBaseListener extends AbstractListener {
     @EventListener(priority = EventPriority.MONITOR)
     public void onPlayerDisconnectEvent(PlayerDisconnectEvent event) {
         RPGPlayer rpgPlayer = (RPGPlayer) event.getPlayer();
+        //玩家下线后不再受理新的资产事务，并让等待中的请求按入队顺序失败结束
+        AssetTransactionManager.closeSession(rpgPlayer, Status.PLAYER_OFFLINE);
         if(!rpgPlayer.isDataLoadingComplete() || !rpgPlayer.getLoginData().isLoginSuccessful()) return;
         DatabaseManager.saveAllData(rpgPlayer).thenAccept(v -> {
             MSLogger.info(rpgPlayer, "数据保存完成");
