@@ -51,7 +51,7 @@ public class PlayerListener extends AbstractListener {
         ArcartXPlayer arcartXPlayer = rpgPlayer.getArcartXEntity();
         if(PlayerConfig.model_id.isEmpty()) return;
         if(PlayerConfig.model_playerHostId.isEmpty()){
-            arcartXPlayer.setModel(PlayerConfig.model_id);
+            arcartXPlayer.setModel(PlayerConfig.model_id, 1);
         }else {
             arcartXPlayer.setPlayerHost(PlayerConfig.model_id, PlayerConfig.model_playerHostId, 1);
         }

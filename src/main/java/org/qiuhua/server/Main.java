@@ -14,6 +14,7 @@ import org.qiuhua.server.base.config.ConfigManager;
 import org.qiuhua.server.base.trigger.TriggerRegistry;
 import org.qiuhua.server.base.trigger.TriggerType;
 import org.qiuhua.server.module.buff.BuffManager;
+import org.qiuhua.server.module.currency.CurrencyManager;
 import org.qiuhua.server.module.dungeon.DungeonManager;
 import org.qiuhua.server.module.combat.CombatManager;
 import org.qiuhua.server.module.enchantment.EnchantmentManager;
@@ -93,6 +94,7 @@ public class Main {
         PartyManager.init();
         DungeonManager.init();
         BuffManager.init();
+        CurrencyManager.init();
 
         DatabaseManager.init();
         server.start(ServerConfig.server_ip, ServerConfig.server_port);

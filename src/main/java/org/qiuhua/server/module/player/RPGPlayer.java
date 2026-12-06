@@ -30,6 +30,7 @@ import org.qiuhua.server.base.enchantment.IEnchantment;
 import org.qiuhua.server.base.trigger.ITriggerProfile;
 import org.qiuhua.server.base.trigger.TriggerProfile;
 import org.qiuhua.server.module.combat.event.RestoreHealthCalculateEvent;
+import org.qiuhua.server.module.currency.config.CurrencyTypeConfig;
 import org.qiuhua.server.module.dungeon.DungeonManager;
 import org.qiuhua.server.module.enchantment.EnchantmentManager;
 import org.qiuhua.server.module.enchantment.EnchantmentNBTData;
@@ -165,6 +166,12 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
     private final ConcurrentHashMap<String, Integer> enchantmentMap = new ConcurrentHashMap<>();
 
     /**
+     * 玩家当前持有的货币
+     */
+    @Getter
+    private final ConcurrentHashMap<String, Long> currencyMap = new ConcurrentHashMap<>();
+
+    /**
      * 玩家当前的队伍
      */
     @Getter @Setter
@@ -241,6 +248,11 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
         //初始化地牢主题数据
         DungeonManager.themeMap.forEach((key, dungeonTheme) -> {
             dungeonThemeDataMap.put(key, new DungeonThemePlayerData(dungeonTheme));
+        });
+
+        //初始化货币信息
+        CurrencyTypeConfig.definitions.forEach((id, definition) -> {
+            currencyMap.put(id, 0L);
         });
     }
 
