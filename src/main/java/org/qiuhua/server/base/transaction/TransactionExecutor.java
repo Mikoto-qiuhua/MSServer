@@ -1,4 +1,4 @@
-package org.qiuhua.server.module.transaction;
+package org.qiuhua.server.base.transaction;
 
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.logger.MSLogger;
@@ -9,13 +9,14 @@ import java.util.Map;
 /**
  * 在玩家所属 tick 对同一份内存资产执行正式扣除。
  */
-final class AssetTransactionExecutor {
+final class TransactionExecutor {
 
-    private AssetTransactionExecutor() {
+    private TransactionExecutor() {
     }
 
     /**
      * 在玩家所属 tick 执行一笔扣除。
+     * 事务开始与真正写入前各检查一次在线状态，离线时不产生任何扣除。
      *
      * @param player 资产所属玩家会话
      * @param costs 入队时固化的费用
@@ -29,9 +30,13 @@ final class AssetTransactionExecutor {
             return Result.failed(Status.PLAYER_NOT_READY);
         }
 
-        Plan plan = AssetPlanner.build(player, costs);
+        Plan plan = Planner.build(player, costs);
         if (!plan.ready()) {
             return plan.result();
+        }
+        // 真正写入前再次确认在线，避免规划期间会话结束
+        if (!player.isOnline()) {
+            return Result.failed(Status.PLAYER_OFFLINE);
         }
         applyChanges(plan.changes());
         try {

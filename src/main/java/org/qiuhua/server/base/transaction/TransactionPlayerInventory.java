@@ -1,4 +1,4 @@
-package org.qiuhua.server.module.transaction;
+package org.qiuhua.server.base.transaction;
 
 import net.minestom.server.entity.EquipmentSlot;
 import net.minestom.server.event.EventDispatcher;

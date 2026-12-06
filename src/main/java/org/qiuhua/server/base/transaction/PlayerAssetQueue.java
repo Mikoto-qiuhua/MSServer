@@ -1,4 +1,4 @@
-package org.qiuhua.server.module.transaction;
+package org.qiuhua.server.base.transaction;
 
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.logger.MSLogger;
@@ -42,12 +42,18 @@ public final class PlayerAssetQueue {
 
     /**
      * 从任意线程受理请求。进入同步区写入队尾的顺序即执行顺序。
+     * 玩家已离线时直接取消包括本请求在内的全部等待事务。
      *
      * @param costs 已固化的费用
      * @param callback 事务结束后接收结果的回调
      */
     void submit(Costs costs, Consumer<Result> callback) {
         Request request = new Request(costs, callback);
+        if (!player.isOnline()) {
+            close(Status.PLAYER_OFFLINE);
+            deliver(request, Result.failed(Status.PLAYER_OFFLINE));
+            return;
+        }
         Status closed;
         boolean schedule;
         synchronized (monitor) {
@@ -90,7 +96,8 @@ public final class PlayerAssetQueue {
     }
 
     /**
-     * 推进一笔事务。回调返回或抛出异常后才释放执行状态。
+     * 推进一笔事务。事务开始与真正扣除前都会检查玩家是否离线，
+     * 离线时当前请求失败并取消剩余全部事务。
      */
     private void runNext() {
         Request request;
@@ -103,14 +110,22 @@ public final class PlayerAssetQueue {
             running = true;
         }
         try {
+            if (!player.isOnline()) {
+                deliver(request, Result.failed(Status.PLAYER_OFFLINE));
+                close(Status.PLAYER_OFFLINE);
+                return;
+            }
             Result result;
             try {
-                result = AssetTransactionExecutor.execute(player, request.costs());
+                result = TransactionExecutor.execute(player, request.costs());
             } catch (RuntimeException failure) {
                 MSLogger.error(player, "扣除事务执行失败", failure);
                 result = Result.failed(Status.EXECUTION_ERROR);
             }
             deliver(request, result);
+            if (result.status() == Status.PLAYER_OFFLINE) {
+                close(Status.PLAYER_OFFLINE);
+            }
         } finally {
             afterRun();
         }

@@ -1,4 +1,8 @@
-package org.qiuhua.server.module.transaction;
+package org.qiuhua.server.base.transaction;
+
+import org.jetbrains.annotations.Nullable;
+
+import java.util.UUID;
 
 /**
  * 一笔事务实际扣除的资产明细。
@@ -17,12 +21,12 @@ public sealed interface Deduction permits Deduction.CurrencyDeduction, Deduction
     /**
      * 物品扣除明细。
      *
-     * @param source 物品来源
-     * @param slot 来源中的槽位编号
-     * @param itemId 物品库 ID，原版物品为 {@code null}
-     * @param material 物品材质名称
+     * @param warehouseId 实际扣除的仓库 UUID，{@code null} 表示普通背包
+     * @param slot 背包或仓库中的槽位编号
+     * @param itemId 物品库 ID
      * @param amount 实际扣除数量
      */
-    record ItemDeduction(ItemSource source, int slot, String itemId, String material, int amount) implements Deduction {
+    record ItemDeduction(@Nullable UUID warehouseId, int slot, String itemId, int amount)
+            implements Deduction {
     }
 }

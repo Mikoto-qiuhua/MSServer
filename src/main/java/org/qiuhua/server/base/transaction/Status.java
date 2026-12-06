@@ -1,4 +1,4 @@
-package org.qiuhua.server.module.transaction;
+package org.qiuhua.server.base.transaction;
 
 /**
  * 事务结果状态，按检查或执行的结果确定。

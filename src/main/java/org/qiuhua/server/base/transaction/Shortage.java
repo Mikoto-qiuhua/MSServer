@@ -1,4 +1,4 @@
-package org.qiuhua.server.module.transaction;
+package org.qiuhua.server.base.transaction;
 
 /**
  * 一项资产不足的缺口明细。
@@ -32,7 +32,7 @@ public sealed interface Shortage permits Shortage.CurrencyShortage, Shortage.Ite
     }
 
     /**
-     * 物品缺口。物品条目保留提交时的来源约束。
+     * 物品缺口。
      *
      * @param cost 原始物品费用
      * @param required 需要扣除的数量
