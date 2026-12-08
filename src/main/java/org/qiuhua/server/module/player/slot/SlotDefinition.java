@@ -5,6 +5,7 @@ import org.jetbrains.annotations.Nullable;
 import org.qiuhua.server.arcartx.core.keybind.ArcartXKeyBindRegistry;
 import org.qiuhua.server.arcartx.util.collections.KeyCallBack;
 import org.qiuhua.server.base.meta.IMeta;
+import org.qiuhua.server.module.player.PlayerState;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.script.JavaScript;
 import org.qiuhua.server.utils.yaml.ConfigurationSection;
@@ -115,6 +116,9 @@ public class SlotDefinition implements IMeta {
             ArcartXKeyBindRegistry.registerClientKeyBind(slotId, "服务器技能按键", getMetaString("skillKey"), new KeyCallBack() {
                 @Override
                 public void onPress(RPGPlayer rpgPlayer) {
+                    if(rpgPlayer.getPlayerState() != PlayerState.Ready){
+                        return;
+                    };
                     if(rpgPlayer.getSlotDataMap().get(slotId) instanceof SkillSlot skillSlot){
                         skillSlot.castSkill();
                     }

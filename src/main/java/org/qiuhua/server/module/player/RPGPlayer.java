@@ -99,16 +99,16 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
 
 
     /**
+     * 玩家状态 默认情况下是未登入
+     */
+    @Setter @Getter
+    private volatile PlayerState playerState = PlayerState.Unauthenticated;
+
+    /**
      * 玩家所持有的物品空间
      */
     @Getter
     private final LinkedHashMap<UUID, ItemSpaceData> itemSpaceMap = new LinkedHashMap<>();
-
-    /**
-     * 数据是否加载完成
-     */
-    @Getter @Setter
-    private boolean dataLoadingComplete = false;
 
     /**
      * 玩家当前的对话主题会话
@@ -270,7 +270,7 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
      */
     @Nullable
     public ItemStack putEquipSlotItem(String slotId, ItemStack itemStack){
-        if(!isDataLoadingComplete()) return null;
+        if(playerState != PlayerState.Ready) return null;
         AbstractSlotData slotData = slotDataMap.get(slotId);
         if(slotData == null) return null;
         //检查槽位是否满足放入条件
@@ -297,7 +297,7 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
      */
     @Nullable
     public ItemStack takeEquipSlotItem(String slotId){
-        if(!isDataLoadingComplete()) return null;
+        if(playerState != PlayerState.Ready) return null;
         AbstractSlotData slotData = slotDataMap.get(slotId);
         if(slotData == null) return null;
 
@@ -369,7 +369,7 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
      * @param amount
      */
     public void addExp(String levelId ,int amount){
-        if(!isDataLoadingComplete()) return;
+        if(playerState != PlayerState.Ready) return;
         if(amount <= 0) {
             MSLogger.warn(this, "添加的经验必须大于0");
             return;
@@ -501,11 +501,11 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
      * 请求在下一 tick 合并发送一次魔力 HUD 快照。
      */
     public void requestMagicHudUpdate(){
-        if(magicHudUpdateScheduled) return;
+        if(magicHudUpdateScheduled || !magicInitialized) return;
         magicHudUpdateScheduled = true;
         scheduler().scheduleNextTick(() -> {
             magicHudUpdateScheduled = false;
-            if(loginData.isLoginSuccessful()) PlayerMainHUD.sendMagicPacket(this);
+            PlayerMainHUD.sendMagicPacket(this);
         });
     }
 
@@ -606,16 +606,17 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
     @Override
     public void tick(long time){
         super.tick(time);
-        if(isDataLoadingComplete()) tickBuffEffects();
-        if(!loginData.isLoginSuccessful() && getAliveTicks() > LoginConfig.timeout_login_timeout){
+        if((playerState == PlayerState.Unauthenticated || playerState == PlayerState.Authenticating) && getAliveTicks() > LoginConfig.timeout_login_timeout){
             kick("登入超时");
         }
-        //每秒恢复一次魔力值
-        if(loginData.isLoginSuccessful() && isDataLoadingComplete() && ++magicRestoreTick >= 20){
-            magicRestoreTick = 0;
-            addMagic(restoreMagic);
+        if(playerState == PlayerState.Ready) {
+            tickBuffEffects();
+            //每秒恢复一次魔力值
+            if(++magicRestoreTick >= 20){
+                magicRestoreTick = 0;
+                addMagic(restoreMagic);
+            }
         }
-
     }
 
 
@@ -632,7 +633,7 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
      */
     @Override
     public boolean damage(Damage damage){
-        if(!isDataLoadingComplete()) return false;
+        if(playerState != PlayerState.Ready) return false;
         if(damage instanceof CombatData combatData){
             long nowTime = TimeUtils.systemTimestamp();
             //这里是攻击间隔必须大于100ms
@@ -679,7 +680,7 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
      * @param combatData
      */
     public void restoreHealth(CombatData combatData){
-        if(!isDataLoadingComplete()) return;
+        if(playerState != PlayerState.Ready) return;
         RestoreHealthCalculateEvent.Start restoreHealthCalculateStartEvent = new RestoreHealthCalculateEvent.Start(this, combatData);
         MinecraftServer.getGlobalEventHandler().call(restoreHealthCalculateStartEvent);
         if(restoreHealthCalculateStartEvent.isCancelled()) return;

@@ -23,6 +23,7 @@ import org.qiuhua.server.base.listener.EventPriority;
 import org.qiuhua.server.module.database.event.DataLoadCompleteEvent;
 import org.qiuhua.server.module.itemlib.ItemManager;
 import org.qiuhua.server.module.login.event.LoginSuccessfulEvent;
+import org.qiuhua.server.module.player.PlayerState;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.module.player.config.PlayerConfig;
 import org.qiuhua.server.module.player.event.PlayerJumpEvent;
@@ -66,6 +67,11 @@ public class PlayerListener extends AbstractListener {
     public void onClientMouseClickEvent(ClientMouseClickEvent event) {
         if(event.isCancelled()) return;
         RPGPlayer rpgPlayer = event.getPlayer();
+        if(rpgPlayer.getPlayerState() != PlayerState.Ready){
+            event.setCancelled(true);
+            return;
+        };
+
         if(rpgPlayer.getGameMode() == GameMode.CREATIVE || rpgPlayer.getGameMode() == GameMode.SPECTATOR) return;
         String skillId = rpgPlayer.getNormalAttackSkillId();
         if(skillId == null || skillId.isEmpty()) return;
@@ -131,7 +137,7 @@ public class PlayerListener extends AbstractListener {
     public void onPlayerGameModeChangeEvent(PlayerGameModeChangeEvent event){
         RPGPlayer rpgPlayer = (RPGPlayer) event.getPlayer();
         rpgPlayer.scheduleNextTick(entity -> {
-            if(rpgPlayer.isDataLoadingComplete()) rpgPlayer.refreshMappedInventorySlots();
+            if(rpgPlayer.getPlayerState() == PlayerState.Ready) rpgPlayer.refreshMappedInventorySlots();
         });
         CameraSetting cameraSetting = (CameraSetting) ConfigManager.getAllConfig().get("arcartx:camera_setting");
         rpgPlayer.getArcartXEntity().setViewLockMode(event.getNewGameMode() != GameMode.CREATIVE ? cameraSetting.getForce() : 0);
@@ -144,6 +150,10 @@ public class PlayerListener extends AbstractListener {
     @EventListener(priority = EventPriority.LOWEST)
     public void onInventoryPreClickEvent(InventoryPreClickEvent event){
         RPGPlayer rpgPlayer = (RPGPlayer) event.getPlayer();
+        if(rpgPlayer.getPlayerState() != PlayerState.Ready){
+            event.setCancelled(true);
+            return;
+        };
         AbstractInventory abstractInventory = event.getInventory();
         if(!(abstractInventory instanceof PlayerInventory)) return;
         if(rpgPlayer.getGameMode() == GameMode.CREATIVE) return;

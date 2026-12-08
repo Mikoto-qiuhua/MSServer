@@ -17,6 +17,7 @@ import org.qiuhua.server.base.loot.loots.ILootResult;
 import org.qiuhua.server.base.loot.loots.ItemLoot;
 import org.qiuhua.server.module.placeholder.PlaceholderInt;
 import org.qiuhua.server.module.placeholder.PlaceholderManager;
+import org.qiuhua.server.module.player.PlayerState;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.logger.MSLogger;
 import org.qiuhua.server.utils.yaml.ConfigurationSection;
@@ -34,11 +35,13 @@ public class LootTable {
         registerLootType(LootType.ITEM, ItemLoot.class);
         registerLootType(LootType.EXP, ExpLoot.class);
 
+
         EventListenerRegistry.NORMAL.addListener(PickupItemEvent.class, event -> {
             if (event.isCancelled()) return;
 
             if (!(event.getEntity() instanceof RPGPlayer rpgPlayer)) return;
-            if (!rpgPlayer.isDataLoadingComplete()) {
+            //数据未加载完前不允许捡物品
+            if (rpgPlayer.getPlayerState() != PlayerState.Ready) {
                 event.setCancelled(true);
                 return;
             }
@@ -243,7 +246,6 @@ public class LootTable {
             });
         };
         players.forEach(rpgPlayer -> {
-            if(!rpgPlayer.isDataLoadingComplete()) return;
             try {
                 List<ILootResult> lootResults = getLootResult(rpgPlayer, variables);
                 LootsDistributeEvent lootsDistributeEvent = new LootsDistributeEvent(rpgPlayer, lootResults);
@@ -281,7 +283,6 @@ public class LootTable {
             });
         };
         players.forEach(rpgPlayer -> {
-            if(!rpgPlayer.isDataLoadingComplete()) return;
             try {
                 List<ILootResult> lootResults = getLootResult(rpgPlayer, variables);
                 LootsDistributeEvent lootsDistributeEvent = new LootsDistributeEvent(rpgPlayer, lootResults);

@@ -5,6 +5,8 @@ import org.qiuhua.server.base.buff.IBuffEffect;
 import org.qiuhua.server.module.buff.command.BuffCommand;
 import org.qiuhua.server.module.buff.database.BuffDataModule;
 import org.qiuhua.server.module.database.DatabaseManager;
+import org.qiuhua.server.module.player.PlayerState;
+import org.qiuhua.server.module.player.RPGPlayer;
 
 import java.util.List;
 
@@ -32,11 +34,10 @@ public class BuffManager {
      * @param refreshDuration 叠加后是否刷新时长
      * @param persist 是否持久化
      */
-    public static void addAttributeBuff(Entity entity, String buffId, int duration, List<String> attributes,
-                                          int maxStacks, int interval, boolean refreshDuration, boolean persist) {
+    public static void addAttributeBuff(Entity entity, String buffId, int duration, List<String> attributes, int maxStacks, int interval, boolean refreshDuration, boolean persist) {
+        if(entity instanceof RPGPlayer player && player.getPlayerState() != PlayerState.Ready) return;
         if(!(entity instanceof IBuffEffect holder)) return;
-        AttributeBuffEffect buff = new AttributeBuffEffect(entity, buffId, duration, attributes,
-                maxStacks, interval, refreshDuration, persist);
+        AttributeBuffEffect buff = new AttributeBuffEffect(entity, buffId, duration, attributes, maxStacks, interval, refreshDuration, persist);
         holder.applyBuffEffect(buffId, buff);
     }
 

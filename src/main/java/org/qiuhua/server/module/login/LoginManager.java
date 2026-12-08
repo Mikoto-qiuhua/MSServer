@@ -15,6 +15,7 @@ import org.qiuhua.server.module.login.data.LoginData;
 import org.qiuhua.server.module.login.database.LoginDataModule;
 import org.qiuhua.server.module.login.event.RegisterSuccessfulEvent;
 import org.qiuhua.server.module.login.ui.LoginMainUi;
+import org.qiuhua.server.module.player.PlayerState;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.module.login.event.LoginSuccessfulEvent;
 import org.qiuhua.server.module.login.listener.LoginListener;
@@ -38,7 +39,8 @@ public class LoginManager {
      */
     public static final EventNode<PlayerEvent> loginNode = EventNode.type("Login_Node", EventFilter.PLAYER, (((playerEvent, player) -> {
         RPGPlayer rpgPlayer = (RPGPlayer) player;
-        return !rpgPlayer.getLoginData().isLoginSuccessful();
+        PlayerState state = rpgPlayer.getPlayerState();
+        return state == PlayerState.Unauthenticated;
     })));
 
     public static void init(){
@@ -108,7 +110,7 @@ public class LoginManager {
      */
     public static boolean register(RPGPlayer rpgPlayer, String password){
         LoginData loginData = rpgPlayer.getLoginData();
-        if(loginData.getPassword() != null || loginData.isLoginSuccessful()) return false;
+        if(loginData.getPassword() != null || rpgPlayer.getPlayerState() != PlayerState.Unauthenticated) return false;
         if(checkPasswordChars(password) && checkPasswordLength(password)){
             loginData.setPassword(password);
             loginData.setFirstLogin(System.currentTimeMillis());
@@ -132,22 +134,21 @@ public class LoginManager {
      */
     public static boolean login(RPGPlayer rpgPlayer, String password){
         LoginData loginData = rpgPlayer.getLoginData();
-        if(loginData.getPassword() == null || loginData.isLoginSuccessful()) return false;
+        if(loginData.getPassword() == null || rpgPlayer.getPlayerState() != PlayerState.Authenticating) return false;
         //如果密码符合
         if(loginData.getPassword().equals(password)){
             Long time = System.currentTimeMillis();
             loginData.setLastTimeLogin(time);
             loginData.setNowLogin(time);
-            loginData.setLoginSuccessful(true);
             kickTime.remove(rpgPlayer.getUuid());
 
             // 异步保存登录数据，避免卡线程
             ((AbstractDataModule<LoginData>) DatabaseManager.getModule("LOGIN")).saveData(rpgPlayer, loginData);
 
             LoginMainUi.close(rpgPlayer);
-            if(rpgPlayer.isAdmin()){
-                rpgPlayer.refreshCommands(); //注意这里因为命令补全的问题所以需要在登入成功后刷新一次 只有玩家是管理员的情况下才刷新
-            }
+
+            //触发登入成功之前将玩家状态修改为已登入
+            rpgPlayer.setPlayerState(PlayerState.Authenticated);
             MinecraftServer.getGlobalEventHandler().call(new LoginSuccessfulEvent(rpgPlayer));
             MSLogger.debug(rpgPlayer,"成功登入");
             LoginMessageConfig.instance.sendMessage("LoginSuccessful", rpgPlayer);

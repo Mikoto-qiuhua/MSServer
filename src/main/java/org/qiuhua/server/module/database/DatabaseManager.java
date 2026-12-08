@@ -14,6 +14,7 @@ import org.qiuhua.server.module.database.sql.MySqlDataSource;
 import org.qiuhua.server.module.database.sql.SqlDataSource;
 import org.qiuhua.server.module.database.sql.SqliteDataSource;
 import org.qiuhua.server.module.database.ui.LoadingMainUi;
+import org.qiuhua.server.module.player.PlayerState;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.logger.MSLogger;
 import org.qiuhua.server.utils.scheduler.SchedulerManager;
@@ -200,7 +201,6 @@ public class DatabaseManager {
         }, SchedulerManager.getAsyncExecutor()).thenRun(() -> {
             player.scheduler().scheduleNextTick(() -> {
                 if(!player.isOnline()) return;
-                player.setDataLoadingComplete(true);
                 MinecraftServer.getGlobalEventHandler().call(new DataLoadCompleteEvent(player));
             });
         });
@@ -217,6 +217,9 @@ public class DatabaseManager {
         requireInitialized();
         List<AbstractDataModule<?>> modules = sortedModules();
         return CompletableFuture.runAsync(() -> {
+            if(player.getPlayerState() != PlayerState.Ready){
+                throw new IllegalStateException("PLAYER_NOT_READY");
+            }
             try(Connection conn = sqlDataSource.getConnection()){
                 for(AbstractDataModule<?> module : modules){
                     if(!module.isAutoSave()) continue;
@@ -249,7 +252,7 @@ public class DatabaseManager {
         List<RPGPlayer> onlinePlayers = MinecraftServer.getConnectionManager().getOnlinePlayers().stream()
                 .filter(p -> p instanceof RPGPlayer)
                 .map(p -> (RPGPlayer) p)
-                .filter(p -> p.isDataLoadingComplete() && p.getLoginData().isLoginSuccessful())
+                .filter(p -> p.getPlayerState() == PlayerState.Ready)
                 .toList();
         if(onlinePlayers.isEmpty()) return CompletableFuture.completedFuture(null);
 
@@ -267,7 +270,7 @@ public class DatabaseManager {
             List<RPGPlayer> onlinePlayers = MinecraftServer.getConnectionManager().getOnlinePlayers().stream()
                     .filter(p -> p instanceof RPGPlayer)
                     .map(p -> (RPGPlayer) p)
-                    .filter(p -> p.isDataLoadingComplete() && p.getLoginData().isLoginSuccessful())
+                    .filter(p -> p.getPlayerState() == PlayerState.Ready)
                     .toList();
             if(!onlinePlayers.isEmpty()){
                 MSLogger.info("开始保存 {} 名在线玩家数据", onlinePlayers.size());

@@ -14,6 +14,8 @@ import org.qiuhua.server.module.buff.AuraBuffEffect;
 import org.qiuhua.server.module.placeholder.PlaceholderBoolean;
 import org.qiuhua.server.module.placeholder.PlaceholderInt;
 import org.qiuhua.server.module.placeholder.PlaceholderManager;
+import org.qiuhua.server.module.player.PlayerState;
+import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.module.skill.SkillManager;
 import org.qiuhua.server.module.skill.config.SkillConfig;
 import org.qiuhua.server.module.skill.skills.SkillExecution;
@@ -161,6 +163,7 @@ public class AuraMechanic extends AbstractSkillMechanic<IEntitySelector> impleme
      */
     @Override
     public void castAtEntity(SkillExecution execution, Entity entity) {
+        if(entity instanceof RPGPlayer player && player.getPlayerState() != PlayerState.Ready) return;
         if(!(entity instanceof IBuffEffect holder)) return;
         if(auraName == null || auraName.isEmpty()) return;
         SkillMetadata metadata = execution.getMetadata();

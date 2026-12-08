@@ -4,6 +4,7 @@ import net.minestom.server.event.Event;
 import net.minestom.server.event.EventListener;
 import net.minestom.server.MinecraftServer;
 import org.qiuhua.server.base.listener.EventListenerRegistry;
+import org.qiuhua.server.module.player.PlayerState;
 import org.qiuhua.server.module.quest.objective.ObjectiveRegistry;
 import org.qiuhua.server.base.listener.EventPriority;
 import org.qiuhua.server.module.quest.Quest;
@@ -135,7 +136,7 @@ public abstract class AbstractObjectiveCountable<E extends Event>{
      * @param event 触发目标的事件
      */
     protected void handlePlayerQuests(RPGPlayer player, E event) {
-        if(!player.isDataLoadingComplete()) return;
+        if(player.getPlayerState() != PlayerState.Ready) return;
         player.getQuestMap().values().forEach(quest -> {
             if(quest.getStatus() != Quest.Status.ACTIVE) return;
             if(quest.getQuestTemplate() == null) return;

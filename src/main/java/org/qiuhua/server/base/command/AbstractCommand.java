@@ -18,6 +18,7 @@ import net.minestom.server.command.builder.arguments.ArgumentString;
 import net.minestom.server.command.builder.arguments.ArgumentType;
 import net.minestom.server.command.builder.suggestion.SuggestionEntry;
 import org.jetbrains.annotations.Nullable;
+import org.qiuhua.server.module.player.PlayerState;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.logger.MSLogger;
 
@@ -53,7 +54,7 @@ public abstract class AbstractCommand extends Command {
                 return true;
             }
             if(commandSender instanceof RPGPlayer rpgPlayer){
-                return rpgPlayer.getLoginData().isLoginSuccessful() && rpgPlayer.isAdmin();
+                return rpgPlayer.getPlayerState() == PlayerState.Ready && rpgPlayer.isAdmin();
             }
             return false;
         });

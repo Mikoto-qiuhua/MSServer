@@ -25,6 +25,7 @@ import org.qiuhua.server.module.itemlib.ItemData;
 import org.qiuhua.server.module.itemlib.ItemManager;
 import org.qiuhua.server.module.itemlib.ItemSerializer;
 import org.qiuhua.server.module.itemlib.ui.ItemMainUi;
+import org.qiuhua.server.module.player.PlayerState;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.TimeUtils;
 import org.qiuhua.server.utils.logger.MSLogger;
@@ -75,7 +76,7 @@ public class ItemLibCommand extends AbstractCommand {
 
             addSyntax((sender, context) -> {
                 RPGPlayer targetPlayer = AbstractCommand.resolveTargetPlayer(sender, context, playerName);
-                if (targetPlayer == null || !targetPlayer.isDataLoadingComplete()) {
+                if (targetPlayer == null || targetPlayer.getPlayerState() != PlayerState.Ready) {
                     return;
                 }
                 Map<String, String> nodeData = parseData(context.get(data));
@@ -115,7 +116,7 @@ public class ItemLibCommand extends AbstractCommand {
         private Inspect() {
             super("inspect");
             setDefaultExecutor((sender, context) -> {
-                if (sender instanceof RPGPlayer rpgPlayer && rpgPlayer.isDataLoadingComplete()) {
+                if (sender instanceof RPGPlayer rpgPlayer && rpgPlayer.getPlayerState() == PlayerState.Ready) {
                     inspectItem(rpgPlayer).forEach(sender::sendMessage);
                 }
             });
@@ -127,7 +128,7 @@ public class ItemLibCommand extends AbstractCommand {
         private Refresh() {
             super("refresh");
             setDefaultExecutor((sender, context) -> {
-                if (sender instanceof RPGPlayer rpgPlayer && rpgPlayer.isDataLoadingComplete()) {
+                if (sender instanceof RPGPlayer rpgPlayer && rpgPlayer.getPlayerState() == PlayerState.Ready) {
                     rpgPlayer.setItemInMainHand(ItemManager.refresh(
                             rpgPlayer.getItemInMainHand(), rpgPlayer));
                 }
@@ -140,7 +141,7 @@ public class ItemLibCommand extends AbstractCommand {
         private Reroll() {
             super("reroll");
             setDefaultExecutor((sender, context) -> {
-                if (sender instanceof RPGPlayer rpgPlayer && rpgPlayer.isDataLoadingComplete()) {
+                if (sender instanceof RPGPlayer rpgPlayer && rpgPlayer.getPlayerState() == PlayerState.Ready) {
                     rpgPlayer.setItemInMainHand(ItemManager.reroll(rpgPlayer.getItemInMainHand(), rpgPlayer));
                 }
             });
@@ -152,7 +153,7 @@ public class ItemLibCommand extends AbstractCommand {
         private Serialize() {
             super("serialize");
             setDefaultExecutor((sender, context) -> {
-                if (sender instanceof RPGPlayer rpgPlayer && rpgPlayer.isDataLoadingComplete()) {
+                if (sender instanceof RPGPlayer rpgPlayer && rpgPlayer.getPlayerState() == PlayerState.Ready) {
                     String json = ItemSerializer.serialize(rpgPlayer.getItemInMainHand());
                     MSLogger.debug(rpgPlayer, "物品库物品 JSON: {}", json);
                 }

@@ -202,6 +202,7 @@ public class PlayerDataModule extends AbstractDataModule<PlayerData> {
                 if(item != null && !item.isAir()) player.getInventory().setItemStack(slot, item);
             });
         }
+
         player.refreshSlotLocks();
         player.refreshMappedInventorySlots();
         player.refreshLevelDisplay();

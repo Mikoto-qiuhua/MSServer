@@ -4,6 +4,7 @@ import org.qiuhua.server.base.config.ConfigManager;
 import org.qiuhua.server.module.conversation.command.ConversationCommand;
 import org.qiuhua.server.module.conversation.config.ConversationFileThemeConfig;
 import org.qiuhua.server.module.conversation.ui.ConversationMainUI;
+import org.qiuhua.server.module.player.PlayerState;
 import org.qiuhua.server.module.player.RPGPlayer;
 
 import java.util.HashMap;
@@ -33,9 +34,7 @@ public class ConversationManager {
      * @param themeId
      */
     public static void openConversationTheme(RPGPlayer rpgPlayer, String themeId){
-        //玩家登入且数据加载完成后才能执行
-        if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return;
-
+        if(rpgPlayer.getPlayerState() != PlayerState.Ready) return;
         ConversationTheme conversationTheme = allConversationDataMap.get(themeId);
         if(conversationTheme == null) return;
         ConversationNode startNode = conversationTheme.getStartNode(rpgPlayer);

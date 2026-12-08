@@ -13,6 +13,7 @@ import org.qiuhua.server.module.itemlib.ItemManager;
 import org.qiuhua.server.module.placeholder.PlaceholderInt;
 import org.qiuhua.server.module.placeholder.PlaceholderManager;
 import org.qiuhua.server.module.placeholder.PlaceholderString;
+import org.qiuhua.server.module.player.PlayerState;
 import org.qiuhua.server.module.player.RPGPlayer;
 
 import java.util.*;
@@ -110,7 +111,7 @@ public class ItemLoot extends AbstractLoot {
          */
         @Override
         public boolean run(RPGPlayer rpgPlayer) {
-            if(!rpgPlayer.isOnline() || !rpgPlayer.isDataLoadingComplete()){
+            if(!rpgPlayer.isOnline() || rpgPlayer.getPlayerState() != PlayerState.Ready){
                 return false;
             }
             //背包无法容纳全部战利品时通知监听器处理剩余物品

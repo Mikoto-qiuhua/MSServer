@@ -15,6 +15,7 @@ import org.qiuhua.server.module.furniture.FurnitureComponent;
 import org.qiuhua.server.module.furniture.FurnitureManager;
 import org.qiuhua.server.module.furniture.entity.FurnitureModelEntity;
 import org.qiuhua.server.module.furniture.event.FurnitureEvent;
+import org.qiuhua.server.module.player.PlayerState;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.TimeUtils;
 import org.qiuhua.server.utils.logger.MSLogger;
@@ -35,8 +36,7 @@ public class FurnitureListener extends AbstractListener {
         if(event.getHand() != PlayerHand.MAIN) return;
 
         RPGPlayer rpgPlayer = (RPGPlayer) event.getPlayer();
-        //玩家登入且数据加载完成后才能执行
-        if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return;
+        if(rpgPlayer.getPlayerState() != PlayerState.Ready) return;
 
         //获取当前主手的物品
         ItemStack itemStack = rpgPlayer.getItemInMainHand();
@@ -70,8 +70,7 @@ public class FurnitureListener extends AbstractListener {
     @EventListener(priority = EventPriority.MONITOR)
     public void onPlayerEntityInteractEvent(PlayerEntityInteractEvent event){
         RPGPlayer rpgPlayer = (RPGPlayer) event.getPlayer();
-        //玩家登入且数据加载完成后才能执行
-        if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return;
+        if(rpgPlayer.getPlayerState() != PlayerState.Ready) return;
 
         //不是左手交互就取消
         if(event.getHand() != PlayerHand.MAIN) return;
@@ -105,8 +104,7 @@ public class FurnitureListener extends AbstractListener {
     @EventListener(priority = EventPriority.MONITOR)
     public void onEntityAttackEvent(EntityAttackEvent event){
         if(event.getEntity() instanceof RPGPlayer rpgPlayer){
-            //玩家登入且数据加载完成后才能执行
-            if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return;
+            if(rpgPlayer.getPlayerState() != PlayerState.Ready) return;
             //拿到实际的家具模型实体
             FurnitureModelEntity furnitureModelEntity = FurnitureManager.getFurnitureModelEntity(event.getTarget());
             if(furnitureModelEntity == null) return;

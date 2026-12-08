@@ -4,6 +4,7 @@ import lombok.Getter;
 import net.minestom.server.entity.Entity;
 import org.qiuhua.server.base.attribute.IAttribute;
 import org.qiuhua.server.base.buff.AbstractBuffEffect;
+import org.qiuhua.server.base.buff.IBuffEffect;
 import org.qiuhua.server.module.attribute.AttributeCompileGroup;
 import org.qiuhua.server.module.attribute.AttributeManager;
 
@@ -51,11 +52,26 @@ public class AttributeBuffEffect extends AbstractBuffEffect {
         sourceKey = "buff:" + id;
     }
 
+    /**
+     * 挂载存档中的Buff并登记属性来源，由角色数据恢复统一重算属性。
+     * 同一会话中已挂载的同名Buff保留原有状态。
+     */
+    public void restoreWithoutAttributeUpdate() {
+        if (source instanceof IBuffEffect holder && source instanceof IAttribute attribute
+                && holder.getBuffEffects().putIfAbsent(id, this) == null) {
+            registerAttributes(attribute);
+        }
+    }
+
+    private void registerAttributes(IAttribute attribute) {
+        AttributeCompileGroup attributeCompileGroup = AttributeManager.getStringAttributeGroup(attributes, source, Map.of("aura", this));
+        attribute.addAttribute(attributeCompileGroup, sourceKey);
+    }
+
     @Override
     protected void onStart(){
         if(source instanceof IAttribute attribute){
-            AttributeCompileGroup attributeCompileGroup = AttributeManager.getStringAttributeGroup(attributes, source, Map.of("aura", this));
-            attribute.addAttribute(attributeCompileGroup, sourceKey);
+            registerAttributes(attribute);
             attribute.updateAttribute();
         }
     }
@@ -80,8 +96,7 @@ public class AttributeBuffEffect extends AbstractBuffEffect {
     protected void onStacksChanged() {
         if(source instanceof IAttribute attribute){
             attribute.removeAttribute(sourceKey);
-            AttributeCompileGroup attributeCompileGroup = AttributeManager.getStringAttributeGroup(attributes, source, Map.of("aura", this));
-            attribute.addAttribute(attributeCompileGroup, sourceKey);
+            registerAttributes(attribute);
             attribute.updateAttribute();
         }
     }

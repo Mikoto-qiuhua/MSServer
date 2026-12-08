@@ -15,6 +15,7 @@ import org.qiuhua.server.module.itemspace.database.ItemSpaceDataModule;
 import org.qiuhua.server.module.itemspace.event.ItemSpacePutItemEvent;
 import org.qiuhua.server.module.itemspace.event.ItemSpaceTakeItemEvent;
 import org.qiuhua.server.module.itemspace.ui.ItemSpaceMainUi;
+import org.qiuhua.server.module.player.PlayerState;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.ItemUtils;
 import org.qiuhua.server.utils.logger.MSLogger;
@@ -42,7 +43,7 @@ public class ItemSpaceManager {
      */
     public static boolean createItemSpace(RPGPlayer rpgPlayer, String itemSpaceId){
         //玩家登入且数据加载完成后才能执行
-        if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return false;
+        if(rpgPlayer.getPlayerState() != PlayerState.Ready) return false;
 
         ItemSpaceConfigData itemSpaceConfigData = ItemSpaceFileConfig.allItemSpaceConfig.get(itemSpaceId);
         if(itemSpaceConfigData == null) return false;
@@ -63,7 +64,7 @@ public class ItemSpaceManager {
     @Nullable
     public static Integer putItem(RPGPlayer rpgPlayer, UUID itemSpaceUUID, ItemStack itemStack, int amount){
         //玩家登入且数据加载完成后才能执行
-        if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return null;
+        if(rpgPlayer.getPlayerState() != PlayerState.Ready) return null;
 
         ItemSpaceData itemSpaceData = rpgPlayer.getItemSpaceMap().get(itemSpaceUUID);
         if(itemSpaceData == null) return null;
@@ -89,7 +90,7 @@ public class ItemSpaceManager {
      */
     public static boolean putItem(RPGPlayer rpgPlayer, UUID itemSpaceUUID, int slotId, ItemStack itemStack, int amount){
         //玩家登入且数据加载完成后才能执行
-        if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return false;
+        if(rpgPlayer.getPlayerState() != PlayerState.Ready) return false;
 
         ItemSpaceData itemSpaceData = rpgPlayer.getItemSpaceMap().get(itemSpaceUUID);
         if(itemSpaceData == null) return false;
@@ -113,7 +114,7 @@ public class ItemSpaceManager {
      */
     public static ItemStack takeItem(RPGPlayer rpgPlayer, UUID itemSpaceUUID, int slotId, int amount){
         //玩家登入且数据加载完成后才能执行
-        if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return ItemStack.AIR;
+        if(rpgPlayer.getPlayerState() != PlayerState.Ready) return ItemStack.AIR;
 
         ItemSpaceData itemSpaceData = rpgPlayer.getItemSpaceMap().get(itemSpaceUUID);
         if(itemSpaceData == null) return ItemStack.AIR;
@@ -132,7 +133,7 @@ public class ItemSpaceManager {
      * @return 数量快照。玩家未登录、ID 为空或没有匹配物品时，总数为 0 且明细为空
      */
     public static ItemAmountDetails findItemAmounts(RPGPlayer rpgPlayer, String itemId) {
-        if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete() || itemId == null || itemId.isEmpty()){
+        if(rpgPlayer.getPlayerState() != PlayerState.Ready || itemId == null || itemId.isEmpty()){
             return new ItemAmountDetails(0, List.of());
         }
         return findItemAmounts(itemId, rpgPlayer.getItemSpaceMap().values().stream().toList());
@@ -205,7 +206,7 @@ public class ItemSpaceManager {
      */
     public static boolean switchAutoPickup(RPGPlayer rpgPlayer, UUID itemSpaceUUID){
         //玩家登入且数据加载完成后才能执行
-        if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return false;
+        if(rpgPlayer.getPlayerState() != PlayerState.Ready) return false;
 
         ItemSpaceData itemSpaceData = rpgPlayer.getItemSpaceMap().get(itemSpaceUUID);
         if(itemSpaceData == null) return false;
@@ -225,7 +226,7 @@ public class ItemSpaceManager {
      */
     public static boolean switchItemCondition(RPGPlayer rpgPlayer, UUID itemSpaceUUID, String conditionId){
         //玩家登入且数据加载完成后才能执行
-        if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return false;
+        if(rpgPlayer.getPlayerState() != PlayerState.Ready) return false;
 
         ItemSpaceData itemSpaceData = rpgPlayer.getItemSpaceMap().get(itemSpaceUUID);
         if(itemSpaceData == null) return false;

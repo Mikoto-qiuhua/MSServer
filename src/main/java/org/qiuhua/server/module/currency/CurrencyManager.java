@@ -5,6 +5,7 @@ import org.qiuhua.server.base.config.ConfigManager;
 import org.qiuhua.server.module.currency.command.CurrencyCommand;
 import org.qiuhua.server.module.currency.config.CurrencyTypeConfig;
 import org.qiuhua.server.module.currency.event.PlayerCurrencyEvent;
+import org.qiuhua.server.module.player.PlayerState;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.logger.MSLogger;
 
@@ -27,8 +28,7 @@ public class CurrencyManager {
      * @return
      */
     public static long getBalance(RPGPlayer rpgPlayer, String currencyId){
-        //玩家登入且数据加载完成后才能执行
-        if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return 0;
+        if(rpgPlayer.getPlayerState() != PlayerState.Ready) return 0;
 
         if(!hasCurrency(currencyId)) return 0;
         return rpgPlayer.getCurrencyMap().computeIfAbsent(currencyId, k -> 0L);
@@ -42,8 +42,7 @@ public class CurrencyManager {
      * @return
      */
     public static boolean hasBalance(RPGPlayer rpgPlayer,String currencyId, long amount){
-        //玩家登入且数据加载完成后才能执行
-        if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return false;
+        if(rpgPlayer.getPlayerState() != PlayerState.Ready) return false;
 
         if(!hasCurrency(currencyId)) return false;
         long balance = getBalance(rpgPlayer, currencyId);
@@ -70,8 +69,7 @@ public class CurrencyManager {
      * @return
      */
     public static boolean deposit(RPGPlayer rpgPlayer ,String currencyId, long amount){
-        //玩家登入且数据加载完成后才能执行
-        if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return false;
+        if(rpgPlayer.getPlayerState() != PlayerState.Ready) return false;
 
         CurrencyDefinition definition = CurrencyTypeConfig.definitions.get(currencyId);
         if(definition == null || amount <= 0) return false;
@@ -106,8 +104,7 @@ public class CurrencyManager {
      * @return
      */
     public static boolean setBalance(RPGPlayer rpgPlayer ,String currencyId, long amount){
-        //玩家登入且数据加载完成后才能执行
-        if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return false;
+        if(rpgPlayer.getPlayerState() != PlayerState.Ready) return false;
 
         CurrencyDefinition definition = CurrencyTypeConfig.definitions.get(currencyId);
         if(definition == null || amount <= 0) return false;
@@ -134,8 +131,7 @@ public class CurrencyManager {
      * @return
      */
     public static boolean withdraw(RPGPlayer rpgPlayer ,String currencyId, long amount){
-        //玩家登入且数据加载完成后才能执行
-        if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return false;
+        if(rpgPlayer.getPlayerState() != PlayerState.Ready) return false;
 
         CurrencyDefinition definition = CurrencyTypeConfig.definitions.get(currencyId);
         if(definition == null || amount <= 0) return false;

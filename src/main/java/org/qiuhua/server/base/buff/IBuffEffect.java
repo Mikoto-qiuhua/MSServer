@@ -1,5 +1,8 @@
 package org.qiuhua.server.base.buff;
 
+import org.qiuhua.server.module.player.PlayerState;
+import org.qiuhua.server.module.player.RPGPlayer;
+
 import java.util.concurrent.ConcurrentHashMap;
 
 public interface IBuffEffect {
@@ -46,6 +49,7 @@ public interface IBuffEffect {
      * @param buffId buff标识
      */
     default void removeBuffEffect(String buffId) {
+        if(this instanceof RPGPlayer player && player.getPlayerState() != PlayerState.Ready) return;
         getBuffEffects().remove(buffId);
     }
 
@@ -54,6 +58,7 @@ public interface IBuffEffect {
      * @param buffId buff标识
      */
     default void stopBuffEffect(String buffId) {
+        if(this instanceof RPGPlayer player && player.getPlayerState() != PlayerState.Ready) return;
         AbstractBuffEffect stopped = getBuffEffects().remove(buffId);
         if(stopped != null){
             stopped.onEnd();

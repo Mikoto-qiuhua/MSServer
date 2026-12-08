@@ -32,12 +32,6 @@ public class LoginData {
     private String password = null;
 
     /**
-     * 是否登入成功
-     */
-    @Getter @Setter
-    private boolean loginSuccessful = false;
-
-    /**
      * 尝试登入的次数
      */
     @Getter @Setter

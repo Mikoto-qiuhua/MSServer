@@ -69,7 +69,7 @@ public class ExpLoot extends AbstractLoot {
          */
         @Override
         public boolean run(RPGPlayer rpgPlayer) {
-            if(!rpgPlayer.isOnline() || !rpgPlayer.isDataLoadingComplete()){
+            if(!rpgPlayer.isOnline()){
                 return false;
             }
             rpgPlayer.addExp(levelId, exp);

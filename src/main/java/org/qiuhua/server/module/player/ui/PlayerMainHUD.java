@@ -9,6 +9,7 @@ import org.qiuhua.server.arcartx.core.ui.adapter.CallBackType;
 import org.qiuhua.server.base.config.IConfig;
 import org.qiuhua.server.base.listener.EventListenerRegistry;
 import org.qiuhua.server.base.player.slot.AbstractSlotData;
+import org.qiuhua.server.module.player.PlayerState;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.module.player.event.PlayerEquipEvent;
 import org.qiuhua.server.module.player.event.PlayerMagicEvent;
@@ -96,8 +97,7 @@ public class PlayerMainHUD implements IConfig {
             if(data.isEmpty()) return;
             MSLogger.debug("{} 收到包 {} | {}", UI_ID, identifier, data);
             if(player instanceof RPGPlayer rpgPlayer){
-                //玩家没登入前不能执行
-                if(!rpgPlayer.getLoginData().isLoginSuccessful()) return;
+                if(rpgPlayer.getPlayerState() != PlayerState.Ready) return;
                 switch (identifier){
 
                 }
@@ -113,8 +113,7 @@ public class PlayerMainHUD implements IConfig {
      * @param rpgPlayer
      */
     public static void open(RPGPlayer rpgPlayer){
-        //玩家登入且数据加载完成后才能执行
-        if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return;
+        if(rpgPlayer.getPlayerState() != PlayerState.Ready) return;
         arcartXUI.open(rpgPlayer, () -> sendMagicPacket(rpgPlayer));
     }
 

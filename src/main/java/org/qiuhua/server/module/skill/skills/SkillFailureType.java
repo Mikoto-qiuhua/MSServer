@@ -9,5 +9,6 @@ public enum SkillFailureType {
     NO_TARGET,
     INSUFFICIENT_MAGIC,
     COOLDOWN,
-    GLOBAL_COOLDOWN
+    GLOBAL_COOLDOWN,
+    PLAYER_NOT_READY
 }

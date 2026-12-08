@@ -8,6 +8,7 @@ import org.qiuhua.server.base.listener.EventListener;
 import org.qiuhua.server.base.listener.EventPriority;
 import org.qiuhua.server.module.monster.entity.NPCEntity;
 import org.qiuhua.server.module.monster.event.NPCInteractEvent;
+import org.qiuhua.server.module.player.PlayerState;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.logger.MSLogger;
 
@@ -22,9 +23,8 @@ public class NPCListener extends AbstractListener {
         //不是主手交互就取消
         if(event.getHand() != PlayerHand.MAIN) return;
         RPGPlayer rpgPlayer = (RPGPlayer) event.getPlayer();
-        //玩家登入且数据加载完成后才能执行
-        if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return;
         if(event.getTarget() instanceof NPCEntity npcEntity){
+            if(rpgPlayer.getPlayerState() != PlayerState.Ready) return;
             NPCInteractEvent npcInteractEvent = new NPCInteractEvent(rpgPlayer, npcEntity);
             MinecraftServer.getGlobalEventHandler().call(npcInteractEvent);
             if(npcInteractEvent.isCancelled()) return;

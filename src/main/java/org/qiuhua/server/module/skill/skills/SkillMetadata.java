@@ -106,7 +106,7 @@ public class SkillMetadata implements IMeta{
 
 
     /**
-     * 技能组释放失败的原因，仅在失败机制执行期间有效。
+     * 技能组释放失败的原因，包括进入失败机制前拒绝执行的情况。
      */
     @Getter @Setter @Accessors(chain = true)
     private SkillFailureType failureType;

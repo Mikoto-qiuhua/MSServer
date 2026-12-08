@@ -5,6 +5,7 @@ import net.minestom.server.command.builder.arguments.ArgumentString;
 import net.minestom.server.command.builder.arguments.ArgumentType;
 import org.qiuhua.server.base.command.AbstractCommand;
 import org.qiuhua.server.base.world.AbstractWorldInstance;
+import org.qiuhua.server.module.player.PlayerState;
 import org.qiuhua.server.module.world.WorldManager;
 import org.qiuhua.server.module.world.config.WorldFileConfig;
 import org.qiuhua.server.module.world.ui.WorldMainUi;
@@ -47,7 +48,7 @@ public class WorldCommand extends AbstractCommand {
                     RPGPlayer targetPlayer = AbstractCommand.resolveTargetPlayer(sender, context, playerName);
                     AbstractWorldInstance abstractWorldInstance = WorldManager.allWorldInstanceMap.values().stream().filter(world -> world.getDimensionName().equals(a)).findFirst().orElse(null);
                     if(abstractWorldInstance == null) return;
-                    if (targetPlayer != null) {
+                    if (targetPlayer != null && targetPlayer.getPlayerState() != PlayerState.Ready) {
                         abstractWorldInstance.tp(targetPlayer);
                     }
                 }

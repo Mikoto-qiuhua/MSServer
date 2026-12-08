@@ -24,6 +24,7 @@ import org.qiuhua.server.module.dungeon.theme.DungeonDepthInfoTemplate;
 import org.qiuhua.server.module.party.PartyData;
 import org.qiuhua.server.module.party.config.PartyConfig;
 import org.qiuhua.server.module.party.event.PartyPostEvent;
+import org.qiuhua.server.module.player.PlayerState;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.FileUtils;
 import org.qiuhua.server.utils.StringUtils;
@@ -130,9 +131,6 @@ public class DungeonMainUi implements IConfig {
 
         arcartXUI.registerCallBack(CallBackType.CLOSE, callData -> {
             if(callData.getPlayer() instanceof RPGPlayer rpgPlayer){
-                //玩家没登入前不能执行
-                if(!rpgPlayer.getLoginData().isLoginSuccessful()) return;
-
                 //玩家关闭界面时将他移除可视列表
                 UIDataCache uiDataCache = getViewUiData(rpgPlayer);
                 if(uiDataCache != null){
@@ -149,7 +147,7 @@ public class DungeonMainUi implements IConfig {
             MSLogger.debug("{} 收到包 {} | {}", UI_ID, identifier, data);
             if(player instanceof RPGPlayer rpgPlayer){
                 //玩家登入且数据加载完成后才能执行
-                if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return;
+                if(rpgPlayer.getPlayerState() != PlayerState.Ready) return;
 
                 if(identifier.equals("createParty")){
                     //如果玩家有派对就结束
@@ -208,7 +206,7 @@ public class DungeonMainUi implements IConfig {
                             String themeId = uiDataCache.themeId;
                             Integer depth = uiDataCache.depth;
                             if(themeId == null || depth == null) return;
-                            if(partyData.getPlayer().stream().anyMatch(p -> p.isOnline() && !p.isDataLoadingComplete())) return;
+                            if(partyData.getPlayer().stream().anyMatch(p -> p.isOnline() && rpgPlayer.getPlayerState() != PlayerState.Ready)) return;
                             //关掉玩家现在的全部界面
                             partyData.getPlayer().forEach(p -> {
                                 ArcartXUI a = p.getArcartXUI();
@@ -228,7 +226,7 @@ public class DungeonMainUi implements IConfig {
                                 if(callbackData.isAgreed()){
                                     //检查玩家是否都在线
                                     for(RPGPlayer p : callbackData.getParty().getPlayer()){
-                                        if(!p.isOnline() || !p.getLoginData().isLoginSuccessful()){
+                                        if(!p.isOnline() || rpgPlayer.getPlayerState() != PlayerState.Ready){
                                             partyData.forEachPlayer(player1 -> {
                                                 DungeonMessageConfig.instance.sendMessage("MemberOffline", player1, p);
                                             });
@@ -272,7 +270,7 @@ public class DungeonMainUi implements IConfig {
      * @param rpgPlayer
      */
     public static void open(RPGPlayer rpgPlayer){
-        if(!rpgPlayer.isDataLoadingComplete()) return;
+        if(rpgPlayer.getPlayerState() != PlayerState.Ready) return;
         arcartXUI.open(rpgPlayer, ()->{
             sendPartyInfoPacket(rpgPlayer);
             UIDataCache uiDataCache = getViewUiData(rpgPlayer);

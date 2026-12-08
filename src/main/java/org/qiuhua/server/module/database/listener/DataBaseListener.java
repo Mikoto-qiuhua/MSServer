@@ -11,6 +11,7 @@ import org.qiuhua.server.module.database.config.DatabaseConfig;
 import org.qiuhua.server.module.database.event.DataLoadCompleteEvent;
 import org.qiuhua.server.module.database.ui.LoadingMainUi;
 import org.qiuhua.server.module.login.event.LoginSuccessfulEvent;
+import org.qiuhua.server.module.player.PlayerState;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.logger.MSLogger;
 import org.qiuhua.server.utils.scheduler.SchedulerManager;
@@ -28,7 +29,7 @@ public class DataBaseListener extends AbstractListener {
     @EventListener(priority = EventPriority.MONITOR)
     public void onPlayerDisconnectEvent(PlayerDisconnectEvent event) {
         RPGPlayer rpgPlayer = (RPGPlayer) event.getPlayer();
-        if(!rpgPlayer.isDataLoadingComplete() || !rpgPlayer.getLoginData().isLoginSuccessful()) return;
+        if(rpgPlayer.getPlayerState() != PlayerState.Ready) return;
         DatabaseManager.saveAllData(rpgPlayer).thenAccept(v -> {
             MSLogger.info(rpgPlayer, "数据保存完成");
         }).exceptionally(ex -> {
@@ -44,10 +45,11 @@ public class DataBaseListener extends AbstractListener {
     @EventListener(priority = EventPriority.LOWEST)
     public void onLoginSuccessfulEvent(LoginSuccessfulEvent event) {
         RPGPlayer rpgPlayer = event.getPlayer();
+        //将玩家状态修改为开始加载数据
+        rpgPlayer.setPlayerState(PlayerState.LoadingPlayerData);
         LoadingMainUi.open(rpgPlayer);
-
         SchedulerManager.scheduleDelayed(DatabaseConfig.loadDelay, () -> {
-            if(!rpgPlayer.isOnline()) return;
+            if(!rpgPlayer.isOnline() || rpgPlayer.getPlayerState() != PlayerState.LoadingPlayerData) return;
             CacheManager cacheManager = DatabaseManager.getCacheManager();
             DatabaseManager.loadAllData(rpgPlayer).thenAccept(v -> {
                 if(cacheManager.isRedisEnabled())
@@ -62,8 +64,18 @@ public class DataBaseListener extends AbstractListener {
         });
     }
 
+
+    /**
+     * 玩家数据加载完成
+     * 关闭加载界面
+     * 为玩家设置状态为数据加载完成
+     * @param event
+     */
     @EventListener(priority = EventPriority.LOWEST)
     public void onDataLoadCompleteEvent(DataLoadCompleteEvent event) {
-        LoadingMainUi.close(event.getPlayer());
+        RPGPlayer player = event.getPlayer();
+        player.setPlayerState(PlayerState.Ready);
+        LoadingMainUi.close(player);
+        if(player.isAdmin()) player.refreshCommands();
     }
 }

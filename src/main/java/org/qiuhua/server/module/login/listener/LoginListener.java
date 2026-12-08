@@ -16,6 +16,7 @@ import org.qiuhua.server.module.login.database.LoginDataModule;
 import org.qiuhua.server.module.login.event.JoinServerEvent;
 import org.qiuhua.server.module.login.event.LoginSuccessfulEvent;
 import org.qiuhua.server.module.login.ui.LoginMainUi;
+import org.qiuhua.server.module.player.PlayerState;
 import org.qiuhua.server.module.world.WorldManager;
 import org.qiuhua.server.module.world.WorldType;
 import org.qiuhua.server.module.player.RPGPlayer;
@@ -92,8 +93,12 @@ public class LoginListener{
         LoginDataModule loginModule = (LoginDataModule) DatabaseManager.getModule("LOGIN");
         loginModule.loadData(rpgPlayer).thenAccept(data -> {
             if(data != null) loginModule.applyData(rpgPlayer, data);
-            //唤起登入功能
+            //玩家线程先应用账号记录，再允许认证请求。
             rpgPlayer.scheduleNextTick(_->{
+                if(!rpgPlayer.isOnline() || rpgPlayer.getPlayerState() != PlayerState.Unauthenticated) return;
+                if(data != null) loginModule.applyData(rpgPlayer, data);
+                rpgPlayer.setPlayerState(PlayerState.Authenticating);
+
                 //注册过 并且登入地址符合免登入地址 则为其自动登入
                 if(rpgPlayer.getLoginData().getPassword() != null){
                     SocketAddress address = rpgPlayer.getPlayerConnection().getRemoteAddress();
@@ -101,7 +106,7 @@ public class LoginListener{
                         String ip = inetAddress.getAddress().getHostAddress();
                         if(isIpAllowed(ip, LoginConfig.autoLoginIP)){
                             LoginManager.login(rpgPlayer, rpgPlayer.getLoginData().getPassword());
-                            MSLogger.info(rpgPlayer, "自动登入成功IP {}", ip);
+                            MSLogger.info(rpgPlayer, "自动登入成功 IP:{}", ip);
                             return;
                         }
                     }

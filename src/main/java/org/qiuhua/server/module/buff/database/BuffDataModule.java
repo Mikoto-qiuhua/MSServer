@@ -220,7 +220,7 @@ public class BuffDataModule extends AbstractDataModule<PlayerBuffData> {
     }
 
     /**
-     * 将加载的数据应用到玩家对象，在玩家tick线程按剩余时长重新挂载。
+     * 挂载存档中的Buff，由最后加载的 PlayerDataModule 刷新属性。
      * @param player 目标玩家
      * @param data Buff数据
      */
@@ -230,13 +230,7 @@ public class BuffDataModule extends AbstractDataModule<PlayerBuffData> {
         restoreBuffs(player, data.getBuffs());
     }
 
-    /**
-     * 按持久化记录在实体所属tick线程重新挂载属性Buff。
-     * @param player 目标玩家
-     * @param records 持久化记录列表
-     */
     private void restoreBuffs(RPGPlayer player, List<PlayerBuffData.BuffRecord> records) {
-        if (!(player instanceof IBuffEffect holder)) return;
         for (PlayerBuffData.BuffRecord record : records) {
             if (record == null || record.getBuffId() == null) continue;
             AttributeBuffEffect buff = new AttributeBuffEffect(player, record.getBuffId(), record.getDuration(),
@@ -244,7 +238,7 @@ public class BuffDataModule extends AbstractDataModule<PlayerBuffData> {
                     record.isRefreshDuration(), true);
             buff.setStacks(Math.max(1, Math.min(record.getStacks(), record.getMaxStacks())));
             buff.setRemainingTicks(record.getRemainingTicks());
-            holder.applyBuffEffect(record.getBuffId(), buff);
+            buff.restoreWithoutAttributeUpdate();
         }
     }
 }

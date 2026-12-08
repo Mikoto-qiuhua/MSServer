@@ -1,6 +1,7 @@
 package org.qiuhua.server.base.transaction;
 
 import net.minestom.server.timer.Task;
+import org.qiuhua.server.module.player.PlayerState;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.logger.MSLogger;
 
@@ -27,9 +28,14 @@ public final class AssetTransactionQueue {
 
     public void submit(AssetTransaction assetTransaction, Supplier<Result> execute, Consumer<Result> callback) {
         PendingTransaction transaction = new PendingTransaction(assetTransaction, execute, callback);
+        Status rejected;
         try {
             synchronized (this) {
-                if (!isOffline()) {
+                if (isOffline()) {
+                    rejected = Status.PLAYER_OFFLINE;
+                } else if (player.getPlayerState() != PlayerState.Ready) {
+                    rejected = Status.PLAYER_NOT_READY;
+                } else {
                     // 调度和入队共用同一把锁，tick 取出事务前一定能看到本次入队。
                     if (drainTask == null) {
                         drainTask = player.scheduler().scheduleNextTick(this::drain);
@@ -43,8 +49,10 @@ public final class AssetTransactionQueue {
             complete(transaction, Result.failed(Status.EXECUTION_ERROR));
             return;
         }
-        cancelOnDisconnect();
-        complete(transaction, Result.failed(Status.PLAYER_OFFLINE));
+        if (rejected == Status.PLAYER_OFFLINE) {
+            cancelOnDisconnect();
+        }
+        complete(transaction, Result.failed(rejected));
     }
 
     public boolean isOffline() {

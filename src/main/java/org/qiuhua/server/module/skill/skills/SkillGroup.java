@@ -14,6 +14,7 @@ import org.qiuhua.server.base.skill.selector.IEntitySelector;
 import org.qiuhua.server.base.skill.selector.IPosSelector;
 import org.qiuhua.server.base.skill.selector.ISelector;
 import org.qiuhua.server.module.placeholder.PlaceholderDouble;
+import org.qiuhua.server.module.player.PlayerState;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.module.skill.config.ConditionExpression;
 import org.qiuhua.server.module.skill.event.CastSkillEvent;
@@ -150,6 +151,12 @@ public class SkillGroup {
      */
     public boolean execute(SkillMetadata skillMetadata) {
         Entity casterEntity = skillMetadata.getCaster();
+
+        if(casterEntity instanceof RPGPlayer player && player.getPlayerState() != PlayerState.Ready){
+            setFailure(skillMetadata, SkillFailureType.PLAYER_NOT_READY, Map.of());
+            return false;
+        }
+
         if(casterEntity.isRemoved() || (casterEntity instanceof LivingEntity livingEntity && livingEntity.isDead())) return false;
 
         //启用了全局冷却 并且未冷却才触发

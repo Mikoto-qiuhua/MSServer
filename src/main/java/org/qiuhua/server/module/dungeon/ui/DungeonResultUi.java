@@ -12,6 +12,7 @@ import org.qiuhua.server.module.dungeon.DungeonResult;
 import org.qiuhua.server.module.dungeon.DungeonState;
 import org.qiuhua.server.module.dungeon.DungeonStats;
 import org.qiuhua.server.module.itemlib.ItemSerializer;
+import org.qiuhua.server.module.player.PlayerState;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.module.world.instance.DungeonWorldInstance;
 import org.qiuhua.server.utils.FileUtils;
@@ -67,8 +68,7 @@ public class DungeonResultUi implements IConfig {
             if(data.isEmpty()) return;
             MSLogger.debug("{} 收到包 {} | {}", UI_ID, identifier, data);
             if(player instanceof RPGPlayer rpgPlayer){
-                //玩家没登入前不能执行
-                if(!rpgPlayer.getLoginData().isLoginSuccessful()) return;
+                if(rpgPlayer.getPlayerState() != PlayerState.Ready) return;
                 switch (identifier){
                     case "leave":
                         if(rpgPlayer.getInstance() instanceof DungeonWorldInstance dungeonWorldInstance && dungeonWorldInstance.getDungeonState() == DungeonState.FINISHED){

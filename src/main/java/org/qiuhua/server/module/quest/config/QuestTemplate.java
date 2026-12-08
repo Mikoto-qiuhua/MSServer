@@ -4,6 +4,7 @@ import lombok.Getter;
 import net.minestom.server.MinecraftServer;
 import org.graalvm.polyglot.Value;
 import org.qiuhua.server.arcartx.core.config.waypoint.TrackData;
+import org.qiuhua.server.module.player.PlayerState;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.module.quest.*;
 import org.qiuhua.server.module.quest.event.RPGPlayerQuestEvent;
@@ -163,7 +164,7 @@ public class QuestTemplate {
      * @return
      */
     public boolean isAccept(RPGPlayer rpgPlayer){
-        if(!rpgPlayer.isDataLoadingComplete()) return false;
+        if(rpgPlayer.getPlayerState() != PlayerState.Ready) return false;
         //获取任务记录
         QuestRecord questRecord = rpgPlayer.getQuestRecordMap().get(questTemplateId);
 

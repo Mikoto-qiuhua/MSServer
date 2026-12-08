@@ -7,6 +7,7 @@ import net.minestom.server.item.ItemStack;
 import org.qiuhua.server.module.currency.CurrencyManager;
 import org.qiuhua.server.module.itemlib.ItemManager;
 import org.qiuhua.server.module.itemspace.ItemSpaceManager;
+import org.qiuhua.server.module.player.PlayerState;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.logger.MSLogger;
 
@@ -120,7 +121,7 @@ public class AssetTransaction {
      * @return 返回检查结果
      */
     public Preview preview() {
-        if(!rpgPlayer.isOnline() || !rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()){
+        if(!rpgPlayer.isOnline() || rpgPlayer.getPlayerState() != PlayerState.Ready){
             return new Preview(false, List.of());
         }
         List<Shortage> shortages = checkCurrencies();
@@ -169,8 +170,7 @@ public class AssetTransaction {
         if(queue.isOffline()){
             return Result.failed(Status.PLAYER_OFFLINE);
         }
-        //玩家未登入 数据未加载完
-        if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()){
+        if (rpgPlayer.getPlayerState() != PlayerState.Ready) {
             return Result.failed(Status.PLAYER_NOT_READY);
         }
 

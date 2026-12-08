@@ -7,6 +7,7 @@ import org.qiuhua.server.base.command.AbstractCommand;
 import org.qiuhua.server.base.entity.monster.AbstractMonsterEntity;
 import org.qiuhua.server.module.monster.MonsterManager;
 import org.qiuhua.server.module.monster.config.MonsterFileConfig;
+import org.qiuhua.server.module.player.PlayerState;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.module.skill.SkillManager;
 
@@ -41,7 +42,7 @@ public class SkillCommand extends AbstractCommand {
 
             addSyntax((sender, context) -> {
                 RPGPlayer targetPlayer = AbstractCommand.resolveTargetPlayer(sender, context, playerName);
-                if (targetPlayer == null) {
+                if (targetPlayer == null || targetPlayer.getPlayerState() != PlayerState.Ready) {
                     return;
                 }
                 String skill = context.get(skillId);

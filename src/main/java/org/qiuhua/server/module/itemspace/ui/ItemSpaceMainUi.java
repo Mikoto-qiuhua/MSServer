@@ -11,6 +11,7 @@ import org.qiuhua.server.arcartx.core.ui.adapter.CallBackType;
 import org.qiuhua.server.module.itemlib.ItemSerializer;
 import org.qiuhua.server.module.itemspace.ItemSpaceData;
 import org.qiuhua.server.module.itemspace.ItemSpaceManager;
+import org.qiuhua.server.module.player.PlayerState;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.FileUtils;
 import org.qiuhua.server.utils.LinkedHashMapUtils;
@@ -83,8 +84,7 @@ public class ItemSpaceMainUi implements IConfig {
             if(data.isEmpty()) return;
             MSLogger.debug("{} 收到包 {} | {}", UI_ID, identifier, data);
             if(player instanceof RPGPlayer rpgPlayer){
-                //玩家登入且数据加载完成后才能执行
-                if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return;
+                if(rpgPlayer.getPlayerState() != PlayerState.Ready) return;
 
                 switch (identifier){
                     //翻页
@@ -160,8 +160,7 @@ public class ItemSpaceMainUi implements IConfig {
      * @param targetRpgPlayer
      */
     public static void open(RPGPlayer rpgPlayer, RPGPlayer targetRpgPlayer){
-        //玩家登入且数据加载完成后才能执行
-        if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete() || !targetRpgPlayer.isDataLoadingComplete()) return;
+        if(rpgPlayer.getPlayerState() != PlayerState.Ready || targetRpgPlayer.getPlayerState() != PlayerState.Ready) return;
 
         ViewUiData viewUiData = getViewUiData(rpgPlayer);
         viewUiData.targetRpgPlayer = targetRpgPlayer;

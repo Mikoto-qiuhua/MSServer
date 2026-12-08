@@ -13,6 +13,7 @@ import org.qiuhua.server.module.attribute.AttributeManager;
 import org.qiuhua.server.module.attribute.ReadPattern;
 import org.qiuhua.server.module.enchantment.EnchantmentDefinition;
 import org.qiuhua.server.module.enchantment.EnchantmentManager;
+import org.qiuhua.server.module.player.PlayerState;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.module.itemlib.ItemSerializer;
 import org.qiuhua.server.utils.FileUtils;
@@ -70,9 +71,7 @@ public class PlayerBackpackUi implements IConfig {
         arcartXUI = ArcartXUIRegistry.register(UI_ID, config);
         arcartXUI.registerCallBack(CallBackType.OPEN, callData -> {
             RPGPlayer player = (RPGPlayer) callData.getPlayer();
-            //玩家登入且数据加载完成后才能执行
-            if(!player.getLoginData().isLoginSuccessful() || !player.isDataLoadingComplete()) return;
-
+            if(player.getPlayerState() != PlayerState.Ready) return;
             sendSlotInfoPacket(player);
             sendAttributesInfoPacket(player);
             sendEnchantmentInfoPacket(player);
@@ -89,9 +88,7 @@ public class PlayerBackpackUi implements IConfig {
             if(data.isEmpty()) return;
             MSLogger.debug("{} 收到包 {} | {}", UI_ID, identifier, data);
             if(player instanceof RPGPlayer rpgPlayer){
-                //玩家登入且数据加载完成后才能执行
-                if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return;
-
+                if(rpgPlayer.getPlayerState() != PlayerState.Ready) return;
                 switch (identifier){
                     //装备槽位交互
                     case "handleEquipSlot":
@@ -112,8 +109,7 @@ public class PlayerBackpackUi implements IConfig {
      * @param rpgPlayer
      */
     public static void open(RPGPlayer rpgPlayer){
-        //玩家登入且数据加载完成后才能执行
-        if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return;
+        if(rpgPlayer.getPlayerState() != PlayerState.Ready) return;
         arcartXUI.open(rpgPlayer, ()->{
 
         });

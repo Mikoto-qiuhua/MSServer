@@ -10,6 +10,7 @@ import org.qiuhua.server.module.conversation.ConversationNode;
 import org.qiuhua.server.module.conversation.ConversationReply;
 import org.qiuhua.server.module.conversation.ConversationSession;
 import org.qiuhua.server.module.conversation.ConversationTheme;
+import org.qiuhua.server.module.player.PlayerState;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.FileUtils;
 import org.qiuhua.server.utils.logger.MSLogger;
@@ -58,9 +59,7 @@ public class ConversationMainUI implements IConfig {
         arcartXUI = ArcartXUIRegistry.register(UI_ID, config);
         arcartXUI.registerCallBack(CallBackType.CLOSE, callData -> {
             RPGPlayer rpgPlayer = (RPGPlayer) callData.getPlayer();
-            //玩家没登入前不能执行
-            if(!rpgPlayer.getLoginData().isLoginSuccessful()) return;
-
+            if(rpgPlayer.getPlayerState() != PlayerState.Ready) return;
             rpgPlayer.setConversationSession(null);
         });
 
@@ -75,9 +74,7 @@ public class ConversationMainUI implements IConfig {
             if(data.isEmpty()) return;
             MSLogger.debug("{} 收到包 {} | {}", UI_ID, identifier, data);
             if(player instanceof RPGPlayer rpgPlayer){
-                //玩家登入且数据加载完成后才能执行
-                if(!rpgPlayer.getLoginData().isLoginSuccessful() || !rpgPlayer.isDataLoadingComplete()) return;
-
+                if(rpgPlayer.getPlayerState() != PlayerState.Ready) return;
                 switch (identifier){
                     case "reply":
                         if(data.size() == 1){

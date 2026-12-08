@@ -22,6 +22,7 @@ import org.qiuhua.server.module.party.PartyData;
 import org.qiuhua.server.module.party.command.PartyCommand;
 import org.qiuhua.server.module.party.config.PartyConfig;
 import org.qiuhua.server.module.party.listener.PartyListener;
+import org.qiuhua.server.module.player.PlayerState;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.module.world.WorldManager;
 import org.qiuhua.server.module.world.instance.DungeonWorldInstance;
@@ -136,7 +137,7 @@ public class DungeonManager {
      */
     @Nullable
     public static DungeonWorldInstance create(String themeId, @Nullable String templateId, PartyData party,  @Nullable Integer depth){
-        if(party.getPlayer().stream().anyMatch(player -> !player.isDataLoadingComplete())) return null;
+        if(party.getPlayer().stream().anyMatch(player -> player.getPlayerState() != PlayerState.Ready)) return null;
         AbstractDungeonTheme dungeonTheme = themeMap.get(themeId);
         if(dungeonTheme == null){
             MSLogger.warn(party.getOwner(), "未加载的地牢主题 {}", themeId);
@@ -215,7 +216,7 @@ public class DungeonManager {
     public static int getPartyAvailableDepth(AbstractDungeonTheme dungeonTheme, PartyData party){
         int availableDepth = dungeonTheme.getMaxDepth();
         for(RPGPlayer player : party.getPlayer()){
-            DungeonThemePlayerData playerData = player.isDataLoadingComplete()
+            DungeonThemePlayerData playerData = player.getPlayerState() == PlayerState.Ready
                     ? player.getDungeonThemeDataMap().get(dungeonTheme.getThemeId()) : null;
             int playerDepth = playerData == null ? dungeonTheme.getDefaultDepth() : playerData.getDepth();
             availableDepth = Math.min(availableDepth, playerDepth);

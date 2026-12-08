@@ -30,6 +30,7 @@ import org.qiuhua.server.module.monster.entity.GatherableEntity;
 import org.qiuhua.server.module.monster.event.GatherableDepletedEvent;
 import org.qiuhua.server.module.monster.event.MonsterDeathEvent;
 import org.qiuhua.server.module.party.PartyData;
+import org.qiuhua.server.module.player.PlayerState;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.module.quest.QuestRecord;
 import org.qiuhua.server.module.quest.Task;
@@ -296,12 +297,10 @@ public class DungeonWorldInstance extends AbstractWorldInstance {
 
         //成功结算 只有在线玩家才能执行
         partyData.getPlayer().forEach(rpgPlayer -> {
-            if(!rpgPlayer.isOnline() || !dungeonSettlement.getLootResultMap().containsKey(rpgPlayer.getUuid())){
+            if(!rpgPlayer.isOnline() || !dungeonSettlement.getLootResultMap().containsKey(rpgPlayer.getUuid()) || rpgPlayer.getPlayerState() != PlayerState.Ready){
                 MSLogger.debug(rpgPlayer, "领取地牢 {} 奖励失败,玩家不在线", dungeonTheme.getThemeId());
                 return;
             }
-            if(!rpgPlayer.isDataLoadingComplete()) return;
-
             DungeonThemePlayerData dungeonThemePlayerData = rpgPlayer.getDungeonThemeDataMap().get(dungeonTheme.getThemeId());
             //有通关次数的情况
             if(dungeonThemePlayerData.hasEntryTimes()){

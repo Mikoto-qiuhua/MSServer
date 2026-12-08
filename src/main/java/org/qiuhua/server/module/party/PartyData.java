@@ -12,6 +12,7 @@ import org.qiuhua.server.module.party.config.PartyConfig;
 import org.qiuhua.server.module.party.event.PartyPostEvent;
 import org.qiuhua.server.module.party.event.PartyPreEvent;
 import org.qiuhua.server.module.party.event.PartyVoteEvent;
+import org.qiuhua.server.module.player.PlayerState;
 import org.qiuhua.server.module.world.instance.DungeonWorldInstance;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.TimeUtils;
@@ -120,7 +121,7 @@ public class PartyData {
      * @return
      */
     public boolean join(RPGPlayer rpgPlayer){
-        if(!rpgPlayer.isDataLoadingComplete()) return false;
+        if(rpgPlayer.getPlayerState() != PlayerState.Ready) return false;
         if(isLocked()){
             MSLogger.debug(rpgPlayer, "派对已锁定,无法加入 {} 的派对", owner.getUsername());
             PartyMessageConfig.instance.sendMessage("Lock", rpgPlayer);
