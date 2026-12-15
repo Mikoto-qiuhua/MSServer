@@ -1,4 +1,4 @@
-package org.qiuhua.server.module.currency;
+package org.qiuhua.server.module.player.currency;
 
 import lombok.Getter;
 import org.qiuhua.server.utils.yaml.ConfigurationSection;

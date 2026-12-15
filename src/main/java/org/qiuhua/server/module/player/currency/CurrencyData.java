@@ -1,54 +1,64 @@
-package org.qiuhua.server.module.currency;
+package org.qiuhua.server.module.player.currency;
 
+import lombok.Getter;
 import net.minestom.server.MinecraftServer;
-import org.qiuhua.server.base.config.ConfigManager;
-import org.qiuhua.server.module.currency.command.CurrencyCommand;
-import org.qiuhua.server.module.currency.config.CurrencyTypeConfig;
-import org.qiuhua.server.module.currency.event.PlayerCurrencyEvent;
+import org.qiuhua.server.base.transaction.AssetOperation;
 import org.qiuhua.server.module.player.PlayerState;
 import org.qiuhua.server.module.player.RPGPlayer;
+import org.qiuhua.server.module.player.config.CurrencyConfig;
+import org.qiuhua.server.module.player.event.PlayerCurrencyEvent;
 import org.qiuhua.server.utils.logger.MSLogger;
 
+import java.util.concurrent.ConcurrentHashMap;
 
-import java.util.Map;
+public class CurrencyData {
 
-public class CurrencyManager {
 
-    public static void init(){
-        ConfigManager.loadConfig("currency", "type", new CurrencyTypeConfig());
-        new CurrencyCommand();
+    private final RPGPlayer rpgPlayer;
+
+
+
+    /**
+     * 玩家当前持有的货币
+     */
+    @Getter
+    private final ConcurrentHashMap<String, Long> currencyMap = new ConcurrentHashMap<>();
+
+    public CurrencyData(RPGPlayer rpgPlayer){
+        this.rpgPlayer = rpgPlayer;
+        //初始化货币信息
+        CurrencyConfig.definitions.forEach((id, definition) -> {
+            currencyMap.put(id, 0L);
+        });
     }
 
 
     /**
      * 获取玩家指定货币的余额
      * 没有货币的情况下返回0
-     * @param rpgPlayer
      * @param currencyId
      * @return
      */
-    public static long getBalance(RPGPlayer rpgPlayer, String currencyId){
+    public long getBalance(String currencyId){
         if(rpgPlayer.getPlayerState() != PlayerState.Ready) return 0;
 
         if(!hasCurrency(currencyId)) return 0;
-        return rpgPlayer.getCurrencyMap().computeIfAbsent(currencyId, k -> 0L);
+        return currencyMap.computeIfAbsent(currencyId, k -> 0L);
     }
+
 
     /**
      * 判断余额是否足够
-     * @param rpgPlayer
      * @param currencyId
      * @param amount
      * @return
      */
-    public static boolean hasBalance(RPGPlayer rpgPlayer,String currencyId, long amount){
+    public boolean hasBalance(String currencyId, long amount){
         if(rpgPlayer.getPlayerState() != PlayerState.Ready) return false;
-
         if(!hasCurrency(currencyId)) return false;
-        long balance = getBalance(rpgPlayer, currencyId);
+        long balance = getBalance(currencyId);
         return balance >= amount;
     }
-
 
     /**
      * 判断货币类型是否存在
@@ -56,9 +66,10 @@ public class CurrencyManager {
      * @param currencyId
      * @return
      */
-    public static boolean hasCurrency(String currencyId){
-        return CurrencyTypeConfig.definitions.containsKey(currencyId);
+    private boolean hasCurrency(String currencyId){
+        return CurrencyConfig.definitions.containsKey(currencyId);
     }
+
 
     /**
      * 增加货币
@@ -66,12 +77,13 @@ public class CurrencyManager {
      * 增加后的结果不会超出设定的最大值
      * @param currencyId
      * @param amount
+     * @param assetOperation 本次操作的来源
      * @return
      */
-    public static boolean deposit(RPGPlayer rpgPlayer ,String currencyId, long amount){
+    public boolean deposit(String currencyId, long amount, AssetOperation assetOperation){
         if(rpgPlayer.getPlayerState() != PlayerState.Ready) return false;
 
-        CurrencyDefinition definition = CurrencyTypeConfig.definitions.get(currencyId);
+        CurrencyDefinition definition = CurrencyConfig.definitions.get(currencyId);
         if(definition == null || amount <= 0) return false;
 
         PlayerCurrencyEvent.Deposit playerCurrencyEvent = new PlayerCurrencyEvent.Deposit(rpgPlayer, currencyId, amount);
@@ -80,7 +92,6 @@ public class CurrencyManager {
         amount = playerCurrencyEvent.getAmount();
 
         long balanceMax = definition.getMax();
-        Map<String, Long> currencyMap = rpgPlayer.getCurrencyMap();
 
         //当前余额不存在视为 0
         long current = currencyMap.getOrDefault(currencyId, 0L);
@@ -92,21 +103,21 @@ public class CurrencyManager {
         long newBalance = (amount >= remaining) ? balanceMax : current + amount;
 
         currencyMap.put(currencyId, newBalance);
-        MSLogger.debug(rpgPlayer, "货币 {} 余额增加 {},当前 {} -> {}", currencyId, amount, current, newBalance);
+        MSLogger.debug(rpgPlayer, "货币 {} 余额增加 {},变动 {} -> {} ({})", currencyId, amount, current, newBalance, assetOperation);
         return true;
     }
 
     /**
      * 设置货币余额
-     * @param rpgPlayer
      * @param currencyId
      * @param amount
+     * @param assetOperation 本次操作的来源
      * @return
      */
-    public static boolean setBalance(RPGPlayer rpgPlayer ,String currencyId, long amount){
+    public boolean setBalance(String currencyId, long amount, AssetOperation assetOperation){
         if(rpgPlayer.getPlayerState() != PlayerState.Ready) return false;
 
-        CurrencyDefinition definition = CurrencyTypeConfig.definitions.get(currencyId);
+        CurrencyDefinition definition = CurrencyConfig.definitions.get(currencyId);
         if(definition == null || amount <= 0) return false;
 
         PlayerCurrencyEvent.Set playerCurrencyEvent = new PlayerCurrencyEvent.Set(rpgPlayer, currencyId, amount);
@@ -116,8 +127,9 @@ public class CurrencyManager {
 
         long balanceMax = definition.getMax();
         amount = Math.min(amount, balanceMax);
-        rpgPlayer.getCurrencyMap().put(currencyId, amount);
-        MSLogger.debug(rpgPlayer, "货币 {} 余额设置为 {}", currencyId, amount);
+        long nowCurrency = currencyMap.getOrDefault(currencyId, 0L);
+        currencyMap.put(currencyId, amount);
+        MSLogger.debug(rpgPlayer, "货币 {} 余额设置为 {},变动 {} -> {} ({})", currencyId, amount, nowCurrency, amount, assetOperation);
         return true;
     }
 
@@ -125,23 +137,21 @@ public class CurrencyManager {
      * 扣除货币
      * 扣除的数值不允许小于或等于0
      * 只有余额够的情况下才能扣除
-     * @param rpgPlayer
      * @param currencyId
      * @param amount
+     * @param assetOperation 本次操作的来源
      * @return
      */
-    public static boolean withdraw(RPGPlayer rpgPlayer ,String currencyId, long amount){
+    public boolean withdraw(String currencyId, long amount, AssetOperation assetOperation){
         if(rpgPlayer.getPlayerState() != PlayerState.Ready) return false;
 
-        CurrencyDefinition definition = CurrencyTypeConfig.definitions.get(currencyId);
+        CurrencyDefinition definition = CurrencyConfig.definitions.get(currencyId);
         if(definition == null || amount <= 0) return false;
 
         PlayerCurrencyEvent.Withdraw playerCurrencyEvent = new PlayerCurrencyEvent.Withdraw(rpgPlayer, currencyId, amount);
         MinecraftServer.getGlobalEventHandler().call(playerCurrencyEvent);
         if(playerCurrencyEvent.isCancelled()) return false;
         amount = playerCurrencyEvent.getAmount();
-
-        Map<String, Long> currencyMap = rpgPlayer.getCurrencyMap();
 
         //当前余额不存在视为 0
         long current = currencyMap.getOrDefault(currencyId, 0L);
@@ -153,10 +163,9 @@ public class CurrencyManager {
         long newBalance = current - amount;
 
         currencyMap.put(currencyId, newBalance);
-        MSLogger.debug(rpgPlayer, "货币 {} 余额扣除 {}", currencyId, amount, current, newBalance);
+        MSLogger.debug(rpgPlayer, "货币 {} 余额扣除 {},变动 {} -> {} ({})", currencyId, amount, current, newBalance, assetOperation);
         return true;
     }
-
 
 
 }

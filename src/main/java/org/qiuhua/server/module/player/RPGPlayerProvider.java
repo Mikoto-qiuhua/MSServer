@@ -5,7 +5,9 @@ import net.minestom.server.network.PlayerProvider;
 import net.minestom.server.network.player.GameProfile;
 import net.minestom.server.network.player.PlayerConnection;
 import org.qiuhua.server.base.config.ConfigManager;
-import org.qiuhua.server.module.player.command.PlayerCommand;
+import org.qiuhua.server.module.player.command.CurrencyCommand;
+import org.qiuhua.server.module.player.config.CurrencyConfig;
+import org.qiuhua.server.module.player.command.ExpCommand;
 import org.qiuhua.server.module.player.config.LevelConfig;
 import org.qiuhua.server.module.player.config.PlayerConfig;
 import org.qiuhua.server.module.player.config.PlayerMessageConfig;
@@ -22,8 +24,10 @@ public class RPGPlayerProvider implements PlayerProvider {
         ConfigManager.loadConfig("player", "config", new PlayerConfig());
         ConfigManager.loadConfig("player", "backpackUi", new PlayerBackpackUi());
         ConfigManager.loadConfig("player", "hud", new PlayerMainHUD());
-        new PlayerCommand();
+        ConfigManager.loadConfig("player", "currency", new CurrencyConfig());
+        new ExpCommand();
         new PlayerListener();
+        new CurrencyCommand();
         DatabaseManager.register(new PlayerDataModule());
     }
 

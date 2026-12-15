@@ -4,7 +4,6 @@ package org.qiuhua.server.base.transaction;
 import lombok.Getter;
 import net.minestom.server.inventory.PlayerInventory;
 import net.minestom.server.item.ItemStack;
-import org.qiuhua.server.module.currency.CurrencyManager;
 import org.qiuhua.server.module.itemlib.ItemManager;
 import org.qiuhua.server.module.itemspace.ItemSpaceManager;
 import org.qiuhua.server.module.player.PlayerState;
@@ -59,6 +58,11 @@ public class AssetTransaction {
      */
     private boolean submitted;
 
+    /**
+     * 本次操作的来源
+     */
+    @Getter
+    private AssetOperation assetOperation = AssetOperation.SYSTEM;
 
     /**
      * 构造一个资产事务
@@ -67,6 +71,12 @@ public class AssetTransaction {
     public AssetTransaction(RPGPlayer rpgPlayer) {
         this.rpgPlayer = rpgPlayer;
     }
+
+    public AssetTransaction(RPGPlayer rpgPlayer, AssetOperation assetOperation) {
+        this.rpgPlayer = rpgPlayer;
+        this.assetOperation = assetOperation;
+    }
+
 
     /**
      * 设置是否从普通背包扣除。
@@ -198,13 +208,13 @@ public class AssetTransaction {
             for (Map.Entry<String, Long> entry : currencies.entrySet()) {
                 String currencyId = entry.getKey();
                 long amount = entry.getValue();
-                if (!CurrencyManager.withdraw(rpgPlayer, currencyId, amount)) {
-                    long balance = CurrencyManager.getBalance(rpgPlayer, currencyId);
+                if (!rpgPlayer.getCurrencyData().withdraw(currencyId, amount, assetOperation)) {
+                    long balance = rpgPlayer.getCurrencyData().getBalance(currencyId);
                     Shortage shortage = new Shortage.CurrencyShortage(currencyId, amount, balance, amount - balance);
                     MSLogger.warn(rpgPlayer, "扣除资产时出现资产不足,货币 {},数量 {}", currencyId, amount);
                     return new Result(Status.INSUFFICIENT, List.of(shortage), deductions);
                 }
-                deductions.add(new Deduction.CurrencyDeduction(currencyId, amount));
+                deductions.add(new Deduction.CurrencyDeduction(currencyId, amount, rpgPlayer.getCurrencyData().getBalance(currencyId)));
             }
 
             //按添加顺序扣除物品，首次失败时立即返回已完成的扣除明细。
@@ -222,6 +232,8 @@ public class AssetTransaction {
             MSLogger.error(rpgPlayer, "扣除资产时发生异常", ex);
             return new Result(Status.EXECUTION_ERROR, List.of(), deductions);
         }
+
+
         return new Result(Status.SUCCESS, List.of(), deductions);
     }
 
@@ -276,7 +288,7 @@ public class AssetTransaction {
         List<Shortage> shortages = new ArrayList<>();
         currencies.forEach((key, value) -> {
             //获取余额
-            long balance = CurrencyManager.getBalance(rpgPlayer, key);
+            long balance = rpgPlayer.getCurrencyData().getBalance(key);
             //如果余额不足则添加明细
             if(balance < value){
                 Shortage shortage = new Shortage.CurrencyShortage(key, value, balance, value - balance);

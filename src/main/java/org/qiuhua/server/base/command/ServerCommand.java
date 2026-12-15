@@ -11,6 +11,7 @@ import org.qiuhua.server.ServerStatus;
 import org.qiuhua.server.arcartx.core.entity.data.ArcartXPlayer;
 import org.qiuhua.server.base.config.IConfig;
 import org.qiuhua.server.base.config.ConfigManager;
+import org.qiuhua.server.base.transaction.AssetTransaction;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.logger.MSLogger;
 
@@ -29,8 +30,22 @@ public class ServerCommand extends AbstractCommand {
 
         addCommand("test", "临时测试代码", (commandSender, commandContext) -> {
             if(commandSender instanceof RPGPlayer rpgPlayer){
-                ArcartXPlayer arcartXPlayer = rpgPlayer.getArcartXEntity();
-                arcartXPlayer.setAnimationPack("sword");
+                AssetTransaction assetTransaction = new AssetTransaction(rpgPlayer);
+                assetTransaction.addCurrency("金币", 500);
+                assetTransaction.setItemSpace(true).addItem("枯骨碎片", 5);
+                assetTransaction.submit(result -> {
+                    if(result.success()){
+                        MSLogger.debug(rpgPlayer, "本次资产调度成功");
+                    }else {
+                        MSLogger.debug(rpgPlayer, "本次资产调度失败");
+                        MSLogger.debug(rpgPlayer, "原因: {}", result.status());
+                        MSLogger.debug(rpgPlayer, "已成功的项目: {}", result.deductions());
+                        MSLogger.debug(rpgPlayer, "已失败的项目: {}", result.shortages());
+                    }
+                });
+
+
+
             }
         });
         addCommand(new reload(), "重载全部配置/指定配置");

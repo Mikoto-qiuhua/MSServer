@@ -1,7 +1,6 @@
 package org.qiuhua.server.module.player.database;
 
 import com.google.gson.reflect.TypeToken;
-import net.minestom.server.entity.attribute.Attribute;
 import net.minestom.server.item.ItemStack;
 import org.qiuhua.server.base.database.AbstractDataModule;
 import org.qiuhua.server.base.player.slot.AbstractSlotData;
@@ -11,7 +10,6 @@ import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.module.player.data.PlayerData;
 import org.qiuhua.server.module.player.level.LevelData;
 import org.qiuhua.server.module.player.ui.PlayerMainHUD;
-import org.qiuhua.server.utils.logger.MSLogger;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -23,7 +21,7 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * 玩家核心数据模块，负责等级数据、槽位数据和生命值的 Redis 与 SQL 持久化。
+ * 玩家核心数据模块，负责 Redis 与 SQL 之间的玩家快照读写。
  */
 public class PlayerDataModule extends AbstractDataModule<PlayerData> {
 
@@ -51,6 +49,14 @@ public class PlayerDataModule extends AbstractDataModule<PlayerData> {
     }
 
     @Override
+    protected PlayerData deserializeFromCache(String json) {
+        PlayerData data = super.deserializeFromCache(json);
+        // 旧缓存应回源 SQL，避免空快照覆盖已迁移的数据。
+        if(data == null || data.getCurrencyDataMap() == null || data.getPersistentDataMap() == null) return null;
+        return data;
+    }
+
+    @Override
     public void createTable() throws SQLException {
         sqlDataSource.executeCreateTable("CREATE TABLE IF NOT EXISTS player_data (" +
                 "player_uuid VARCHAR(36) NOT NULL," +
@@ -59,6 +65,8 @@ public class PlayerDataModule extends AbstractDataModule<PlayerData> {
                 "inventory_data LONGTEXT NOT NULL," +
                 "health FLOAT NOT NULL," +
                 "magic DOUBLE NOT NULL," +
+                "currency_data LONGTEXT NOT NULL," +
+                "persistent_data LONGTEXT NOT NULL," +
                 "UNIQUE(player_uuid)" +
                 ")");
     }
@@ -108,7 +116,8 @@ public class PlayerDataModule extends AbstractDataModule<PlayerData> {
 
     @Override
     public PlayerData loadDataSync(RPGPlayer player, Connection connection) throws SQLException {
-        try(PreparedStatement statement = connection.prepareStatement("SELECT level_data, slot_data, inventory_data, health, magic FROM player_data WHERE player_uuid = ?")) {
+        try(PreparedStatement statement = connection.prepareStatement(
+                "SELECT level_data, slot_data, inventory_data, health, magic, currency_data, persistent_data FROM player_data WHERE player_uuid = ?")) {
             statement.setString(1, player.getUuid().toString());
             try(ResultSet result = statement.executeQuery()) {
                 if(!result.next()) return null;
@@ -118,11 +127,17 @@ public class PlayerDataModule extends AbstractDataModule<PlayerData> {
                         new TypeToken<Map<String, String>>(){}.getType());
                 Map<Integer, String> inventoryDataMap = GSON.fromJson(result.getString("inventory_data"),
                         new TypeToken<Map<Integer, String>>(){}.getType());
+                Map<String, Long> currencyDataMap = GSON.fromJson(result.getString("currency_data"),
+                        new TypeToken<Map<String, Long>>(){}.getType());
+                Map<String, PlayerData.PersistentEntry> persistentDataMap = GSON.fromJson(result.getString("persistent_data"),
+                        new TypeToken<Map<String, PlayerData.PersistentEntry>>(){}.getType());
                 if(levelDataMap == null) levelDataMap = new HashMap<>();
                 if(slotDataMap == null) slotDataMap = new HashMap<>();
                 if(inventoryDataMap == null) inventoryDataMap = new HashMap<>();
+                if(currencyDataMap == null) currencyDataMap = new HashMap<>();
+                if(persistentDataMap == null) persistentDataMap = new HashMap<>();
                 return new PlayerData(levelDataMap, slotDataMap, inventoryDataMap,
-                        result.getFloat("health"), result.getDouble("magic"));
+                        result.getFloat("health"), result.getDouble("magic"), currencyDataMap, persistentDataMap);
             }
         }
     }
@@ -130,9 +145,10 @@ public class PlayerDataModule extends AbstractDataModule<PlayerData> {
     @Override
     public void saveDataSync(RPGPlayer player, PlayerData data, Connection connection) throws SQLException {
         String sql = SqlDialect.buildUpsert("player_data",
-                List.of("player_uuid", "level_data", "slot_data", "inventory_data", "health", "magic"),
+                List.of("player_uuid", "level_data", "slot_data", "inventory_data", "health", "magic",
+                        "currency_data", "persistent_data"),
                 List.of("player_uuid"),
-                List.of("level_data", "slot_data", "inventory_data", "health", "magic"),
+                List.of("level_data", "slot_data", "inventory_data", "health", "magic", "currency_data", "persistent_data"),
                 sqlDataSource.getType());
         try(PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setString(1, player.getUuid().toString());
@@ -141,6 +157,8 @@ public class PlayerDataModule extends AbstractDataModule<PlayerData> {
             statement.setString(4, GSON.toJson(data.getInventoryDataMap()));
             statement.setFloat(5, data.getHealth());
             statement.setDouble(6, data.getMagic());
+            statement.setString(7, GSON.toJson(data.getCurrencyDataMap()));
+            statement.setString(8, GSON.toJson(data.getPersistentDataMap()));
             statement.executeUpdate();
         }
     }
@@ -163,7 +181,11 @@ public class PlayerDataModule extends AbstractDataModule<PlayerData> {
             ItemStack item = player.getInventory().getItemStack(slot);
             if(!item.isAir()) inventory.put(slot, ItemSerializer.serialize(item, null));
         }
-        return new PlayerData(levels, slots, inventory, player.getHealth(), player.getMagic());
+        Map<String, Long> currencies = new HashMap<>(player.getCurrencyData().getCurrencyMap());
+        Map<String, PlayerData.PersistentEntry> persistentData = new HashMap<>();
+        player.getPersistentData().snapshot().forEach((key, value) ->
+                persistentData.put(key, PlayerData.PersistentEntry.fromValue(value)));
+        return new PlayerData(levels, slots, inventory, player.getHealth(), player.getMagic(), currencies, persistentData);
     }
 
     @Override
@@ -176,7 +198,15 @@ public class PlayerDataModule extends AbstractDataModule<PlayerData> {
             player.heal();
             PlayerMainHUD.sendSkillSlotDataPacket(player);
             return;
-        };
+        }
+        if(data.getPersistentDataMap() != null) {
+            Map<String, Object> values = new HashMap<>();
+            data.getPersistentDataMap().forEach((key, entry) -> values.put(key, entry.toValue()));
+            player.getPersistentData().restoreSnapshot(values);
+        }
+        if(data.getCurrencyDataMap() != null) {
+            player.getCurrencyData().getCurrencyMap().putAll(data.getCurrencyDataMap());
+        }
         if(data.getLevelDataMap() != null) {
             data.getLevelDataMap().forEach((id, entry) -> {
                 LevelData levelData = player.getLevelDataMap().get(id);

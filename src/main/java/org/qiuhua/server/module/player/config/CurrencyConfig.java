@@ -1,7 +1,7 @@
-package org.qiuhua.server.module.currency.config;
+package org.qiuhua.server.module.player.config;
 
 import org.qiuhua.server.base.config.IConfig;
-import org.qiuhua.server.module.currency.CurrencyDefinition;
+import org.qiuhua.server.module.player.currency.CurrencyDefinition;
 import org.qiuhua.server.utils.FileUtils;
 import org.qiuhua.server.utils.logger.MSLogger;
 import org.qiuhua.server.utils.yaml.file.YamlConfiguration;
@@ -10,7 +10,7 @@ import java.io.File;
 import java.util.HashMap;
 import java.util.Map;
 
-public class CurrencyTypeConfig implements IConfig {
+public class CurrencyConfig implements IConfig {
 
     public static final Map<String, CurrencyDefinition> definitions = new HashMap<>();
 
@@ -28,15 +28,14 @@ public class CurrencyTypeConfig implements IConfig {
     @Override
     public void load() {
         definitions.clear();
-        if(!new File(FileUtils.getDataFolder(), "currency/currency.yml").exists()) {
-            FileUtils.saveResource("currency/currency.yml", false);
+        if(!new File(FileUtils.getDataFolder(), "player/currency.yml").exists()) {
+            FileUtils.saveResource("player/currency.yml", false);
         }
-        YamlConfiguration config = FileUtils.loadFile("currency/currency.yml");
+        YamlConfiguration config = FileUtils.loadFile("player/currency.yml");
         for(String key : config.getKeys(false)) {
             CurrencyDefinition currencyDefinition = new CurrencyDefinition(key, config.getConfigurationSection(key));
             definitions.put(key, currencyDefinition);
         }
-
         MSLogger.info("加载货币配置 {} 个", definitions.size());
     }
 

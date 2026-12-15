@@ -30,11 +30,12 @@ import org.qiuhua.server.base.enchantment.IEnchantment;
 import org.qiuhua.server.base.trigger.ITriggerProfile;
 import org.qiuhua.server.base.trigger.TriggerProfile;
 import org.qiuhua.server.module.combat.event.RestoreHealthCalculateEvent;
-import org.qiuhua.server.module.currency.config.CurrencyTypeConfig;
 import org.qiuhua.server.module.dungeon.DungeonManager;
 import org.qiuhua.server.module.enchantment.EnchantmentManager;
 import org.qiuhua.server.module.enchantment.EnchantmentNBTData;
+import org.qiuhua.server.module.player.currency.CurrencyData;
 import org.qiuhua.server.module.player.config.PlayerMessageConfig;
+import org.qiuhua.server.module.player.data.PlayerPersistentData;
 import org.qiuhua.server.module.player.event.PlayerMagicEvent;
 import org.qiuhua.server.module.player.level.LevelData;
 import org.qiuhua.server.module.player.config.LevelConfig;
@@ -71,7 +72,6 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
 
     @Getter
     private final ArcartXPlayer arcartXEntity = new ArcartXPlayer(this);
-
 
     /**
      * 玩家当前攻击使用的基础技能
@@ -170,7 +170,7 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
      * 玩家当前持有的货币
      */
     @Getter
-    private final ConcurrentHashMap<String, Long> currencyMap = new ConcurrentHashMap<>();
+    private final CurrencyData currencyData = new CurrencyData(this);
 
     /** 当前玩家会话的资产事务队列。 */
     @Getter
@@ -255,10 +255,6 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
             dungeonThemeDataMap.put(key, new DungeonThemePlayerData(dungeonTheme));
         });
 
-        //初始化货币信息
-        CurrencyTypeConfig.definitions.forEach((id, definition) -> {
-            currencyMap.put(id, 0L);
-        });
     }
 
 
@@ -705,6 +701,10 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
 
     @Getter
     private final Map<String, Object> meta = new HashMap<>();
+
+    /** 玩家自定义持久化数据的内存容器 */
+    @Getter
+    private final PlayerPersistentData persistentData = new PlayerPersistentData();
 
 
     private final TriggerProfile triggerProfile = new TriggerProfile();

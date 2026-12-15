@@ -11,10 +11,7 @@ import net.minestom.server.inventory.AbstractInventory;
 import org.qiuhua.server.arcartx.ArcartX;
 import org.qiuhua.server.base.command.ServerCommand;
 import org.qiuhua.server.base.config.ConfigManager;
-import org.qiuhua.server.base.trigger.TriggerRegistry;
-import org.qiuhua.server.base.trigger.TriggerType;
 import org.qiuhua.server.module.buff.BuffManager;
-import org.qiuhua.server.module.currency.CurrencyManager;
 import org.qiuhua.server.module.dungeon.DungeonManager;
 import org.qiuhua.server.module.combat.CombatManager;
 import org.qiuhua.server.module.enchantment.EnchantmentManager;
@@ -33,7 +30,6 @@ import org.qiuhua.server.module.login.LoginManager;
 import org.qiuhua.server.module.player.RPGPlayerProvider;
 import org.qiuhua.server.module.attribute.AttributeManager;
 import org.qiuhua.server.module.skill.SkillManager;
-import org.qiuhua.server.module.skill.event.CastSkillEvent;
 import org.qiuhua.server.module.world.WorldManager;
 import org.qiuhua.server.utils.logger.MSLogger;
 import org.qiuhua.server.utils.script.JavaScript;
@@ -94,7 +90,6 @@ public class Main {
         PartyManager.init();
         DungeonManager.init();
         BuffManager.init();
-        CurrencyManager.init();
 
         DatabaseManager.init();
         server.start(ServerConfig.server_ip, ServerConfig.server_port);

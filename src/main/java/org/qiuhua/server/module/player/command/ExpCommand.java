@@ -11,11 +11,11 @@ import org.qiuhua.server.module.player.config.LevelConfig;
 import org.qiuhua.server.module.player.config.PlayerConfig;
 
 
-public class PlayerCommand extends AbstractCommand {
+public class ExpCommand extends AbstractCommand {
 
 
-    public PlayerCommand() {
-        super("PlayerSystem", "player");
+    public ExpCommand() {
+        super("ExpSystem", "exp");
         addCommand(new Exp(), "增加自身/指定玩家经验");
     }
 

@@ -1,11 +1,10 @@
-package org.qiuhua.server.module.currency.event;
+package org.qiuhua.server.module.player.event;
 
 import lombok.Getter;
 import lombok.Setter;
 import net.minestom.server.event.trait.CancellableEvent;
 import net.minestom.server.event.trait.PlayerEvent;
 import org.qiuhua.server.module.player.RPGPlayer;
-import org.qiuhua.server.module.world.instance.DungeonWorldInstance;
 
 public class PlayerCurrencyEvent implements PlayerEvent, CancellableEvent {
     @Setter
