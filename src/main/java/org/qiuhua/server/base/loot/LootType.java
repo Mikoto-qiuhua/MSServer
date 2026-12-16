@@ -7,7 +7,8 @@ import org.qiuhua.server.utils.logger.MSLogger;
 public enum LootType {
     ITEM("物品"),
     EXP("经验"),
-    ECONOMY("经济");
+    ECONOMY("经济"),
+    EMPTY("空");
 
 
     private final String name;

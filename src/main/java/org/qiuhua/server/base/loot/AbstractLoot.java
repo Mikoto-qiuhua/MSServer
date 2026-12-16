@@ -131,8 +131,9 @@ public abstract class AbstractLoot {
      * 获取战利品结果
      * @param rpgPlayer 玩家对象
      * @param variables 占位符变量
-     * @return
+     * @return 本次命中的奖励结果，空奖返回 null
      */
+    @Nullable
     public abstract ILootResult result(RPGPlayer rpgPlayer, Map<String, Object> variables);
 
 

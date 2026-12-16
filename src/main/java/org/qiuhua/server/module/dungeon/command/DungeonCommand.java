@@ -79,7 +79,7 @@ public class DungeonCommand extends AbstractCommand {
                 for(int index = 0; index < records.size(); index++){
                     UUID id = records.get(index);
                     player.sendMessage(Component.text("[" + (index + 1) + "] " + id, NamedTextColor.AQUA)
-                            .clickEvent(ClickEvent.runCommand("/dungeon history " + theme + " " + id))
+                            .clickEvent(ClickEvent.suggestCommand("/dungeon history " + theme + " " + id))
                             .hoverEvent(HoverEvent.showText(Component.text("点击查看该场地牢数据"))));
                 }
             }, themeId, recordId);
