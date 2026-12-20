@@ -2,12 +2,20 @@ package org.qiuhua.server.base.transaction;
 
 
 import lombok.Getter;
+import lombok.Setter;
+import lombok.experimental.Accessors;
+import net.minestom.server.MinecraftServer;
 import net.minestom.server.inventory.PlayerInventory;
+import net.minestom.server.inventory.TransactionOption;
 import net.minestom.server.item.ItemStack;
+import org.qiuhua.server.base.transaction.event.AssetTransactionCompletedEvent;
 import org.qiuhua.server.module.itemlib.ItemManager;
+import org.qiuhua.server.module.itemspace.ItemSpaceData;
 import org.qiuhua.server.module.itemspace.ItemSpaceManager;
 import org.qiuhua.server.module.player.PlayerState;
 import org.qiuhua.server.module.player.RPGPlayer;
+import org.qiuhua.server.module.player.currency.CurrencyData;
+import org.qiuhua.server.module.player.database.AssetLogDataModule;
 import org.qiuhua.server.utils.logger.MSLogger;
 
 import java.util.ArrayList;
@@ -15,155 +23,167 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /**
- * 一次玩家资产扣除事务。可在任意业务位置创建并执行。
+ * 一次玩家资产发放或扣除事务。调用方先配置货币、物品和存放位置，再提交给玩家的会话队列。
+ * 已入队的事务在玩家所属的 tick 执行。执行过程中可能部分完成，结果会保留已完成的操作明细。
  */
 public class AssetTransaction {
 
+
+    /** 事务对玩家资产的操作方向。 */
+    public enum Type{
+        /** 向玩家发放资产。 */
+        GIVE,
+        /** 从玩家扣除资产。 */
+        TAKE
+    }
+
     /**
-     * 持有的玩家对象
+     * 本次事务的操作方向。
+     */
+    private final Type type;
+
+
+    /**
+     * 资产所属玩家，也是事务队列的所属玩家。
      */
     private final RPGPlayer rpgPlayer;
 
 
     /**
-     * 是否在背包扣除
+     * 是否允许使用普通背包。发放时优先尝试放入背包，扣除时优先使用背包存量。
      */
-    @Getter
+    @Getter @Setter @Accessors(chain=true)
     private boolean backpack = true;
 
     /**
-     * 是否在物品空间中扣除
+     * 是否允许使用物品空间。发放时尝试自动存入，扣除时用物品空间补足缺口。
      */
-    @Getter
+    @Getter @Setter @Accessors(chain=true)
     private boolean itemSpace = true;
 
     /**
-     * 持有的货币扣除列表
+     * 待操作的货币数量，按货币 ID 累加。
      */
     private final Map<String, Long> currencies = new HashMap<>();
 
     /**
-     * 持有的物品扣除列表
+     * 待操作的物品数量，按物品库 ID 累加并保留首次添加顺序。
      */
     private final Map<String, Integer> items = new LinkedHashMap<>();
 
     /**
-     * 提交后冻结费用和扣除来源，由当前实例的锁保护。
+     * 发放时根据物品库 ID 生成的物品堆，用于投放到背包或物品空间。
      */
-    private boolean submitted;
+    private final List<ItemStack> itemStacks = new ArrayList<>();
 
     /**
-     * 本次操作的来源
+     * 发起本次事务的业务来源，用于货币操作和资产日志。
      */
     @Getter
-    private AssetOperation assetOperation = AssetOperation.SYSTEM;
+    private final AssetOperation assetOperation;
+
 
     /**
-     * 构造一个资产事务
-     * @param rpgPlayer 玩家对象
+     * 为指定玩家创建待配置的资产事务。背包和物品空间默认启用。
+     *
+     * @param rpgPlayer 资产所属玩家
+     * @param assetOperation 操作来源
+     * @param type 发放或扣除
      */
-    public AssetTransaction(RPGPlayer rpgPlayer) {
-        this.rpgPlayer = rpgPlayer;
-    }
-
-    public AssetTransaction(RPGPlayer rpgPlayer, AssetOperation assetOperation) {
+    public AssetTransaction(RPGPlayer rpgPlayer, AssetOperation assetOperation, AssetTransaction.Type type) {
+        // 保存事务上下文，资产明细由调用方在提交前添加。
         this.rpgPlayer = rpgPlayer;
         this.assetOperation = assetOperation;
+        this.type = type;
     }
 
 
     /**
-     * 设置是否从普通背包扣除。
-     */
-    public AssetTransaction setBackpack(boolean backpack) {
-        if(submitted) return this;
-        this.backpack = backpack;
-        return this;
-    }
-
-    /**
-     * 设置是否从物品空间扣除。
-     */
-    public AssetTransaction setItemSpace(boolean itemSpace) {
-        if(submitted) return this;
-        this.itemSpace = itemSpace;
-        return this;
-    }
-
-    /**
-     * 添加一种货币费用
-     * 同一种货币的累计费用必须在 long 范围内。
-     * @param currencyId
-     * @param amount
-     * @return
-     * @throws ArithmeticException 累计费用超过 long 上限
+     * 将货币数量加入本次事务，同一货币的数量累计。
+     *
+     * @param currencyId 货币 ID
+     * @param amount 发放或扣除的数量，非正数会被忽略
+     * @return 当前事务，便于链式调用
+     * @throws ArithmeticException 累计数量超出 long 范围
      */
     public AssetTransaction addCurrency(String currencyId, long amount) {
-        if(amount <= 0 || submitted) return this;
-        currencies.merge(currencyId, amount, Math::addExact);
+        // 只合并正数请求，累加时检查溢出。
+        if(amount > 0){
+            currencies.merge(currencyId, amount, Math::addExact);
+        }
         return this;
     }
 
     /**
-     * 添加一种物品费用
-     * 同一种物品的累计费用必须在 int 范围内。
-     * @param itemId
-     * @param amount
-     * @return
-      * @throws ArithmeticException 累计费用超过 int 上限
-     * @throws IllegalStateException 事务已提交
+     * 将物品数量加入本次事务，同一物品的数量累计。
+     *
+     * @param itemId 物品库 ID
+     * @param amount 发放或扣除的数量，非正数会被忽略
+     * @return 当前事务，便于链式调用
+     * @throws ArithmeticException 累计数量超出 int 范围
      */
     public AssetTransaction addItem(String itemId, int amount) {
-        if(amount <= 0 || submitted) return this;
-        items.merge(itemId, amount, Math::addExact);
+        // 累加相同物品的数量，其处理位置沿用首次添加顺序。
+        if(amount > 0){
+            items.merge(itemId, amount, Math::addExact);
+        }
         return this;
     }
 
 
     /**
-     * 在玩家所属 tick 检查是否满足扣除所需的资产
-     * @return 返回检查结果
+     * 按当前余额和已启用的物品来源预检扣除需求。预检不扣除资产，也不触发扣除事件。
+     *
+     * @return 预检是否通过及发现的缺口。玩家离线或未就绪时返回不可执行，缺口列表为空
      */
-    public Preview preview() {
+    public Preview deductPreview() {
+        // 玩家离线或资产数据未就绪时跳过逐项检查。
         if(!rpgPlayer.isOnline() || rpgPlayer.getPlayerState() != PlayerState.Ready){
             return new Preview(false, List.of());
         }
+        // 汇总货币和物品的缺口。没有缺口时通过预检。
         List<Shortage> shortages = checkCurrencies();
         shortages.addAll(checkItems());
         return new Preview(shortages.isEmpty(), shortages);
     }
 
+
     /**
-     * 提交本次费用，使用始终通过的业务检查。
+     * 提交发放或扣除事务，使用始终通过的业务检查。
      *
-     * @param callback 接收扣除结果
+     * @param callback 接收本次事务的结果，调用线程规则与带业务检查的重载相同
      */
     public void submit(Consumer<Result> callback) {
+        // 通过同一队列处理执行、日志提交和结果回调。
         submit(() -> true, callback);
+
     }
 
     /**
-     * 冻结当前事务的费用和扣除来源后入队。在线时，业务检查、扣除和结果回调在同一玩家 tick 内执行。
-     * 会话关闭时，尚未开始的事务在取消线程收到 PLAYER_OFFLINE。此时回调只能处理结果。
+     * 提交事务。正常出队时，业务检查、资产操作、日志提交和结果回调在同一玩家 tick 内执行。
+     * 入队被拒绝或调度失败时，由提交线程回调。待执行事务被取消或随会话关闭时，
+     * 由处理取消或关闭的线程回调。非玩家 tick 上的回调只能处理结果。
      *
-     * @param preCheck 扣费前校验业务目标，返回 false 时结束本次事务
+     * @param preCheck 执行前的业务检查，返回 false 时结束本次事务
      * @param callback 接收本次事务的结果
      */
     public void submit(BooleanSupplier preCheck, Consumer<Result> callback) {
-        Objects.requireNonNull(preCheck, "preCheck");
-        Objects.requireNonNull(callback, "callback");
-        synchronized (this) {
-            if(submitted) return;
-            submitted = true;
-        }
         AssetTransactionQueue queue = rpgPlayer.getAssetTransactionQueue();
-        queue.submit(this, () -> execute(queue, preCheck), callback);
+        UUID transactionId = UUID.randomUUID();
+        queue.submit(this, () -> {
+            // 在实际执行后提交一条汇总日志，再将结果交给队列回调。
+            Result result = execute(queue, preCheck);
+            AssetLogDataModule.record(rpgPlayer, transactionId, type, assetOperation, result);
+            MinecraftServer.getGlobalEventHandler().call(
+                    new AssetTransactionCompletedEvent(rpgPlayer, transactionId, type, assetOperation, result));
+            return result;
+        }, callback);
     }
 
     /**
@@ -172,81 +192,185 @@ public class AssetTransaction {
      * @return 成功从队列移除时返回 true
      */
     public boolean cancel() {
+        // 由队列查找并移除尚未开始的任务，移除成功后由队列触发回调。
         return rpgPlayer.getAssetTransactionQueue().cancel(this);
     }
 
+    /**
+     * 在玩家 tick 内校验并执行本次发放或扣除，汇总实际操作和缺口。
+     *
+     * @param queue 玩家当前会话的事务队列
+     * @param preCheck 执行前的业务检查
+     * @return 本次执行的状态、缺口及成功明细
+     */
     private Result execute(AssetTransactionQueue queue, BooleanSupplier preCheck) {
-        //玩家不在线
+        // 出队后复核玩家会话和资产数据状态。
         if(queue.isOffline()){
             return Result.failed(Status.PLAYER_OFFLINE);
         }
-        if (rpgPlayer.getPlayerState() != PlayerState.Ready) {
+        if(rpgPlayer.getPlayerState() != PlayerState.Ready){
             return Result.failed(Status.PLAYER_NOT_READY);
         }
 
-        try {
-            boolean passed = preCheck.getAsBoolean();
-            // 业务检查可能触发断线，扣除前再次确认会话。
-            if (queue.isOffline()) return Result.failed(Status.PLAYER_OFFLINE);
-            if (!passed) return Result.failed(Status.PRECHECK_FAILED);
-            //检查是否满足扣除资产
-            Preview preview = preview();
-            if (queue.isOffline()) return Result.failed(Status.PLAYER_OFFLINE);
-            //资产不足则返回结果
-            if(!preview.executable()){
-                return new Result(Status.INSUFFICIENT, preview.shortages(), new ArrayList<>());
+        try{
+            // 先检查业务条件，扣除事务再按当前存量执行资产预检。
+            if(!preCheck.getAsBoolean()) return Result.failed(Status.PRECHECK_FAILED);
+
+            if(this.type == AssetTransaction.Type.TAKE){
+                Preview preview = deductPreview();
+                // 预检期间会话若已关闭，按离线处理。预检未通过时结束扣除。
+                if (queue.isOffline()) return Result.failed(Status.PLAYER_OFFLINE);
+                if(!preview.executable()){
+                    return new Result(Status.INSUFFICIENT, preview.shortages(), new ArrayList<>());
+                }
             }
-        } catch (Exception e) {
+
+        }catch(Exception e){
             MSLogger.error(rpgPlayer, "资产事务前置检查失败", e);
             return Result.failed(Status.EXECUTION_ERROR);
         }
 
-        List<Deduction> deductions = new ArrayList<>();
-
+        // 分别累积已完成的操作和缺口，供结果回调和资产日志使用。
+        List<Operate> operates = new ArrayList<>();
+        List<Shortage> shortages = new ArrayList<>();
+        CurrencyData currencyData = rpgPlayer.getCurrencyData();
         try {
-            //尝试扣除货币。
-            for (Map.Entry<String, Long> entry : currencies.entrySet()) {
-                String currencyId = entry.getKey();
-                long amount = entry.getValue();
-                if (!rpgPlayer.getCurrencyData().withdraw(currencyId, amount, assetOperation)) {
-                    long balance = rpgPlayer.getCurrencyData().getBalance(currencyId);
-                    Shortage shortage = new Shortage.CurrencyShortage(currencyId, amount, balance, amount - balance);
-                    MSLogger.warn(rpgPlayer, "扣除资产时出现资产不足,货币 {},数量 {}", currencyId, amount);
-                    return new Result(Status.INSUFFICIENT, List.of(shortage), deductions);
+            if(this.type == AssetTransaction.Type.TAKE){
+                // 先逐种扣除货币。首项失败时结束事务并保留已经完成的扣除。
+                for(Map.Entry<String, Long> entry : currencies.entrySet()){
+                    String currencyId = entry.getKey();
+                    long amount = entry.getValue();
+                    CurrencyData.CurrencyResult withdraw = currencyData.withdrawWithResult(currencyId, amount, assetOperation);
+                    if (withdraw == null || withdraw.shortage() != null) {
+                        // 有扣除结果时沿用货币模块的缺口，否则按原请求和当前余额构造明细。
+                        if (withdraw == null) {
+                            long balance = currencyData.getBalance(currencyId);
+                            shortages.add(new Shortage.CurrencyShortage(currencyId, amount, balance, Math.max(0L, amount - balance)));
+                        } else {
+                            shortages.add(withdraw.shortage());
+                        }
+                        MSLogger.warn(rpgPlayer, "扣除资产时出现资产不足,货币 {},数量 {}", currencyId, amount);
+                        return new Result(Status.INSUFFICIENT, shortages, operates);
+                    }
+                    operates.add(withdraw.operate());
                 }
-                deductions.add(new Deduction.CurrencyDeduction(currencyId, amount, rpgPlayer.getCurrencyData().getBalance(currencyId)));
+
+                // 货币扣除完成后，按物品首次添加的顺序扣除。出现缺口时立即返回。
+                for(Map.Entry<String, Integer> entry : items.entrySet()){
+                    String itemId = entry.getKey();
+                    int required = entry.getValue();
+                    Shortage.ItemShortage shortage = deductItem(itemId, required);
+                    if (shortage != null) {
+                        shortages.add(shortage);
+                        MSLogger.warn(rpgPlayer, "扣除资产时出现资产不足,物品 {},数量 {}", itemId, required);
+                        return new Result(Status.INSUFFICIENT, shortages, operates);
+                    }
+                    operates.add(new Operate.ItemOperate(itemId, required));
+                }
+            }else{
+                // 逐种发放货币。单种货币发放失败时记录缺口，并继续处理其余资产。
+                for(Map.Entry<String, Long> entry : currencies.entrySet()){
+                    String currencyId = entry.getKey();
+                    long amount = entry.getValue();
+                    CurrencyData.CurrencyResult deposit = currencyData.depositWithResult(currencyId, amount, assetOperation);
+                    if (deposit == null) {
+                        shortages.add(new Shortage.CurrencyShortage(currencyId, 0, currencyData.getBalance(currencyId), amount));
+                        MSLogger.warn(rpgPlayer, "添加资产时失败,货币 {},数量 {}", currencyId, amount);
+                        continue;
+                    }
+
+                    // 正数到账量计入成功明细，超上限部分沿用货币模块提供的缺口。
+                    if (deposit.operate().amount() > 0) {
+                        operates.add(deposit.operate());
+                    }
+                    if (deposit.shortage() != null) {
+                        shortages.add(deposit.shortage());
+                    }
+                }
+
+                // 根据物品库 ID 生成物品堆，无法生成时记录该物品的缺口。
+                items.forEach((itemId, amount) -> {
+
+                    List<ItemStack> items = ItemManager.create(itemId, amount, rpgPlayer);
+                    if(items == null || items.isEmpty() || items.getFirst() == ItemStack.AIR){
+                        shortages.add(new Shortage.ItemShortage(itemId, amount, 0, amount));
+                    }else {
+                        itemStacks.addAll(items);
+                    }
+                });
+
+
+                // 默认将生成的物品堆全部列为待存入物品空间的余量。
+                List<ItemStack> remainingItems = new ArrayList<>(itemStacks);
+                if(isBackpack()){
+                    // 优先尝试放入背包，用返回的余量计算实际入包数量。
+                    List<ItemStack> leftovers = rpgPlayer.getInventory().addItemStacks(itemStacks, TransactionOption.ALL);
+                    remainingItems.clear();
+                    for (int index = 0; index < itemStacks.size(); index++) {
+                        ItemStack itemStack = itemStacks.get(index);
+                        ItemStack leftover = leftovers.get(index);
+                        int added = itemStack.amount();
+                        if (!leftover.isAir()) {
+                            remainingItems.add(leftover);
+                            added -= leftover.amount();
+                        }
+                        if (added <= 0 || itemStack.isAir()) continue;
+
+                        // 具有物品库 ID 的入包物品才计入成功明细。
+                        String itemId = ItemManager.getItemId(itemStack);
+                        if (itemId != null) {
+                            operates.add(new Operate.ItemOperate(itemId, added));
+                        }
+                    }
+                }
+
+
+                // 将剩余物品尝试存入开启自动拾取的物品空间，未存入时记录缺口。
+                for(ItemStack itemStack : remainingItems){
+                    if (itemStack.isAir()) continue;
+
+                    String itemId = ItemManager.getItemId(itemStack);
+                    int amount = itemStack.amount();
+
+                    if(isItemSpace()){
+                        Map.Entry<ItemSpaceData, Integer> result = ItemSpaceManager.autoAddItem(rpgPlayer, itemStack);
+                        if(result != null){
+                            operates.add(new Operate.ItemOperate(itemId, amount));
+                        }else {
+                            shortages.add(new Shortage.ItemShortage(itemId, amount, 0, amount));
+                        }
+                    }else {
+                        shortages.add(new Shortage.ItemShortage(itemId, amount, 0, amount));
+                    }
+                }
             }
 
-            //按添加顺序扣除物品，首次失败时立即返回已完成的扣除明细。
-            for(Map.Entry<String, Integer> entry : items.entrySet()){
-                String itemId = entry.getKey();
-                int required = entry.getValue();
-                Shortage.ItemShortage shortage = deductItem(itemId, required);
-                if (shortage != null) {
-                    MSLogger.warn(rpgPlayer, "扣除资产时出现资产不足,物品 {},数量 {}", itemId, required);
-                    return new Result(Status.INSUFFICIENT, List.of(shortage), deductions);
-                }
-                deductions.add(new Deduction.ItemDeduction(itemId, required));
-            }
         } catch (RuntimeException ex) {
-            MSLogger.error(rpgPlayer, "扣除资产时发生异常", ex);
-            return new Result(Status.EXECUTION_ERROR, List.of(), deductions);
+            // 执行异常时将已经收集的成功明细和缺口随错误状态返回。
+            MSLogger.error(rpgPlayer, "操作资产时发生异常", ex);
+            return new Result(Status.EXECUTION_ERROR, shortages, operates);
         }
 
-
-        return new Result(Status.SUCCESS, List.of(), deductions);
+        // 发放可能同时有成功和缺口明细。有任何缺口时整体状态为资产不足。
+        return new Result(shortages.isEmpty() ? Status.SUCCESS : Status.INSUFFICIENT, shortages, operates);
     }
 
     /**
-     * 优先使用普通背包存量。先扣仓库需要补足的部分，成功后才写入背包槽位。
+     * 按已启用的来源扣除一种物品。优先使用普通背包存量，再由物品空间补足。
+     *
+     * @param itemId 物品库 ID
+     * @param required 需要扣除的数量
+     * @return 足额扣除时返回 null，否则返回该物品的缺口
      */
     private Shortage.ItemShortage deductItem(String itemId, int required) {
+        // 缺少物品库 ID 时无法匹配库存，整笔需求记为缺口。
         if (itemId == null) return new Shortage.ItemShortage(null, required, 0, required);
 
         PlayerInventory inventory = rpgPlayer.getInventory();
         List<BackpackSlotUpdate> updates = new ArrayList<>();
         int remaining = required;
         if (backpack) {
+            // 扫描普通背包并暂存扣减后的槽位内容。
             Set<Integer> mappedSlots = rpgPlayer.getMappedInventorySlots();
             for (int slot = 0; slot < inventory.getInnerSize() && remaining > 0; slot++) {
                 ItemStack stack = getBackpackItem(inventory, slot, mappedSlots);
@@ -259,6 +383,7 @@ public class AssetTransaction {
             }
         }
 
+        // 背包不足时尝试从物品空间扣除差额，失败时用可用数量计算缺口。
         if (remaining > 0 && (!itemSpace || !ItemSpaceManager.deductItem(rpgPlayer, itemId, remaining))) {
             long available = required - remaining;
             if (itemSpace) {
@@ -267,13 +392,14 @@ public class AssetTransaction {
             return new Shortage.ItemShortage(itemId, required, available, Math.max(0, required - available));
         }
 
+        // 背包可足额扣除或物品空间已补足时，才写入暂存的槽位变更。
         for (BackpackSlotUpdate update : updates) {
             inventory.setItemStack(update.slot(), update.stack());
         }
         return null;
     }
 
-    /** 普通背包扣除成功后需要写入的槽位和扣减后的物品。 */
+    /** 扣除物品时暂存的普通背包槽位及扣减后的内容。 */
     private record BackpackSlotUpdate(int slot, ItemStack stack) {
     }
 
@@ -281,15 +407,15 @@ public class AssetTransaction {
 
 
     /**
-     * 检查货币是否满足扣除需求
-     * @return 返回全部不符合的明细
+     * 按当前余额检查所有待扣除的货币。
+     *
+     * @return 所有余额不足的货币缺口
      */
     private List<Shortage> checkCurrencies(){
         List<Shortage> shortages = new ArrayList<>();
+        // 按原始请求数量比较余额，逐项收集不足部分。
         currencies.forEach((key, value) -> {
-            //获取余额
             long balance = rpgPlayer.getCurrencyData().getBalance(key);
-            //如果余额不足则添加明细
             if(balance < value){
                 Shortage shortage = new Shortage.CurrencyShortage(key, value, balance, value - balance);
                 shortages.add(shortage);
@@ -299,27 +425,26 @@ public class AssetTransaction {
     }
 
     /**
-     * 预检本次事务的物品费用，按来源开关先查普通背包，再按需查仓库。
-     * 由 {@link #preview()} 在玩家所属 tick 调用，只读取物品数量。
+     * 为 {@link #deductPreview()} 预检物品库存，按来源开关先查普通背包，再按需查物品空间。
      *
      * @return 所有物品缺口明细，每条包含物品 ID、所需数量、可用数量和缺少数量
      */
     private List<Shortage> checkItems() {
-        //没有物品费用时直接返回，省去背包和仓库查询。
+        // 没有物品需求时直接返回，省去库存查询。
         if(items.isEmpty()) return List.of();
         List<Shortage> shortages = new ArrayList<>();
-        //启用背包时扫描一次普通背包 为本次事务所需的物品汇总数量。
+        // 启用背包时只扫描一次，汇总本次事务所需的各类物品数量。
         Map<String, Long> backpackAmounts = backpack ? findPlayerItemAmounts() : Map.of();
         for(Map.Entry<String, Integer> entry : items.entrySet()){
             String itemId = entry.getKey();
             int required = entry.getValue();
-            //禁用背包或背包里没有匹配物品时 可用数量从 0 算起。
+            // 缺少物品 ID、禁用背包或背包无匹配物品时，背包可用量为 0。
             long available = itemId == null ? 0L : backpackAmounts.getOrDefault(itemId, 0L);
-            //背包数量不足且允许使用仓库时，将该物品在玩家所有仓库中的总量计入可用数量。
+            // 背包存量不足且允许使用物品空间时，再加上物品空间的可用量。
             if (available < required && itemSpace) {
                 available += ItemSpaceManager.findItemAmounts(rpgPlayer, itemId).totalAmount();
             }
-            //启用来源的合计仍不足时 用所需数量减去可用数量得到缺口
+            // 所需数量减去可用量，得到该物品的缺口。
             if(available < required){
                 shortages.add(new Shortage.ItemShortage(itemId, required, available, required - available));
             }
@@ -336,12 +461,12 @@ public class AssetTransaction {
         Map<String, Long> amounts = new HashMap<>();
         PlayerInventory inventory = rpgPlayer.getInventory();
         Set<Integer> mappedSlots = rpgPlayer.getMappedInventorySlots();
-        //普通背包的槽位范围包含快捷栏和主背包。跳过映射了自定义物品槽的槽位。
+        // 遍历快捷栏和主背包，将映射为自定义物品槽的位置按空槽处理。
         for(int slot = 0; slot < inventory.getInnerSize(); slot++){
             ItemStack itemStack = getBackpackItem(inventory, slot, mappedSlots);
             if (itemStack.isAir()) continue;
 
-            //使用与仓库一致的物品库 ID 匹配方式，累加同一物品在各槽位的堆叠数量。
+            // 按物品库 ID 匹配本次需求，并累加不同槽位中的堆叠数量。
             String itemId = ItemManager.getItemId(itemStack);
             if(itemId != null && items.containsKey(itemId)) {
                 amounts.merge(itemId, (long) itemStack.amount(), Long::sum);
@@ -350,7 +475,16 @@ public class AssetTransaction {
         return amounts;
     }
 
+    /**
+     * 读取可计入普通背包存量的物品。同一规则供预检和实际扣除使用。
+     *
+     * @param inventory 玩家背包
+     * @param slot 要读取的槽位
+     * @param mappedSlots 已映射为自定义物品槽的槽位集合
+     * @return 普通背包槽位的内容，已映射的槽位按空槽返回
+     */
     private static ItemStack getBackpackItem(PlayerInventory inventory, int slot, Set<Integer> mappedSlots) {
+        // 将自定义槽排除在普通背包的预检和扣除范围之外。
         return mappedSlots.contains(slot) ? ItemStack.AIR : inventory.getItemStack(slot);
     }
 }

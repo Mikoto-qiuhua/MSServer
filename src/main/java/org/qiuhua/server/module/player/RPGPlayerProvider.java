@@ -15,6 +15,7 @@ import org.qiuhua.server.module.player.listener.PlayerListener;
 import org.qiuhua.server.module.player.ui.PlayerBackpackUi;
 import org.qiuhua.server.module.player.ui.PlayerMainHUD;
 import org.qiuhua.server.module.database.DatabaseManager;
+import org.qiuhua.server.module.player.database.AssetLogDataModule;
 import org.qiuhua.server.module.player.database.PlayerDataModule;
 
 public class RPGPlayerProvider implements PlayerProvider {
@@ -29,6 +30,7 @@ public class RPGPlayerProvider implements PlayerProvider {
         new PlayerListener();
         new CurrencyCommand();
         DatabaseManager.register(new PlayerDataModule());
+        DatabaseManager.register(new AssetLogDataModule());
     }
 
 

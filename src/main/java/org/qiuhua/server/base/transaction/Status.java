@@ -4,9 +4,9 @@ package org.qiuhua.server.base.transaction;
  * 事务结果状态，按检查或执行的结果确定。
  */
 public enum Status {
-    /** 全部资产已扣除。 */
+    /** 全部资产已完成。 */
     SUCCESS,
-    /** 至少一项资产不足。 */
+    /** 至少一项资产失败。 */
     INSUFFICIENT,
     /** 玩家资产尚未加载完毕。 */
     PLAYER_NOT_READY,

@@ -2,6 +2,7 @@ package org.qiuhua.server.module.itemspace;
 
 import net.minestom.server.MinecraftServer;
 import net.minestom.server.item.ItemStack;
+import net.minestom.server.utils.Range;
 import org.jetbrains.annotations.Nullable;
 import org.qiuhua.server.base.config.ConfigManager;
 
@@ -22,6 +23,7 @@ import org.qiuhua.server.utils.logger.MSLogger;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 public class ItemSpaceManager {
@@ -76,6 +78,30 @@ public class ItemSpaceManager {
     }
     public static Integer putItem(RPGPlayer rpgPlayer, UUID itemSpaceUUID, ItemStack itemStack){
         return putItem(rpgPlayer, itemSpaceUUID, itemStack, itemStack.amount());
+    }
+
+
+    /**
+     * 尝试向全部可用的仓库添加物品
+     * 只有开启了自动拾取的仓库才会尝试添加
+     * @param rpgPlayer
+     * @param itemStack
+     * @return 结果为null则代表失败 返回的有效结果中 key是对应的物品空间对象 value是对应槽位
+     */
+    @Nullable
+    public static Map.Entry<ItemSpaceData, Integer> autoAddItem(RPGPlayer rpgPlayer, ItemStack itemStack){
+        Map.Entry<ItemSpaceData, Integer> result = null;
+        for(Map.Entry<UUID, ItemSpaceData> entry: rpgPlayer.getItemSpaceMap().entrySet()){
+            UUID uuid = entry.getKey();
+            ItemSpaceData itemSpaceData = entry.getValue();
+            if(!itemSpaceData.isAutoPickup()) continue;
+            Integer slot = putItem(rpgPlayer, uuid, itemStack);
+            if(slot != null){
+                result = Map.entry(itemSpaceData, slot);
+                break;
+            };
+        }
+        return result;
     }
 
 

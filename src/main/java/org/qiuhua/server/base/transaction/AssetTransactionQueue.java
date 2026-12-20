@@ -14,21 +14,6 @@ import java.util.function.Supplier;
 /** 玩家当前会话的资产事务队列，允许从其他线程提交。 */
 public final class AssetTransactionQueue {
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     private final RPGPlayer player;
     private final Deque<PendingTransaction> pending = new ArrayDeque<>();
 

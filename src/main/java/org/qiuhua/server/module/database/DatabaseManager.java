@@ -16,6 +16,7 @@ import org.qiuhua.server.module.database.sql.SqliteDataSource;
 import org.qiuhua.server.module.database.ui.LoadingMainUi;
 import org.qiuhua.server.module.player.PlayerState;
 import org.qiuhua.server.module.player.RPGPlayer;
+import org.qiuhua.server.module.player.database.AssetLogDataModule;
 import org.qiuhua.server.utils.logger.MSLogger;
 import org.qiuhua.server.utils.scheduler.SchedulerManager;
 
