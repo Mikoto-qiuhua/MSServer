@@ -1,5 +1,6 @@
 package org.qiuhua.server.module.database.listener;
 
+import net.minestom.server.MinecraftServer;
 import net.minestom.server.event.player.PlayerDisconnectEvent;
 import org.qiuhua.server.base.database.AbstractDataModule;
 import org.qiuhua.server.base.listener.AbstractListener;
@@ -11,6 +12,7 @@ import org.qiuhua.server.module.database.config.DatabaseConfig;
 import org.qiuhua.server.module.database.event.DataLoadCompleteEvent;
 import org.qiuhua.server.module.database.ui.LoadingMainUi;
 import org.qiuhua.server.module.login.event.LoginSuccessfulEvent;
+import org.qiuhua.server.module.permission.command.PermissionCommand;
 import org.qiuhua.server.module.player.PlayerState;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.logger.MSLogger;
@@ -52,10 +54,15 @@ public class DataBaseListener extends AbstractListener {
             if(!rpgPlayer.isOnline() || rpgPlayer.getPlayerState() != PlayerState.LoadingPlayerData) return;
             CacheManager cacheManager = DatabaseManager.getCacheManager();
             DatabaseManager.loadAllData(rpgPlayer).thenAccept(v -> {
-                if(cacheManager.isRedisEnabled())
+                if(cacheManager.isRedisEnabled()){
                     MSLogger.info(rpgPlayer, "数据加载完成 Redis {}", AbstractDataModule.getHitRateStats());
-                else
+                } else{
                     MSLogger.info(rpgPlayer, "数据加载完成");
+                }
+                rpgPlayer.scheduler().scheduleNextTick(() -> {
+                    if(!rpgPlayer.isOnline()) return;
+                    MinecraftServer.getGlobalEventHandler().call(new DataLoadCompleteEvent(rpgPlayer));
+                });
             }).exceptionally(ex -> {
                 MSLogger.error(rpgPlayer, "数据加载失败", ex);
                 rpgPlayer.scheduler().scheduleNextTick(() -> rpgPlayer.kick("数据加载失败"));
@@ -75,7 +82,7 @@ public class DataBaseListener extends AbstractListener {
     public void onDataLoadCompleteEvent(DataLoadCompleteEvent event) {
         RPGPlayer player = event.getPlayer();
         player.setPlayerState(PlayerState.Ready);
+        player.refreshCommands();
         LoadingMainUi.close(player);
-        if(player.isAdmin()) player.refreshCommands();
     }
 }

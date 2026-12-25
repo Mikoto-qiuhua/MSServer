@@ -49,14 +49,7 @@ public abstract class AbstractCommand extends Command {
         this.cmdHeader = cmdHeader;
         this.cmd = cmd;
         setCondition((commandSender, s) -> {
-            // 控制台属于服务器本地受信任来源，权限等同于管理员玩家。
-            if (commandSender instanceof ConsoleSender) {
-                return true;
-            }
-            if(commandSender instanceof RPGPlayer rpgPlayer){
-                return rpgPlayer.getPlayerState() == PlayerState.Ready && rpgPlayer.isAdmin();
-            }
-            return false;
+            return canUseCommand(commandSender, "command." + cmd);
         });
         setDefaultExecutor((sender, context) -> {
             logCommand(sender, context);
@@ -72,6 +65,7 @@ public abstract class AbstractCommand extends Command {
      * @param description 帮助描述，传入后无需再手动维护 getCmdInfoMap
      */
     public void addCommand(Command subCommand, String description) {
+        registerPermissionConditions(subCommand, cmd + "." + subCommand.getName());
         wrapCommand(subCommand);
         addSubcommand(subCommand);
         if (description != null && !description.isEmpty()) {
@@ -90,6 +84,35 @@ public abstract class AbstractCommand extends Command {
         Command command = new Command(name);
         command.setDefaultExecutor(executor::accept);
         addCommand(command, description);
+    }
+
+    /**
+     * 为子命令及其后代命令绑定权限节点。
+     *
+     * <p>例如主命令为 {@code perm}，子命令为 {@code info} 时，自动使用
+     * {@code command.perm.info}。已有的子命令条件会继续生效。</p>
+     */
+    private void registerPermissionConditions(Command command, String commandPath) {
+        var originalCondition = command.getCondition();
+        command.setCondition((sender, input) ->
+                canUseCommand(sender, "command." + commandPath)
+                        && (originalCondition == null || originalCondition.canUse(sender, input)));
+
+        for (Command child : command.getSubcommands()) {
+            registerPermissionConditions(child, commandPath + "." + child.getName());
+        }
+    }
+
+    /**
+     * 统一判断命令权限。控制台属于服务器本地受信任来源，权限等同于管理员玩家。
+     */
+    private static boolean canUseCommand(CommandSender sender, String permissionNode) {
+        if (sender instanceof ConsoleSender) {
+            return true;
+        }
+        return sender instanceof RPGPlayer rpgPlayer
+                && rpgPlayer.getPlayerState() == PlayerState.Ready
+                && rpgPlayer.hasPermission(permissionNode);
     }
 
     /** 按客户端字符串参数的规则生成补全项，必要时加引号并转义。 */
@@ -301,7 +324,23 @@ public abstract class AbstractCommand extends Command {
                                 .color(TextColor.fromHexString("#ffffff")))))
                 .append(Component.text(" - ").color(TextColor.fromHexString("#555555")))
                 .append(Component.text(description).color(TextColor.fromHexString("#ffaa00")))
+                .append(Component.text("  [权限: " + getPermissionNode(command) + "]")
+                        .color(TextColor.fromHexString("#aaaaaa")))
                 .build();
+    }
+
+    /**
+     * 根据帮助中的子命令用法生成对应权限节点。
+     */
+    private String getPermissionNode(String usage) {
+        StringBuilder permissionPath = new StringBuilder("command.").append(cmd);
+        for (String token : usage.split(" ")) {
+            if (token.startsWith("[") || token.startsWith("<")) {
+                break;
+            }
+            permissionPath.append('.').append(token);
+        }
+        return permissionPath.toString();
     }
 
     /**

@@ -40,7 +40,7 @@ public class LoginManager {
     public static final EventNode<PlayerEvent> loginNode = EventNode.type("Login_Node", EventFilter.PLAYER, (((playerEvent, player) -> {
         RPGPlayer rpgPlayer = (RPGPlayer) player;
         PlayerState state = rpgPlayer.getPlayerState();
-        return state == PlayerState.Unauthenticated;
+        return state == PlayerState.Authenticating || state == PlayerState.Unauthenticated;
     })));
 
     public static void init(){
@@ -60,10 +60,7 @@ public class LoginManager {
      */
     public static boolean checkUserNameLength(RPGPlayer rpgPlayer){
         String name = rpgPlayer.getUsername();
-        if(name.length() < LoginConfig.security_min_username_length || name.length() > LoginConfig.security_max_username_length){
-            return false;
-        }
-        return true;
+        return name.length() >= LoginConfig.security_min_username_length && name.length() <= LoginConfig.security_max_username_length;
     }
 
     /**
@@ -84,10 +81,7 @@ public class LoginManager {
      * @return
      */
     public static boolean checkPasswordLength(String password){
-        if(password.length() < LoginConfig.security_min_password_length || password.length() > LoginConfig.security_max_password_length){
-            return false;
-        }
-        return true;
+        return password.length() >= LoginConfig.security_min_password_length && password.length() <= LoginConfig.security_max_password_length;
     }
 
     /**
@@ -111,10 +105,19 @@ public class LoginManager {
     public static boolean register(RPGPlayer rpgPlayer, String password){
         LoginData loginData = rpgPlayer.getLoginData();
         if(loginData.getPassword() != null || rpgPlayer.getPlayerState() != PlayerState.Unauthenticated) return false;
+
+        //这里检查玩家是否有注册的权限
+        if(!rpgPlayer.hasPermission("loginsystem.register")) {
+            LoginMessageConfig.instance.sendMessage("NoRegisterPerm", rpgPlayer);
+            return false;
+        }
+
         if(checkPasswordChars(password) && checkPasswordLength(password)){
             loginData.setPassword(password);
             loginData.setFirstLogin(System.currentTimeMillis());
             LoginMessageConfig.instance.sendMessage("RegisterSuccessful", rpgPlayer);
+            //注册后切换成已读取账号记录
+            rpgPlayer.setPlayerState(PlayerState.Authenticating);
             MSLogger.debug(rpgPlayer,"首次注册账号");
             MinecraftServer.getGlobalEventHandler().call(new RegisterSuccessfulEvent(rpgPlayer));
             //顺带触发登入
@@ -135,6 +138,13 @@ public class LoginManager {
     public static boolean login(RPGPlayer rpgPlayer, String password){
         LoginData loginData = rpgPlayer.getLoginData();
         if(loginData.getPassword() == null || rpgPlayer.getPlayerState() != PlayerState.Authenticating) return false;
+
+        //这里检查玩家是否有登入的权限
+        if(!rpgPlayer.hasPermission("loginsystem.login")) {
+            LoginMessageConfig.instance.sendMessage("NoLoginPerm", rpgPlayer);
+            return false;
+        }
+
         //如果密码符合
         if(loginData.getPassword().equals(password)){
             Long time = System.currentTimeMillis();
@@ -142,8 +152,8 @@ public class LoginManager {
             loginData.setNowLogin(time);
             kickTime.remove(rpgPlayer.getUuid());
 
-            // 异步保存登录数据，避免卡线程
-            ((AbstractDataModule<LoginData>) DatabaseManager.getModule("LOGIN")).saveData(rpgPlayer, loginData);
+            //异步保存登录数据，避免卡线程
+            LoginDataModule.instance.saveData(rpgPlayer, loginData);
 
             LoginMainUi.close(rpgPlayer);
 

@@ -77,12 +77,10 @@ public class WorldMainUi implements IConfig {
             if(player instanceof RPGPlayer rpgPlayer){
                 //玩家登入且数据加载完成后才能执行
                 if(rpgPlayer.getPlayerState() != PlayerState.Ready) return;
-                //只有管理员可以执行操作
-                if(!rpgPlayer.isAdmin()) return;
                 switch (identifier){
                     //保存当前区块
                     case "saveChunk":
-                        if(data.size() == 1){
+                        if(data.size() == 1 && rpgPlayer.hasPermission("worldsystem.ui.saveChunk")){
                             AbstractWorldInstance abstractWorldInstance = WorldManager.getWorld(UUID.fromString(data.getFirst()));
                             if(abstractWorldInstance != null && rpgPlayer.getInstance() == abstractWorldInstance){
                                 abstractWorldInstance.saveChunkToStorage(rpgPlayer.getChunk());
@@ -91,14 +89,14 @@ public class WorldMainUi implements IConfig {
                         break;
                     //删除指定世界
                     case "removeWorld":
-                        if(data.size() == 1){
+                        if(data.size() == 1 && rpgPlayer.hasPermission("worldsystem.ui.removeWorld")){
                             WorldManager.remove(UUID.fromString(data.getFirst()));
                             open(rpgPlayer);
                         }
                         break;
                     //tp到指定位置
                     case "teleport":
-                        if(data.size() == 4){
+                        if(data.size() == 4 && rpgPlayer.hasPermission("worldsystem.ui.teleport")){
                             AbstractWorldInstance abstractWorldInstance = WorldManager.getWorld(UUID.fromString(data.getFirst()));
                             if(abstractWorldInstance == null) break;
                             Pos pos = new Pos(Double.parseDouble(data.get(1)), Double.parseDouble(data.get(2)), Double.parseDouble(data.get(3)));
@@ -127,7 +125,7 @@ public class WorldMainUi implements IConfig {
                         break;
                     //创建一个指定世界
                     case "createWorld":
-                        if(data.size() == 1){
+                        if(data.size() == 1 && rpgPlayer.hasPermission("worldsystem.ui.createWorld")){
                             AbstractWorldInstance abstractWorldInstance = WorldManager.createWorld(data.getFirst());
                             if(abstractWorldInstance != null){
                                 sendWorldListPacket(rpgPlayer, data.getFirst());
@@ -137,7 +135,7 @@ public class WorldMainUi implements IConfig {
                         break;
                     //保存实体缓存
                     case "saveEntityCache":
-                        if(data.size() == 1){
+                        if(data.size() == 1 && rpgPlayer.hasPermission("worldsystem.ui.saveEntityCache")){
                             AbstractWorldInstance abstractWorldInstance = WorldManager.getWorld(UUID.fromString(data.getFirst()));
                             if(abstractWorldInstance != null){
                                 abstractWorldInstance.getWorldConfigData().saveEntityCache();
@@ -147,7 +145,7 @@ public class WorldMainUi implements IConfig {
                         break;
                     //tp到实体
                     case "tpEntity":
-                        if(data.size() == 2){
+                        if(data.size() == 2 && rpgPlayer.hasPermission("worldsystem.ui.tpEntity")){
                             AbstractWorldInstance abstractWorldInstance = WorldManager.getWorld(UUID.fromString(data.getFirst()));
                             if(abstractWorldInstance != null){
                                 UUID uuid = UUID.fromString(data.get(1));
@@ -164,7 +162,7 @@ public class WorldMainUi implements IConfig {
                         break;
                     //移除实体缓存
                     case "removeEntityCache":
-                        if(data.size() == 2){
+                        if(data.size() == 2 && rpgPlayer.hasPermission("worldsystem.ui.removeEntityCache")){
                             AbstractWorldInstance abstractWorldInstance = WorldManager.getWorld(UUID.fromString(data.getFirst()));
                             if(abstractWorldInstance == null) break;
                             String uuid = data.get(1);
@@ -174,7 +172,7 @@ public class WorldMainUi implements IConfig {
                         break;
                     //tp到实体缓存
                     case "tpEntityCache":
-                        if(data.size() == 2){
+                        if(data.size() == 2 && rpgPlayer.hasPermission("worldsystem.ui.tpEntityCache")){
                             AbstractWorldInstance abstractWorldInstance = WorldManager.getWorld(UUID.fromString(data.getFirst()));
                             if (abstractWorldInstance == null) break;
                             String uuid = data.get(1);
@@ -202,7 +200,7 @@ public class WorldMainUi implements IConfig {
                         break;
                     //tp到玩家
                     case "tpPlayer":
-                        if(data.size() == 2){
+                        if(data.size() == 2 && rpgPlayer.hasPermission("worldsystem.ui.tpPlayer")){
                             AbstractWorldInstance abstractWorldInstance = WorldManager.getWorld(UUID.fromString(data.getFirst()));
                             if (abstractWorldInstance == null) break;
                             String uuid = data.get(1);
@@ -218,7 +216,7 @@ public class WorldMainUi implements IConfig {
                         break;
                     //将玩家踢出世界
                     case "kickPlayer":
-                        if(data.size() == 2){
+                        if(data.size() == 2 && rpgPlayer.hasPermission("worldsystem.ui.kickPlayer")){
                             AbstractWorldInstance abstractWorldInstance = WorldManager.getWorld(UUID.fromString(data.getFirst()));
                             if (abstractWorldInstance == null) break;
                             String uuid = data.get(1);
@@ -231,7 +229,7 @@ public class WorldMainUi implements IConfig {
                         break;
                     //记录实体
                     case "recordEntity":
-                        if(data.size() == 2) {
+                        if(data.size() == 2 && rpgPlayer.hasPermission("worldsystem.ui.recordEntity")) {
                             AbstractWorldInstance abstractWorldInstance = WorldManager.getWorld(UUID.fromString(data.getFirst()));
                             if (abstractWorldInstance == null) break;
                             UUID uuid = UUID.fromString(data.get(1));
@@ -244,7 +242,7 @@ public class WorldMainUi implements IConfig {
                         break;
                     //移除实体
                     case "removeEntity":
-                        if(data.size() == 2) {
+                        if(data.size() == 2 && rpgPlayer.hasPermission("worldsystem.ui.removeEntity")) {
                             AbstractWorldInstance abstractWorldInstance = WorldManager.getWorld(UUID.fromString(data.getFirst()));
                             if (abstractWorldInstance == null) break;
                             UUID uuid = UUID.fromString(data.get(1));

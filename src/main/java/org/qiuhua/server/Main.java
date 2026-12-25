@@ -19,6 +19,7 @@ import org.qiuhua.server.module.furniture.FurnitureManager;
 import org.qiuhua.server.module.itemlib.ItemManager;
 import org.qiuhua.server.module.monster.MonsterManager;
 import org.qiuhua.server.module.party.PartyManager;
+import org.qiuhua.server.module.permission.PermissionManager;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.module.placeholder.PlaceholderManager;
 import org.qiuhua.server.module.quest.QuestManager;
@@ -90,6 +91,7 @@ public class Main {
         PartyManager.init();
         DungeonManager.init();
         BuffManager.init();
+        PermissionManager.init();
 
         DatabaseManager.init();
         server.start(ServerConfig.server_ip, ServerConfig.server_port);

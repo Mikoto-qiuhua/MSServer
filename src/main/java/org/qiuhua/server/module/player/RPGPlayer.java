@@ -33,6 +33,9 @@ import org.qiuhua.server.module.combat.event.RestoreHealthCalculateEvent;
 import org.qiuhua.server.module.dungeon.DungeonManager;
 import org.qiuhua.server.module.enchantment.EnchantmentManager;
 import org.qiuhua.server.module.enchantment.EnchantmentNBTData;
+import org.qiuhua.server.module.permission.PermissionManager;
+import org.qiuhua.server.module.permission.model.Node;
+import org.qiuhua.server.module.permission.model.PermissionUser;
 import org.qiuhua.server.module.player.currency.CurrencyData;
 import org.qiuhua.server.module.player.config.PlayerMessageConfig;
 import org.qiuhua.server.module.player.data.PlayerPersistentData;
@@ -80,12 +83,6 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
     private String normalAttackSkillId = "";
 
     /**
-     * 玩家是否是管理员
-     */
-    @Getter
-    private final boolean isAdmin;
-
-    /**
      * 属性数据 临时性的无需缓存
      */
     @Getter
@@ -99,7 +96,7 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
 
 
     /**
-     * 玩家状态 默认情况下是未登入
+     * 玩家状态 默认情况下是未拥有登入数据
      */
     @Setter @Getter
     private volatile PlayerState playerState = PlayerState.Unauthenticated;
@@ -190,6 +187,12 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
     private ArcartXUI arcartXUI = null;
 
     /**
+     * 玩家权限数据，登录后由权限模块填充。
+     */
+    @Getter
+    private final PermissionUser permissionUser = new PermissionUser();
+
+    /**
      * 最大魔力值
      */
     @Getter
@@ -224,7 +227,6 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
 
     public RPGPlayer(PlayerConnection playerConnection, GameProfile gameProfile) {
         super(playerConnection, gameProfile);
-        isAdmin = ServerConfig.adminList.contains(getUsername());
         //加载等级数据
         LevelConfig.definitions.forEach((id, definition) -> {
             levelDataMap.put(id, new LevelData(definition, id));
@@ -255,6 +257,9 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
             dungeonThemeDataMap.put(key, new DungeonThemePlayerData(dungeonTheme));
         });
 
+        //玩家数据初始化时 进入游客组
+        permissionUser.data().add(Node.builder("group.guest").build());
+        permissionUser.recalculate(PermissionManager.groupSource());
     }
 
 
@@ -736,6 +741,14 @@ public class RPGPlayer extends Player implements IAttribute, IMeta, IArcartXEnti
         EnchantmentManager.reconcileEntityEnchantments(this, candidates);
     }
 
-
+    /**
+     * 判断玩家是否拥有指定权限。
+     *
+     * @param permission 权限键，例如 {@code command.fly}
+     * @return 拥有该权限返回 true
+     */
+    public boolean hasPermission(String permission) {
+        return permissionUser.hasPermission(permission);
+    }
 
 }

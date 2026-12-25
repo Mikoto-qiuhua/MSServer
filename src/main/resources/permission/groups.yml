@@ -1,0 +1,28 @@
+# 权限组配置
+# 组名对应 group.<名称> 节点，玩家加入组即拥有该组的全部权限
+# parents 支持继承，子组自动获得父组权限
+# permissions 支持通配符：command.* / command.give.* / *
+# denied 否定节点 支持通配符：command.* / command.give.* / *
+
+#这个是游客组,必须存在的 用于在玩家登入之前分配的权限
+#登入之后这个组则移除
+guest:
+  weight: 0
+  parents: [ ]
+  permissions:
+    - "loginsystem.register"
+    - "loginsystem.login"
+  denied: [ ]
+
+#这个是登入后玩家的默认组,必须存在
+user:
+  weight: 0
+  parents:
+  permissions:
+
+#默认管理员组,必须存在
+admin:
+  weight: 0
+  parents:
+  permissions:
+    - "*"

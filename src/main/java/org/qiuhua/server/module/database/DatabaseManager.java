@@ -199,12 +199,7 @@ public class DatabaseManager {
                 MSLogger.error(player, "获取连接失败，无法加载玩家数据", e);
                 throw new RuntimeException(e);
             }
-        }, SchedulerManager.getAsyncExecutor()).thenRun(() -> {
-            player.scheduler().scheduleNextTick(() -> {
-                if(!player.isOnline()) return;
-                MinecraftServer.getGlobalEventHandler().call(new DataLoadCompleteEvent(player));
-            });
-        });
+        }, SchedulerManager.getAsyncExecutor());
     }
 
     /**

@@ -75,6 +75,7 @@ public class LoginMainUi implements IConfig {
                     //注册的数据包
                     case "register":
                         if(data.size() == 1){
+                            MSLogger.debug(rpgPlayer, "当前状态 {}", rpgPlayer.getPlayerState());
                             //如果注册成功就关掉界面
                             if(LoginManager.register(rpgPlayer, data.getFirst())){
                                 arcartXUI.close(rpgPlayer);

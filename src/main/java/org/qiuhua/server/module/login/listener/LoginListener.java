@@ -1,20 +1,13 @@
 package org.qiuhua.server.module.login.listener;
 
-import net.minestom.server.MinecraftServer;
 import net.minestom.server.entity.GameMode;
 import net.minestom.server.event.player.*;
-import org.qiuhua.server.arcartx.event.client.ClientChannelEvent;
-import org.qiuhua.server.arcartx.core.config.Setting;
-import org.qiuhua.server.arcartx.network.NetworkMessageSender;
 import org.qiuhua.server.base.world.AbstractWorldInstance;
-import org.qiuhua.server.arcartx.event.client.ClientInitializedEvent;
-import org.qiuhua.server.module.database.DatabaseManager;
 import org.qiuhua.server.module.database.ui.LoadingMainUi;
 import org.qiuhua.server.module.login.LoginManager;
 import org.qiuhua.server.module.login.config.LoginConfig;
 import org.qiuhua.server.module.login.database.LoginDataModule;
 import org.qiuhua.server.module.login.event.JoinServerEvent;
-import org.qiuhua.server.module.login.event.LoginSuccessfulEvent;
 import org.qiuhua.server.module.login.ui.LoginMainUi;
 import org.qiuhua.server.module.player.PlayerState;
 import org.qiuhua.server.module.world.WorldManager;
@@ -90,14 +83,15 @@ public class LoginListener{
         //打开加载界面
         LoadingMainUi.open(rpgPlayer);
         //加载玩家的数据 加载失败就踢出去
-        LoginDataModule loginModule = (LoginDataModule) DatabaseManager.getModule("LOGIN");
-        loginModule.loadData(rpgPlayer).thenAccept(data -> {
-            if(data != null) loginModule.applyData(rpgPlayer, data);
+        LoginDataModule.instance.loadData(rpgPlayer).thenAccept(data -> {
+            if(data != null) LoginDataModule.instance.applyData(rpgPlayer, data);
             //玩家线程先应用账号记录，再允许认证请求。
             rpgPlayer.scheduleNextTick(_->{
                 if(!rpgPlayer.isOnline() || rpgPlayer.getPlayerState() != PlayerState.Unauthenticated) return;
-                if(data != null) loginModule.applyData(rpgPlayer, data);
-                rpgPlayer.setPlayerState(PlayerState.Authenticating);
+                if(data != null) {
+                    LoginDataModule.instance.applyData(rpgPlayer, data);
+                    rpgPlayer.setPlayerState(PlayerState.Authenticating);
+                }
 
                 //注册过 并且登入地址符合免登入地址 则为其自动登入
                 if(rpgPlayer.getLoginData().getPassword() != null){

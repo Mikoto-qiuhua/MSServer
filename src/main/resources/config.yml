@@ -9,6 +9,7 @@ Server:
   port: 25565
   #DEBUG, INFO, WARN, ERROR
   logLevel: "DEBUG"
+  #在以下列表内的账号会在成功登入后默认启用admin权限组
   adminList:
     - "Mikoto_qiuhua"
     - "qiuhua"

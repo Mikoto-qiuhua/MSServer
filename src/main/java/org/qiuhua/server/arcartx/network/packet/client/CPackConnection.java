@@ -182,7 +182,6 @@ public class CPackConnection implements ClientPacket {
 
         //获取服务器配置的CRC64列表
         List<Long> serverCrcList = Setting.crc64_list;
-        boolean isAdmin = rpgPlayer.isAdmin();
 
         //检查大小是否匹配（允许部分匹配时忽略）
         boolean sizeMismatch;
@@ -206,7 +205,7 @@ public class CPackConnection implements ClientPacket {
         }
 
         if(sizeMismatch || valueMismatch){
-            return handleCrcMismatch(rpgPlayer, clientCrc, isAdmin);
+            return handleCrcMismatch(rpgPlayer, clientCrc);
         }
         return true;
     }
@@ -218,11 +217,10 @@ public class CPackConnection implements ClientPacket {
      *
      * @param rpgPlayer    玩家
      * @param clientCrc 客户端上报的CRC列表
-     * @param isAdmin      是否为管理员
-     * @return true表示校验通过（仅当管理员时），false表示校验失败
+     * @return true表示校验通过（仅当拥有arcartx.crc权限时），false表示校验失败
      */
-    private boolean handleCrcMismatch(RPGPlayer rpgPlayer, List<Long> clientCrc, boolean isAdmin){
-        if(isAdmin){
+    private boolean handleCrcMismatch(RPGPlayer rpgPlayer, List<Long> clientCrc){
+        if(rpgPlayer.hasPermission("arcartx.crc")){
             //管理员玩家：更新服务器记录的CRC并发送提示
             ArcartXPlayer arcartXPlayer = rpgPlayer.getArcartXEntity();
             if(arcartXPlayer.getCrc64() != null) {

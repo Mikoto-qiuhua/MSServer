@@ -77,7 +77,7 @@ public class RegionTriggerManager {
             MSLogger.debug("世界 {} 已启用区域碰撞框渲染", worldInstance.getDimensionName());
             worldInstance.scheduler().buildTask(()->{
                 worldInstance.getPlayers().forEach(player -> {
-                    if(player instanceof RPGPlayer rpgPlayer && rpgPlayer.isAdmin()){
+                    if(player instanceof RPGPlayer rpgPlayer){
                         regionTriggers.forEach(trigger -> {
                             trigger.render(rpgPlayer);
                         });

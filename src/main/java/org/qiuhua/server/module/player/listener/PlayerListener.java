@@ -11,17 +11,13 @@ import net.minestom.server.network.packet.client.play.ClientPlayerPositionPacket
 import net.minestom.server.inventory.AbstractInventory;
 import net.minestom.server.inventory.PlayerInventory;
 import net.minestom.server.inventory.click.Click;
-import net.minestom.server.item.ItemStack;
 import org.qiuhua.server.arcartx.core.config.camera.CameraSetting;
 import org.qiuhua.server.arcartx.core.entity.data.ArcartXPlayer;
-import org.qiuhua.server.arcartx.core.ui.adapter.ArcartXUI;
 import org.qiuhua.server.arcartx.event.client.*;
 import org.qiuhua.server.base.config.ConfigManager;
 import org.qiuhua.server.base.listener.AbstractListener;
 import org.qiuhua.server.base.listener.EventListener;
 import org.qiuhua.server.base.listener.EventPriority;
-import org.qiuhua.server.module.database.event.DataLoadCompleteEvent;
-import org.qiuhua.server.module.itemlib.ItemManager;
 import org.qiuhua.server.module.login.event.LoginSuccessfulEvent;
 import org.qiuhua.server.module.player.PlayerState;
 import org.qiuhua.server.module.player.RPGPlayer;
@@ -82,7 +78,6 @@ public class PlayerListener extends AbstractListener {
 
     /**
      * 登入成功事件
-     * 给玩家加一个急迫buff
      * @param event
      */
     @EventListener(priority = EventPriority.MONITOR)

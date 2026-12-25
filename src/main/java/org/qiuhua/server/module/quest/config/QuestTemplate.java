@@ -192,7 +192,7 @@ public class QuestTemplate {
     /**
      * 在玩家登录成功后尝试自动接取当前任务。
      *
-     * @param rpgPlayer 登录成功的玩家
+     * @param rpgPlayer
      * @return 自动接取成功返回 {@code true}
      */
     public boolean tryAutoReceive(RPGPlayer rpgPlayer) {

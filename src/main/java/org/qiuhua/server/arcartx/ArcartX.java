@@ -60,7 +60,8 @@ public class ArcartX {
         simpleKeyElement.setCallBack(new KeyCallBack() {
             @Override
             public void onPress(RPGPlayer rpgPlayer) {
-                if(rpgPlayer.isAdmin()){
+                //仅拥有arcartx.key.reload权限的玩家才能用盔甲架刷新配置
+                if(rpgPlayer.hasPermission("arcartx.key.reload")){
                     ConfigManager.reloadAllConfig("arcartx");
                     NetworkMessageSender.sendResourceReload(rpgPlayer, false);
                     rpgPlayer.sendMessage("Arcartx 重载完成");

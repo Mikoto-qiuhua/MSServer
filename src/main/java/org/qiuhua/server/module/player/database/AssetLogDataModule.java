@@ -10,6 +10,7 @@ import org.qiuhua.server.base.transaction.Shortage;
 import org.qiuhua.server.base.transaction.Status;
 import org.qiuhua.server.module.database.DatabaseManager;
 import org.qiuhua.server.module.database.config.DatabaseType;
+import org.qiuhua.server.module.login.database.LoginDataModule;
 import org.qiuhua.server.module.player.RPGPlayer;
 import org.qiuhua.server.utils.logger.MSLogger;
 
@@ -25,8 +26,6 @@ import java.util.concurrent.RejectedExecutionException;
 
 /** 将资产操作历史逐笔归档到 SQL，由操作入口主动提交。 */
 public class AssetLogDataModule extends AbstractDataModule<AssetLogData> {
-    /** 资产日志模块的注册 ID。 */
-    public static final String MODULE_ID = "ASSET_LOG";
 
     private static final String INSERT_SQL = """
             INSERT INTO asset_log (transaction_id, player_uuid, player_name, created_at, status, operation_type, operation_source, operates, shortages)
@@ -35,13 +34,16 @@ public class AssetLogDataModule extends AbstractDataModule<AssetLogData> {
     private static final String UUID_INDEX = "idx_asset_log_player_uuid";
     private static final String NAME_INDEX = "idx_asset_log_player_name";
 
+    public static AssetLogDataModule instance = null;
+
     public AssetLogDataModule() {
         super(null, false, false);
+        instance = this;
     }
 
     @Override
     public String getModuleId() {
-        return MODULE_ID;
+        return "ASSET_LOG";
     }
 
     @Override
@@ -87,15 +89,12 @@ public class AssetLogDataModule extends AbstractDataModule<AssetLogData> {
 
     /** 提交已完成的操作日志 */
     public static void record(AssetLogData data) {
-        if (DatabaseManager.getModule(MODULE_ID) instanceof AssetLogDataModule module) {
-            module.saveData(null, data).whenComplete((ignored, failure) -> {
-                if (failure != null) {
-                    MSLogger.error("玩家 {} 资产日志写入失败", failure, data.getUuid());
-                }
-            });
-        } else {
-            MSLogger.warn("资产日志模块未注册");
-        }
+        AssetLogDataModule.instance.saveData(null, data).whenComplete((ignored, failure) -> {
+            if (failure != null) {
+                MSLogger.error("玩家 {} 资产日志写入失败", failure, data.getUuid());
+            }
+        });
+
     }
 
     /** 异步保存资产日志，玩家身份直接从日志数据读取。 */

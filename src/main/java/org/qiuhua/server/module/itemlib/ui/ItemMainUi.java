@@ -135,7 +135,6 @@ public class ItemMainUi implements IConfig {
             MSLogger.debug("{} 收到包 {} | {}", UI_ID, identifier, data);
             if(player instanceof RPGPlayer rpgPlayer){
                 if(rpgPlayer.getPlayerState() != PlayerState.Ready) return;
-                if(!rpgPlayer.isAdmin()) return;
                 switch (identifier){
                     case "switchGroup":
                         if(data.size() == 1){
@@ -143,7 +142,7 @@ public class ItemMainUi implements IConfig {
                         }
                         break;
                     case "getItem":
-                        if(data.size() == 1){
+                        if(data.size() == 1 && rpgPlayer.hasPermission("itemlibsystem.ui.getItem")){
                             getItem(rpgPlayer, data.getFirst());
                         }
                         break;
