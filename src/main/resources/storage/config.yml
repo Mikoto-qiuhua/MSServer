@@ -1,0 +1,25 @@
+# 存储模块配置
+# 注意：本配置不支持热重载，修改后必须重启服务器。
+#
+# 当前只包含 Redis 与缓存部分，后续阶段会补齐 profile、MySQL、保存策略等字段。
+storage:
+  redis:
+    # Redis 连接参数由存储模块统一持有：
+    # 存储自身固定使用 0 号库，其他模块通过 RedisManager.register(...) 声明库编号，
+    # 但连接参数仍然复用这里，不需要各自配置。
+    host: 127.0.0.1
+    port: 6379
+    # 密码为空表示不鉴权
+    password: ""
+    # 单条命令超时，毫秒
+    timeoutMs: 500
+    # 未连接时的探活/重连间隔，秒
+    retryIntervalSeconds: 5
+
+  cache:
+    # 是否启用玩家数据缓存；关闭时使用 NoopPlayerCache，直接读 SQL
+    enabled: false
+    # 模块缓存默认 TTL，秒
+    ttlSeconds: 1800
+    # Redis 恢复后是否清空 0 号库（存储专属）
+    flushOnReconnect: true
